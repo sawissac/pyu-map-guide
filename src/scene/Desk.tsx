@@ -17,13 +17,15 @@ const DESK = { width: 980, depth: 640, thickness: 16 }
 const PAPER_W = 76
 const PAPER_H = 108
 
-type Sheet = { kind: PaperKind; at: [x: number, z: number]; turn: number; curl: number }
+type Sheet = { kind: PaperKind; at: [x: number, z: number]; turn: number; curl: number; scale?: number }
 
 /** Just a few things, close to the model, so the desk looks used but not messy. */
 const SHEETS: Sheet[] = [
   { kind: 'notes', at: [-203, 22], turn: 0.2, curl: 3.4 },
   { kind: 'survey', at: [38, 166], turn: -0.16, curl: 2.4 },
   { kind: 'prototype', at: [206, 40], turn: -0.13, curl: 3 },
+  { kind: 'hunt', at: [-58, -162], turn: 0.12, curl: 2.6 },
+  { kind: 'tip', at: [-124, -132], turn: -0.14, curl: 4, scale: 0.5 },
 ]
 
 const PENCILS: { at: [x: number, z: number]; turn: number; color: string; length: number }[] = [
@@ -129,8 +131,17 @@ export function Desk() {
   return (
     <group position-y={TOP}>
       <mesh geometry={desk} material={wood} position-y={-DESK.thickness / 2} receiveShadow />
-      {sheets.map(({ kind, at, turn, geometry, material }) => (
-        <mesh key={kind} geometry={geometry} material={material} position={[at[0], 0.12, at[1]]} rotation-y={turn} castShadow receiveShadow />
+      {sheets.map(({ kind, at, turn, scale = 1, geometry, material }) => (
+        <mesh
+          key={kind}
+          geometry={geometry}
+          material={material}
+          position={[at[0], 0.12, at[1]]}
+          rotation-y={turn}
+          scale={scale}
+          castShadow
+          receiveShadow
+        />
       ))}
       <mesh
         geometry={sticker.geometry}
