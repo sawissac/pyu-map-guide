@@ -1,7 +1,7 @@
 import { useThree } from '@react-three/fiber'
 import { useEffect } from 'react'
 import { clayUniforms } from '../lib/clayMaterial'
-import { MAX_FPS } from '../lib/frameRate'
+import { HANDHELD, MAX_FPS } from '../lib/frameRate'
 import type { View } from './view'
 
 const STEP = 1000 / MAX_FPS
@@ -9,6 +9,9 @@ const STEP = 1000 / MAX_FPS
 const LONGEST = 0.1
 /** The map is redrawn this many times for each time its shadows are. They creep, so nobody sees the difference. */
 const SHADOW_EVERY = 3
+/** A handheld that nobody touches cools down by drawing fewer frames. The first touch brings them all back. */
+const IDLE_STEP = 1000 / 20
+const IDLE_AFTER = 10000
 /** How long the set keeps moving in a window that is not in use, after the last touch, in milliseconds. */
 const REST_AFTER = 3000
 /** Frames drawn before the set may rest. Counted in frames, so a slow start still gets past the loading screen. */
@@ -40,21 +43,28 @@ export function AnimationClock({ view, still }: { view: View; still: boolean }) 
     let drawn = 0
     let last = performance.now()
     let awakeUntil = last
+    let touched = last
     const wake = () => {
       awakeUntil = Math.max(awakeUntil, performance.now() + REST_AFTER)
+    }
+    const touch = () => {
+      touched = performance.now()
+      wake()
     }
     // The theme can change from outside, with the device's own.
     const themeWatch = new MutationObserver(wake)
     themeWatch.observe(document.documentElement, { attributeFilter: ['data-theme'] })
-    for (const touch of TOUCHES) window.addEventListener(touch, wake, { capture: true, passive: true })
+    for (const sign of TOUCHES) window.addEventListener(sign, touch, { capture: true, passive: true })
 
     const tick = (now: number) => {
       request = requestAnimationFrame(tick)
       // The screen's own ticks are not quite even, so one may come a little early.
-      if (now < due - 1) return
+      // A touch ends an idle pause at once.
+      if (now < due - 1 && !(view.idle && now - touched < STEP)) return
       if (document.hasFocus()) wake()
       else if (drawn > SETTLED && now > awakeUntil) return
-      due = Math.max(due + STEP, now)
+      view.idle = HANDHELD && drawn > SETTLED && now - touched > IDLE_AFTER
+      due = Math.max(due + (view.idle ? IDLE_STEP : STEP), now)
       const passed = Math.min(Math.max(0, now - last) / 1000, LONGEST)
       last = now
       clayUniforms.uStepTime.value += passed
@@ -67,7 +77,7 @@ export function AnimationClock({ view, still }: { view: View; still: boolean }) 
     return () => {
       cancelAnimationFrame(request)
       themeWatch.disconnect()
-      for (const touch of TOUCHES) window.removeEventListener(touch, wake, { capture: true })
+      for (const sign of TOUCHES) window.removeEventListener(sign, touch, { capture: true })
     }
   }, [advance, clock, gl, invalidate, still, view])
 

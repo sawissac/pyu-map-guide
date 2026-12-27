@@ -325,6 +325,11 @@ function turnAt(points: MapPoint[], enter: number, leave: number): RouteStop['tu
   return turn > 0 ? 'right' : 'left'
 }
 
+/** The route's junctions, each once. A walk can cross a wide junction twice, but its name goes on the map once. */
+export function junctionsAlong(route: Route) {
+  return route.stops.filter((stop, i) => route.stops.findIndex(({ id }) => id === stop.id) === i)
+}
+
 /** Shortest walk between two landmarks or junctions, or null when there is none. */
 export function findRoute(from: string, to: string): Route | null {
   const a = placeOf(from)

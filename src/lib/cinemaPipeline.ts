@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js'
 import { clayUniforms } from './clayMaterial'
+import { HANDHELD } from './frameRate'
 import { NOISE_GLSL, SHAFT_GLSL } from './glsl'
 import { blurScale, type Lens } from './lens'
 import { mulberry32 } from './space'
@@ -55,7 +56,7 @@ uniform float uNight;
 ${WORLD_GLSL}
 ${NOISE_GLSL}
 ${SHAFT_GLSL}
-const int STEPS = 22;
+const int STEPS = ${HANDHELD ? 14 : 22};
 void main() {
   vec3 world = worldAt(vUv);
   vec3 ray = world - uCamPos;
@@ -321,7 +322,7 @@ export type FrameSettings = {
   lens: Lens
   /** Point the lens is focused on. */
   focus: THREE.Vector3
-  /** Leaves out the motion blur and most of the lens blur's samples, for phones that are being dragged. */
+  /** Leaves out the motion blur and most of the lens blur's samples, for a handheld that is being dragged. */
   light: boolean
   /** Seconds since the last rendered frame. */
   delta: number

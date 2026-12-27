@@ -266,7 +266,7 @@ export function RoutePanel({
           </div>
           <ol className="route-panel__steps" data-testid="route-panel-step-list">
             {route.stops.map((stop, i) => (
-              <li key={stop.id} className="route-panel__step" style={{ animationDelay: `${0.3 + Math.min(i, 9) * 0.05}s` }}>
+              <li key={`${stop.id}-${stop.after}`} className="route-panel__step" style={{ animationDelay: `${0.3 + Math.min(i, 9) * 0.05}s` }}>
                 <span className="route-panel__stop">{stop.id}</span>
                 <span className="route-panel__step-text">{TURNS[stop.turn]}</span>
                 <span className="route-panel__step-distance">{stop.after} m</span>

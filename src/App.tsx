@@ -29,7 +29,7 @@ import { Toast, type ToastMessage } from './components/Toast'
 import { ToolButton } from './components/ToolButton'
 import { CAMPUS_NAME, LANDMARKS, type Landmark } from './data/campus'
 import type { MarkerNodes } from './lib/markerNodes'
-import { JUNCTIONS, findRoute } from './lib/routes'
+import { JUNCTIONS, findRoute, junctionsAlong } from './lib/routes'
 import { toggleSaved, useSavedPlaces } from './lib/savedPlaces'
 import { useDragThrough } from './lib/dragThrough'
 import { SHOTS, type DragMode, type ShotId } from './lib/shots'
@@ -324,7 +324,7 @@ export default function App() {
                   </div>
                 )
               })}
-              {!choosingOnMap && route?.stops.map((stop, i) => (
+              {!choosingOnMap && route && junctionsAlong(route).map((stop, i) => (
                 <div key={`${route.from}-${route.to}-${stop.id}`} className="app__marker">
                   <StopMarker id={stop.id} order={i} nodes={markers} />
                 </div>

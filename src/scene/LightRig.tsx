@@ -1,6 +1,7 @@
 import { useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useLayoutEffect, useRef } from 'react'
 import * as THREE from 'three'
+import { HANDHELD } from '../lib/frameRate'
 import type { Theme } from '../lib/theme'
 import { clayUniforms } from '../lib/clayMaterial'
 import { RIG_AZIMUTH } from '../lib/shots'
@@ -21,6 +22,8 @@ function onDome(azimuth: number, elevation: number, distance: number, target = n
 const DISTANCE = 340
 /** Half the width of the area that gets shadows. Covers the slab from any side. */
 const SHADOW_REACH = 186
+/** Detail of the shadows. Two of these are drawn again every few frames, which weighs on a handheld. */
+const SHADOW_MAP = HANDHELD ? 2048 : 4096
 
 /** The sun swings to one side, back, then to the other, in this many seconds. */
 const SUN_LAP = 260
@@ -115,8 +118,8 @@ export function LightRig({ theme, still }: LightRigProps) {
 
   const shadow = {
     'castShadow': true,
-    'shadow-mapSize': [4096, 4096] as [number, number],
-    'shadow-normalBias': 0.12,
+    'shadow-mapSize': [SHADOW_MAP, SHADOW_MAP] as [number, number],
+    'shadow-normalBias': HANDHELD ? 0.2 : 0.12,
     'shadow-bias': -0.0006,
     'shadow-radius': 2.2,
   }

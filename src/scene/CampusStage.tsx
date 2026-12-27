@@ -3,7 +3,7 @@ import { useMemo, useState, type RefObject } from 'react'
 import * as THREE from 'three'
 import type { MarkerNodes } from '../lib/markerNodes'
 import { MAX_DPR } from '../lib/frameRate'
-import { JUNCTIONS, type Route } from '../lib/routes'
+import { JUNCTIONS, junctionsAlong, type Route } from '../lib/routes'
 import type { DragMode, ShotId } from '../lib/shots'
 import { toWorld } from '../lib/space'
 import { subjectFor } from '../lib/subjects'
@@ -85,6 +85,8 @@ export default function CampusStage({
   onReady,
 }: CampusStageProps) {
   const [view] = useState(createView)
+  // Kept here, because the Canvas goes back to the sharpness it is given each time this renders.
+  const [sharpness, setSharpness] = useState(() => Math.min(MAX_DPR, window.devicePixelRatio))
 
   const anchors = useMemo(() => {
     const spot = ([x, z]: [number, number]) => new THREE.Vector3(x, 0.8, z)
@@ -98,7 +100,7 @@ export default function CampusStage({
     return [
       ...roofs.filter(isMain),
       // Where stops crowd together, the ones with a turn matter most.
-      ...[...(following ? route.stops : [])]
+      ...(following ? junctionsAlong(route) : [])
         .sort((a, b) => Number(a.turn === 'straight') - Number(b.turn === 'straight'))
         .map(({ id, at }) => ({ id: `stop-${id}`, at: spot(toWorld(at)), crowded: 'hide' as const })),
       ...roofs.filter((roof) => !isMain(roof)).map((roof) => ({ ...roof, crowded: 'hide' as const })),
@@ -121,7 +123,7 @@ export default function CampusStage({
       frameloop={still ? 'demand' : 'never'}
       shadows="percentage"
       flat
-      dpr={[1, MAX_DPR]}
+      dpr={sharpness}
       camera={{ fov: 20, near: 5, far: 1600, position: [0, 200, 300] }}
       gl={{ antialias: false, alpha: false, powerPreference: 'high-performance' }}
     >
@@ -156,7 +158,7 @@ export default function CampusStage({
       <CinemaRenderer view={view} />
       <MarkerProjector nodes={markers} anchors={anchors} />
       {route && <RouteLine route={route} still={still} />}
-      {!still && <SpeedGuard />}
+      {!still && <SpeedGuard view={view} onSharpness={setSharpness} />}
       <FrameTally />
       <Readiness onReady={onReady} />
     </Canvas>

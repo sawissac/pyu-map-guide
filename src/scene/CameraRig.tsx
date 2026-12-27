@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, type ComponentRef } from 'react'
 import * as THREE from 'three'
 import { stopDownFor, verticalFov, type Lens } from '../lib/lens'
 import { getShot, type DragMode, type ShotId } from '../lib/shots'
+import { HANDHELD } from '../lib/frameRate'
 import { PHONE_WIDTH, WORLD_D, WORLD_W } from '../lib/space'
 import { subjectFor, type Subject } from '../lib/subjects'
 import type { View } from './view'
@@ -160,10 +161,10 @@ const DRAG_TOUCHES = {
   move: { ONE: THREE.TOUCH.PAN, TWO: THREE.TOUCH.DOLLY_ROTATE },
 }
 
-/** How the map answers a drag. A phone's is short and quick, so it turns further and trails the finger less. */
+/** How the map answers a drag. A finger's is short and quick, so it turns further and trails the hand less. */
 const HANDLING = {
-  wide: { rotateSpeed: 0.5, dampingFactor: 0.08 },
-  phone: { rotateSpeed: 0.75, dampingFactor: 0.22 },
+  mouse: { rotateSpeed: 0.5, dampingFactor: 0.08 },
+  finger: { rotateSpeed: 0.75, dampingFactor: 0.22 },
 }
 /** How far two fingers must twist before the map turns with them, in radians. A pinch is never quite straight. */
 const TWIST_START = 0.1
@@ -338,7 +339,7 @@ export function CameraRig({ view, shotId, buildingId, area, dragMode, take, stil
       mouseButtons={DRAG_BUTTONS[dragMode]}
       touches={DRAG_TOUCHES[dragMode]}
       enableDamping
-      {...HANDLING[size.width > PHONE_WIDTH ? 'wide' : 'phone']}
+      {...HANDLING[HANDHELD || size.width <= PHONE_WIDTH ? 'finger' : 'mouse']}
       zoomSpeed={0.6}
       screenSpacePanning={false}
       minDistance={48}

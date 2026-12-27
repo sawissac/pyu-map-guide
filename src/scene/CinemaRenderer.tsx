@@ -3,6 +3,7 @@ import { useEffect, useMemo } from 'react'
 import * as THREE from 'three'
 import { CinemaPipeline } from '../lib/cinemaPipeline'
 import { clayUniforms } from '../lib/clayMaterial'
+import { HANDHELD } from '../lib/frameRate'
 import { PHONE_WIDTH } from '../lib/space'
 import type { View } from './view'
 
@@ -27,7 +28,7 @@ export function CinemaRenderer({ view }: { view: View }) {
       focus: view.focus,
       delta,
       time: clayUniforms.uStepTime.value,
-      light: view.dragging && size.width <= PHONE_WIDTH,
+      light: view.dragging && (HANDHELD || size.width <= PHONE_WIDTH),
     })
   }, 1)
 
