@@ -2,6 +2,8 @@ import { OrbitControls } from '@react-three/drei'
 import { useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useMemo, useRef, type ComponentRef } from 'react'
 import * as THREE from 'three'
+import { nearness, zoneAround, zoneHold, type Zone } from '../lib/focusZone'
+import { frameCount } from '../lib/frameCount'
 import { stopDownFor, verticalFov, type Lens } from '../lib/lens'
 import { getShot, type DragMode, type ShotId } from '../lib/shots'
 import { HANDHELD } from '../lib/frameRate'
@@ -38,6 +40,8 @@ const PORTRAIT_FRAMING: Record<ShotId, [number, number]> = {
 /** How far west of the middle the main campus lies, in world units. A tall screen has no room for the east side too. */
 const MAIN_CAMPUS = 49
 const PORTRAIT_LIFT = 16
+/** Where the opening move ends: the height of the picture, in world units. The counter beside the FPS shows it. */
+const OPENING_SPAN = 88
 /** Farthest the camera may back off. */
 const MAX_DISTANCE = 720
 /** Sky a tall screen may show beside the map's edge, so the tag of a building near it fits. In world units. */
@@ -136,6 +140,15 @@ function readPose(camera: THREE.PerspectiveCamera, target: THREE.Vector3, lens: 
   }
 }
 
+/** Height of the picture where the camera looks, in world units. */
+const spanOf = (distance: number, fov: number) => 2 * distance * Math.tan(THREE.MathUtils.degToRad(fov) / 2)
+
+/** The view the page opens with: the main campus from nearby. The whole campus shows once it is asked for. */
+function openingPose(campus: Pose, aspect: number): Pose {
+  const distance = OPENING_SPAN / spanOf(1, verticalFov(campus.lens.focalLength, aspect))
+  return { ...campus, target: campus.target.clone().setX(-MAIN_CAMPUS - 4), distance }
+}
+
 const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2)
 
 function mixLens(a: Lens, b: Lens, t: number): Lens {
@@ -169,6 +182,10 @@ const HANDLING = {
 /** How far two fingers must twist before the map turns with them, in radians. A pinch is never quite straight. */
 const TWIST_START = 0.1
 const UP = new THREE.Vector3(0, 1, 0)
+/** How quickly the lens settles after a camera move is cut short. Higher is quicker. */
+const SETTLE_SPEED = 4
+/** How quickly the sharp zone comes and goes. */
+const ZONE_SPEED = 6
 
 type CameraRigProps = {
   view: View
@@ -193,6 +210,12 @@ export function CameraRig({ view, shotId, buildingId, area, dragMode, take, stil
   const held = useRef(false)
   const controls = useRef<ComponentRef<typeof OrbitControls>>(null)
   const move = useRef<Move | null>(null)
+  /** Lens of the shot asked for last. */
+  const lens = useRef<Lens | null>(null)
+  /** Sharp zone of a close-up, with the picture height it was made for. */
+  const zone = useRef<{ zone: Zone; span: number } | null>(null)
+  /** Picture height of the close-up whose zone shows now. It may still be fading after another is asked for. */
+  const zoneSpan = useRef(0)
   const opened = useRef(false)
   const lastTake = useRef(-1)
   const aspect = size.width / Math.max(1, size.height)
@@ -215,7 +238,15 @@ export function CameraRig({ view, shotId, buildingId, area, dragMode, take, stil
   )
 
   useEffect(() => {
-    const goal = poseFor(shotId, subjectFor(buildingId), area, size.width, aspect)
+    const subject = subjectFor(buildingId)
+    const asked = poseFor(shotId, subject, area, size.width, aspect)
+    // Until a view is asked for. Not behind the loading screen, which needs the whole set in the picture.
+    const goal = take === 0 && revealed ? openingPose(asked, aspect) : asked
+    lens.current = goal.lens
+    zone.current =
+      shotId === 'closeup' && subject
+        ? { zone: zoneAround(subject.corners), span: spanOf(goal.distance, verticalFov(goal.lens.focalLength, aspect)) }
+        : null
     const resized = lastTake.current === take
     lastTake.current = take
 
@@ -323,6 +354,15 @@ export function CameraRig({ view, shotId, buildingId, area, dragMode, take, stil
       const spare = size.width > PHONE_WIDTH ? 0 : camera.position.distanceTo(target) * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2) * 0.6
       target.z = THREE.MathUtils.clamp(target.z, -WORLD_D / 2, WORLD_D / 2 + spare)
       view.focus.copy(target)
+
+      // A drag or scroll can cut a camera move short. The lens still settles, or the blur of the move would stay.
+      // It keeps its focal length, since changing that would zoom under the hand.
+      const goal = lens.current
+      if (goal && Math.abs(view.lens.tStop - goal.tStop) > 0.01) {
+        const t = 1 - Math.exp(-Math.min(delta, 1 / 24) * SETTLE_SPEED)
+        view.lens = { ...mixLens(view.lens, goal, t), focalLength: view.lens.focalLength }
+        invalidate()
+      }
     }
 
     const fov = verticalFov(view.lens.focalLength, aspect)
@@ -330,6 +370,26 @@ export function CameraRig({ view, shotId, buildingId, area, dragMode, take, stil
       camera.fov = fov
       camera.updateProjectionMatrix()
     }
+
+    // The zone of another house has to fade before its own can show.
+    const wanted = zone.current
+    if (view.zone !== wanted?.zone && (still || view.zoneStrength < 0.02)) {
+      view.zone = wanted?.zone ?? null
+      zoneSpan.current = wanted?.span ?? 0
+      view.zoneStrength = 0
+    }
+    const hold = wanted && view.zone === wanted.zone ? zoneHold(wanted.zone, camera, view.focus) : 0
+    if (hold !== view.zoneStrength) {
+      // The last bit is a jump, so that it ends at exactly 0 and the blur can be left out.
+      const settled = still || Math.abs(hold - view.zoneStrength) < 0.002
+      view.zoneStrength = settled ? hold : THREE.MathUtils.damp(view.zoneStrength, hold, ZONE_SPEED, Math.min(delta, 1 / 24))
+      invalidate()
+    }
+
+    // A long house has a wide close-up, which counts as near for as long as its zone does.
+    const span = spanOf(camera.position.distanceTo(view.focus), fov)
+    frameCount.span = span
+    view.near = Math.max(nearness(span), nearness(span, zoneSpan.current) * view.zoneStrength)
   })
 
   return (

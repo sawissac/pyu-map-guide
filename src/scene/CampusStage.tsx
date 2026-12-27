@@ -1,6 +1,7 @@
 import { Canvas } from '@react-three/fiber'
 import { useMemo, useState, type RefObject } from 'react'
 import * as THREE from 'three'
+import { Culler } from '../lib/culling'
 import type { MarkerNodes } from '../lib/markerNodes'
 import { MAX_DPR } from '../lib/frameRate'
 import { JUNCTIONS, junctionsAlong, type Route } from '../lib/routes'
@@ -16,6 +17,7 @@ import { CameraRig } from './CameraRig'
 import { Cars } from './Cars'
 import { CinemaRenderer } from './CinemaRenderer'
 import { Clouds } from './Clouds'
+import { Culling } from './Culling'
 import { Desk } from './Desk'
 import { Ground } from './Ground'
 import { GroundPaint } from './GroundPaint'
@@ -85,6 +87,7 @@ export default function CampusStage({
   onReady,
 }: CampusStageProps) {
   const [view] = useState(createView)
+  const [culler] = useState(() => new Culler())
   // Kept here, because the Canvas goes back to the sharpness it is given each time this renders.
   const [sharpness, setSharpness] = useState(() => Math.min(MAX_DPR, window.devicePixelRatio))
 
@@ -134,13 +137,13 @@ export default function CampusStage({
       <GroundPaint />
       <SportField />
       <Stores />
-      <Meadow />
-      <Buildings selectedId={highlighted ? buildingId : null} />
+      <Meadow culler={culler} />
+      <Buildings culler={culler} selectedId={highlighted ? buildingId : null} />
       <BuildingPressAreas onPress={onPressBuilding} onHover={onHoverBuilding} />
       {pathsPressable && <PathPressArea onPress={onPressBuilding} onHover={onHoverBuilding} />}
-      <Trees />
+      <Trees culler={culler} />
       <Cars />
-      <ParkedCars />
+      <ParkedCars culler={culler} />
       <Clouds />
       <RoadArrows />
       <AnimationClock view={view} still={still} />
@@ -155,6 +158,7 @@ export default function CampusStage({
         revealed={revealed}
         onReframe={onReframe}
       />
+      <Culling view={view} culler={culler} revealed={revealed} />
       <CinemaRenderer view={view} />
       <MarkerProjector nodes={markers} anchors={anchors} />
       {route && <RouteLine route={route} still={still} />}

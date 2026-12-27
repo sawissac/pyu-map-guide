@@ -5,7 +5,7 @@ import {
   IconBuildings,
   IconMap2,
   IconMoon,
-  IconRotate360,
+  IconRotateClockwise,
   IconRoute,
   IconStackFront,
   IconSun,
@@ -53,7 +53,7 @@ const VIEWS = SHOTS.flatMap(({ id, label }) => {
 })
 
 const DRAG_MODES: { id: DragMode; label: string; icon: TablerIcon }[] = [
-  { id: 'rotate', label: 'Rotate', icon: IconRotate360 },
+  { id: 'rotate', label: 'Rotate', icon: IconRotateClockwise },
   { id: 'move', label: 'Move', icon: IconArrowsMove },
 ]
 
@@ -91,8 +91,9 @@ export default function App() {
   const [dragMode, setDragMode] = useState<DragMode>('rotate')
   /** Bumped on every request, so asking for the current shot again re-frames it. */
   const [take, setTake] = useState(0)
-  const [reframed, setReframed] = useState(false)
-  const [showCodes, setShowCodes] = useState(false)
+  /** Whether the picture is none of the views on the buttons. The opening one is closer than the whole campus. */
+  const [reframed, setReframed] = useState(true)
+  const [showCodes, setShowCodes] = useState(true)
   const [panel, setPanel] = useState<Panel | null>(null)
   const [ends, setEnds] = useState<Record<RouteEnd, string | null>>({ from: null, to: null })
   const [choosing, setChoosing] = useState<RouteEnd | null>('from')

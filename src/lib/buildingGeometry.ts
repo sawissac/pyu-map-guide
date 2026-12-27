@@ -1,8 +1,9 @@
 import * as THREE from 'three'
 import { mergeGeometries, toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js'
 import { LANDMARKS } from '../data/campus'
-import type { Building, MapPoint } from '../data/types'
-import { BUILDINGS, isTiled } from './plainBuildings'
+import type { MapPoint } from '../data/types'
+import { joinParts, type Parts } from './culling'
+import { BUILDINGS, isTiled, type PlainBuilding } from './plainBuildings'
 import { SURFACE, createChimney, createRoof, roofPlan, roofRise } from './roofGeometry'
 import { SCALE, clipToMap, mulberry32, toWorld } from './space'
 
@@ -123,32 +124,45 @@ type Shell = {
   /** Outline in shape space, counter-clockwise. */
   raw: THREE.Vector2[]
   outline: THREE.Vector2[]
+  /** Outline of the roof, eaves included. */
+  eaves: THREE.Vector2[]
   height: number
   tiled: boolean
 }
 
-/** Walls-and-roof outline of a building, or null where the map's edge leaves nothing worth building. */
-function shellOf(building: Building): Shell | null {
-  const footprint = clipToMap(building.points)
-  if (footprint.length < 3) return null
-  const raw = footprint.map((p) => {
+/** Map outline in shape space, counter-clockwise. */
+function toShape(points: MapPoint[]) {
+  const shape = points.map((p) => {
     const [x, z] = toWorld(p)
     return new THREE.Vector2(x, -z)
   })
   // Shape space flips the map's y axis, so restore counter-clockwise order.
-  if (THREE.ShapeUtils.isClockWise(raw)) raw.reverse()
-  return { raw, outline: roundCorners(raw, 0.32), height: building.height * SCALE, tiled: isTiled(building) }
+  return THREE.ShapeUtils.isClockWise(shape) ? shape.reverse() : shape
+}
+
+/** Walls-and-roof outline of a building, or null where the map's edge leaves nothing worth building. */
+function shellOf(building: PlainBuilding): Shell | null {
+  const footprint = clipToMap(building.points)
+  if (footprint.length < 3) return null
+  const raw = toShape(footprint)
+  return {
+    raw,
+    outline: roundCorners(raw, 0.32),
+    eaves: toShape(building.roofPoints),
+    height: building.height * SCALE,
+    tiled: isTiled(building),
+  }
 }
 
 const eavesOf = (height: number) => height - 0.2
 
 /** Height of a building's top over a point on the map, in world units. */
-export function roofTop(building: Building, at: MapPoint): number {
+export function roofTop(building: PlainBuilding, at: MapPoint): number {
   const shell = shellOf(building)
   if (!shell) return building.height * SCALE
   if (!shell.tiled) return shell.height + 0.2
   const [x, z] = toWorld(at)
-  return eavesOf(shell.height) + roofRise(roofPlan(shell.raw), new THREE.Vector2(x, -z)) + 0.2
+  return eavesOf(shell.height) + roofRise(roofPlan(shell.eaves), new THREE.Vector2(x, -z)) + 0.2
 }
 
 const STORE_BANDS = [
@@ -165,13 +179,13 @@ type Built = {
   crisp: THREE.BufferGeometry[]
 }
 
-function buildOne(building: Building, order: number): Built {
+function buildOne(building: PlainBuilding, order: number): Built {
   const random = mulberry32(order * 7919 + 13)
   const seed = Math.floor(random() * 997)
   const id = CAMPUS_INDEX.get(building.id) ?? NOT_CAMPUS
   const shell = shellOf(building)
   if (!shell) return { soft: [], crisp: [] }
-  const { raw, outline, height, tiled } = shell
+  const { raw, outline, eaves: roof, height, tiled } = shell
   const landmark = LANDMARKS[id]
   const tone = TONES[building.tone].clone().multiplyScalar(0.9 + random() * 0.16)
   const soft = [
@@ -180,23 +194,24 @@ function buildOne(building: Building, order: number): Built {
   ]
 
   if (!tiled) {
-    soft.push(paint(slab(outline, height - 0.42, 0.46, 0.2), tone.clone().multiplyScalar(1.1), seed, id))
+    const top = roundCorners(roof, 0.32)
+    soft.push(paint(slab(top, height - 0.42, 0.46, 0), tone.clone().multiplyScalar(1.1), seed, id))
     soft.push(paint(slab(outline, height - 0.1, 0.3, -0.34, 0.08), tone.clone().multiplyScalar(0.82), seed, id))
     if (landmark?.use === 'store') {
       // The shop front's striped band, just above the door.
-      let top = Math.min(height - 0.1, 2)
+      let y = Math.min(height - 0.1, 2)
       for (const { color, depth } of STORE_BANDS) {
-        soft.push(paint(slab(outline, top - depth, depth, 0.3, 0.03), color, seed, id))
-        top -= depth
+        soft.push(paint(slab(top, y - depth, depth, 0.1, 0.03), color, seed, id))
+        y -= depth
       }
     }
     return { soft, crisp: [] }
   }
 
-  const plan = roofPlan(raw)
+  const plan = roofPlan(roof)
   const eaves = eavesOf(height)
   const tiles = landmark ? new THREE.Color(landmark.roofColor) : SLATE.clone().multiplyScalar(0.85 + random() * 0.35)
-  soft.push(paint(slab(plan.outline, eaves - 0.4, 0.36, -0.1, 0.05), TIMBER, seed, id, SURFACE.timber))
+  soft.push(paint(slab(plan.outline, eaves - 0.4, 0.36, -0.05, 0.04), TIMBER, seed, id, SURFACE.timber))
   const crisp = [createRoof(plan, eaves, { tiles, id })]
 
   if (CHIMNEYS.has(building.id)) {
@@ -213,13 +228,16 @@ function buildOne(building: Building, order: number): Built {
   return { soft, crisp }
 }
 
-/** Every building on the map as one mesh. */
-export function createBuildingsGeometry(): THREE.BufferGeometry {
+/** Every building on the map in one mesh, of which each can be left out. */
+export function createBuildingParts(): Parts {
   const built = BUILDINGS.map((building, order) => buildOne(building, order))
-  const soft = mergeGeometries(built.flatMap((b) => b.soft))
+  return joinParts(built.filter(({ soft }) => soft.length > 0).map(joined))
+}
+
+function joined(built: Built): THREE.BufferGeometry {
+  const soft = mergeGeometries(built.soft)
   const creased = toCreasedNormals(soft, 0.62)
-  const crisp = built.flatMap((b) => b.crisp)
-  const whole = mergeGeometries([creased, ...crisp])
-  for (const part of [...built.flatMap((b) => b.soft), ...crisp, soft, creased]) part.dispose()
+  const whole = mergeGeometries([creased, ...built.crisp])
+  for (const part of [...built.soft, ...built.crisp, soft, creased]) part.dispose()
   return whole
 }

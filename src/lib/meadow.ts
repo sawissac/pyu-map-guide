@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { cellOf, joinParts, type Parts } from './culling'
 import { sampleGround } from './groundField'
 import { MAP_H, MAP_W, MAP_X, MAP_Y, SCALE, mapOutline, mulberry32, pointInPolygon, toWorld } from './space'
 
@@ -99,10 +100,16 @@ function isLawn(x: number, y: number, edge: ReturnType<typeof mapOutline>) {
   return road > 0.55 && water > 0.8 && building > 0.9 && parking > 0.4 && paved > 0.5 && pointInPolygon(x, y, edge)
 }
 
-/** Every tuft and flower as one mesh. */
-export function createMeadowGeometry(): THREE.BufferGeometry {
+/** Every tuft and flower in one mesh, of which each square of the map can be left out. */
+export function createMeadowParts(): Parts {
   const random = mulberry32(70707)
-  const clump = new Clump()
+  const clumps = new Map<string, Clump>()
+  const clumpAt = (x: number, z: number) => {
+    const cell = cellOf(x, z)
+    const clump = clumps.get(cell) ?? new Clump()
+    clumps.set(cell, clump)
+    return clump
+  }
   const edge = mapOutline()
   let made = 0
   for (let tries = 0; made < PATCHES && tries < PATCHES * 12; tries++) {
@@ -121,12 +128,12 @@ export function createMeadowGeometry(): THREE.BufferGeometry {
         if (isLawn(x, y, edge)) draw(...toWorld([x, y]))
       }
     }
-    place((x, z) => tuft(clump, x, z, random), Math.round((reach * reach * SCALE) / 3.2) + 5)
+    place((x, z) => tuft(clumpAt(x, z), x, z, random), Math.round((reach * reach * SCALE) / 3.2) + 5)
     const kind = random()
     if (kind < 0.72) {
       const mix = kind < 0.32 ? [WHITE] : kind < 0.6 ? [YELLOW] : [WHITE, YELLOW]
-      place((x, z) => flower(clump, x, z, mix[Math.floor(random() * mix.length)], random), 5 + Math.floor(random() * 7))
+      place((x, z) => flower(clumpAt(x, z), x, z, mix[Math.floor(random() * mix.length)], random), 5 + Math.floor(random() * 7))
     }
   }
-  return clump.build()
+  return joinParts([...clumps.values()].map((clump) => clump.build()))
 }

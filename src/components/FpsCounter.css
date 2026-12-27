@@ -1,6 +1,11 @@
 .fps-counter {
-  box-sizing: border-box;
+  display: flex;
+  gap: 0.375rem;
   width: fit-content;
+}
+
+.fps-counter__reading {
+  box-sizing: border-box;
   margin: 0;
   padding: 0.1875rem 0.75rem;
   border-radius: 1rem;
@@ -13,11 +18,16 @@
   box-shadow: var(--float);
 }
 
-/* Room for two digits, so the pill keeps its width. */
+/* Room for all digits, so the pill keeps its width. */
 .fps-counter__number {
   display: inline-block;
   min-width: 2ch;
   color: var(--ink);
   font-variant-numeric: tabular-nums slashed-zero;
   text-align: right;
+}
+
+.fps-counter__number--long {
+  min-width: 3ch;
+  text-align: left;
 }

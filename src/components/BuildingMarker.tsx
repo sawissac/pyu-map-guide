@@ -6,7 +6,7 @@ import './BuildingMarker.css'
 
 type BuildingMarkerProps = {
   building: Landmark
-  /** Picked, or an end of the route. Keeps the name in view. */
+  /** Picked, or an end of the route. Stands out by its colour, and does not open for the pointer. */
   active: boolean
   /** Under the pointer, here or on the model. */
   hovered: boolean
@@ -20,14 +20,15 @@ type BuildingMarkerProps = {
   nodes: RefObject<MarkerNodes>
 }
 
-/** Icon over a building. It opens into a tag with the name while the building is picked or hovered. */
+/** Code or icon over a building. It opens into a tag with the name while a building that is not picked is hovered. */
 export function BuildingMarker({ building, active, hovered, showCode, nameless, onPick, onHover, nodes }: BuildingMarkerProps) {
   const { id, name, code } = building
   const register = useMarkerNode(id, nodes)
   const Icon = LANDMARK_ICONS[building.use]
   const className = [
     'building-marker',
-    !nameless && (active || hovered) && 'building-marker--open',
+    // Close up, the pointer nearly always rests on the picked building, which would keep its name open.
+    !nameless && hovered && !active && 'building-marker--open',
     active && 'building-marker--active',
     showCode && code && 'building-marker--coded',
   ]

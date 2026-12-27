@@ -26,6 +26,9 @@ export function CinemaRenderer({ view }: { view: View }) {
     pipeline.render(scene, camera as THREE.PerspectiveCamera, {
       lens: view.lens,
       focus: view.focus,
+      zone: view.zone,
+      zoneStrength: view.zoneStrength,
+      near: view.near,
       delta,
       time: clayUniforms.uStepTime.value,
       light: view.dragging && (HANDHELD || size.width <= PHONE_WIDTH),
