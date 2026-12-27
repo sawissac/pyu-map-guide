@@ -26,6 +26,17 @@ export function verticalFov(focalLength: number, aspect: number): number {
   return THREE.MathUtils.radToDeg(2 * Math.atan(GATE_WIDTH / 2 / focalLength / gateAspect))
 }
 
+/** Widest shape of picture, width over height, that the blur grows with. About a phone held upright. */
+const BLUR_ASPECT = 0.5
+
+/**
+ * Picture width the blur is measured by, in pixels. Blur that grew with the full width of a wide screen would leave
+ * only a thin sharp band across it, so every screen gets as much for its height as a phone does.
+ */
+export function blurWidth(widthPx: number, heightPx: number): number {
+  return Math.min(widthPx, heightPx * BLUR_ASPECT)
+}
+
 /**
  * Thin-lens blur-disc radius, in pixels, for a point infinitely far behind the
  * subject. The shader scales it by (depth - focus) / depth.

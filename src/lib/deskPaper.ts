@@ -9,7 +9,12 @@ const HAND = '"Bradley Hand", "Segoe Print", "Comic Sans MS", cursive'
 const PENCIL = '#4a5054'
 const INK = '#2b4c8c'
 
-export type PaperKind = 'survey' | 'notes' | 'prototype'
+export type PaperKind = 'survey' | 'notes' | 'prototype' | 'hunt' | 'tip'
+
+/** Things to look for on the map. The first is ticked off already. */
+export const HUNT_LINES = ['the purple roof', 'the running track', 'two roundabouts', 'the biggest lake', 'three red roofs', 'the chapel'] as const
+/** What the small yellow note says, line by line. */
+export const TIP_LINES = ['Press a', 'building', 'to visit it!'] as const
 
 type Ctx = CanvasRenderingContext2D
 
@@ -150,10 +155,46 @@ function prototype(ctx: Ctx, random: () => number) {
   line(ctx, [[446, 890], [430, 906]], random)
 }
 
+/** A list of things to find on the map. */
+function hunt(ctx: Ctx, random: () => number) {
+  ctx.fillStyle = INK
+  text(ctx, 'Can you find...?', 90, 150, 92)
+  ctx.strokeStyle = '#d6573f'
+  ctx.lineWidth = 6
+  line(ctx, [[92, 184], [360, 192], [690, 180]], random, 8)
+  HUNT_LINES.forEach((words, i) => {
+    const y = 320 + i * 132
+    ctx.strokeStyle = PENCIL
+    ctx.lineWidth = 5
+    box(ctx, 96, y - 52, 58, 58, random)
+    ctx.fillStyle = INK
+    text(ctx, words, 192, y, 68)
+    if (i > 0) return
+    ctx.strokeStyle = '#d6573f'
+    ctx.lineWidth = 9
+    line(ctx, [[104, y - 30], [126, y - 4], [176, y - 78]], random, 3)
+  })
+  ctx.fillStyle = '#d6573f'
+  text(ctx, 'Have fun!', 440, 1120, 74)
+}
+
+/** A short tip in large letters, for a small note. */
+function tip(ctx: Ctx, random: () => number) {
+  ctx.fillStyle = INK
+  TIP_LINES.forEach((words, i) => text(ctx, words, 90, 260 + i * 180, 150))
+  // An arrow towards the map.
+  ctx.strokeStyle = '#d6573f'
+  ctx.lineWidth = 16
+  line(ctx, [[230, 800], [330, 950], [560, 1040]], random, 6)
+  line(ctx, [[460, 1090], [560, 1040], [500, 940]], random, 6)
+}
+
 const SHEETS: Record<PaperKind, { paper: string; draw: (ctx: Ctx, random: () => number) => void }> = {
   notes: { paper: '#e6e0cf', draw: notes },
   survey: { paper: '#dfe3da', draw: survey },
   prototype: { paper: '#e2e4e2', draw: prototype },
+  hunt: { paper: '#ece5d2', draw: hunt },
+  tip: { paper: '#f0d264', draw: tip },
 }
 
 export function createPaperTexture(kind: PaperKind): THREE.CanvasTexture {

@@ -1,8 +1,8 @@
 import * as THREE from 'three'
 
 /*
- * Hipped roofs over footprints of any shape, with clay tiles, straight eaves and one smooth cap along each ridge. The
- * tiles are drawn by the building shader.
+ * Hipped roofs over footprints of any shape, with clay tiles, straight eaves and a smooth cap along each ridge and
+ * hip. The tiles are drawn by the building shader.
  */
 
 /** One roll and one pan, across the slope. The building shader uses the same number. */
@@ -10,7 +10,7 @@ export const TILE_PITCH = 0.62
 /** One row of tiles, down the slope as seen from above. */
 export const TILE_COURSE = 0.8
 
-/** How far the eaves stand out from the walls. */
+/** How far the eaves stand out from the walls, where there is room. */
 export const EAVES = 0.5
 const STEEPEST = 0.56
 const HIGHEST = 3.3
@@ -26,45 +26,8 @@ type Edge = {
   inward: THREE.Vector2
 }
 type HalfPlane = { normal: THREE.Vector2; offset: number }
-/** A corner, and which other roof face the side that starts there borders on. */
-type Corner = { p: THREE.Vector2; border: number }
-type Piece = Corner[]
-
-const NO_BORDER = -1
-
-/** Drops corners that hardly turn and jogs too small to deserve a hip of their own. */
-function simplify(points: THREE.Vector2[]): THREE.Vector2[] {
-  let out = points.map((p) => p.clone())
-  for (let changed = true; changed && out.length > 4; ) {
-    changed = false
-    for (let i = 0; i < out.length; i++) {
-      const prev = out[(i + out.length - 1) % out.length]
-      const here = out[i]
-      const next = out[(i + 1) % out.length]
-      const chord = next.clone().sub(prev)
-      const off = Math.abs(chord.cross(here.clone().sub(prev))) / (chord.length() || 1)
-      if (off < 0.32 || here.distanceTo(next) < 0.12) {
-        out = out.filter((_, j) => j !== i)
-        changed = true
-        break
-      }
-    }
-  }
-  return out
-}
-
-/** Moves every side outwards by the same distance. */
-export function widen(points: THREE.Vector2[], distance: number): THREE.Vector2[] {
-  const n = points.length
-  return points.map((p, i) => {
-    const before = p.clone().sub(points[(i + n - 1) % n]).normalize()
-    const after = points[(i + 1) % n].clone().sub(p).normalize()
-    const out = new THREE.Vector2(before.y + after.y, -before.x - after.x)
-    const turn = 1 + before.dot(after)
-    // Very sharp corners would shoot far out.
-    return p.clone().addScaledVector(out, distance / Math.max(turn, 0.6))
-  })
-}
+/** Convex part of a roof face. */
+type Piece = THREE.Vector2[]
 
 function edgesOf(points: THREE.Vector2[]): Edge[] {
   return points.map((a, i) => {
@@ -86,37 +49,30 @@ function towards(edge: Edge, other: Edge): HalfPlane {
 }
 
 /** Splits a convex piece along a line. Points with a value of zero or less are inside. */
-function split(piece: Piece, plane: HalfPlane, border: number): [inside: Piece, outside: Piece] {
+function split(piece: Piece, plane: HalfPlane): [inside: Piece, outside: Piece] {
   const inside: Piece = []
   const outside: Piece = []
-  const value = piece.map(({ p }) => p.dot(plane.normal) + plane.offset)
+  const value = piece.map((p) => p.dot(plane.normal) + plane.offset)
   piece.forEach((here, i) => {
     const j = (i + 1) % piece.length
     const inHere = value[i] <= 1e-6
-    const inNext = value[j] <= 1e-6
     ;(inHere ? inside : outside).push(here)
-    if (inHere === inNext) return
-    const t = value[i] / (value[i] - value[j])
-    const p = here.p.clone().lerp(piece[j].p, t)
-    // Leaving a side, the cut itself comes next; entering it, the rest of the old side does.
-    inside.push({ p, border: inHere ? border : here.border })
-    outside.push({ p, border: inHere ? here.border : border })
+    if (inHere === value[j] <= 1e-6) return
+    const p = here.clone().lerp(piece[j], value[i] / (value[i] - value[j]))
+    inside.push(p)
+    outside.push(p)
   })
   return [inside, outside]
 }
 
-function areaOf(piece: Piece) {
-  return Math.abs(THREE.ShapeUtils.area(piece.map(({ p }) => p)))
-}
+const areaOf = (piece: Piece) => Math.abs(THREE.ShapeUtils.area(piece))
 const solid = (piece: Piece) => piece.length > 2 && areaOf(piece) > 1e-3
 
 /** Cuts the footprint into the part of the roof that slopes up from each edge. */
 function faces(points: THREE.Vector2[]): Piece[][] {
   const edges = edgesOf(points)
   const n = edges.length
-  const start: Piece[] = THREE.ShapeUtils.triangulateShape(points, []).map((triangle) =>
-    triangle.map((i) => ({ p: points[i], border: NO_BORDER })),
-  )
+  const start: Piece[] = THREE.ShapeUtils.triangulateShape(points, []).map((triangle) => triangle.map((i) => points[i]))
   /** Where each edge has any say: in front of it, between the lines that halve its two corners. */
   const zones = edges.map((edge, i) => {
     const front: HalfPlane = { normal: edge.inward.clone().negate(), offset: edge.a.dot(edge.inward) }
@@ -125,10 +81,7 @@ function faces(points: THREE.Vector2[]): Piece[][] {
 
   return edges.map((edge, i) => {
     let pieces = start
-    const borders = [NO_BORDER, (i + n - 1) % n, (i + 1) % n]
-    zones[i].forEach((plane, k) => {
-      pieces = pieces.map((piece) => split(piece, plane, borders[k])[0]).filter(solid)
-    })
+    for (const plane of zones[i]) pieces = pieces.map((piece) => split(piece, plane)[0]).filter(solid)
     edges.forEach((other, j) => {
       if (j === i) return
       const lower: HalfPlane = {
@@ -139,12 +92,12 @@ function faces(points: THREE.Vector2[]): Piece[][] {
         const kept: Piece[] = []
         let rest = piece
         for (const plane of zones[j]) {
-          const [inside, outside] = split(rest, plane, NO_BORDER)
+          const [inside, outside] = split(rest, plane)
           if (solid(outside)) kept.push(outside)
           rest = inside
           if (!solid(rest)) return kept
         }
-        const [mine] = split(rest, lower, j)
+        const [mine] = split(rest, lower)
         if (solid(mine)) kept.push(mine)
         return kept
       })
@@ -153,8 +106,8 @@ function faces(points: THREE.Vector2[]): Piece[][] {
   })
 }
 
-/** Slope that keeps wide halls from growing a mountain. */
-function slopeFor(points: THREE.Vector2[]) {
+/** Distance from the sides to the middle of the roof. */
+function deepestIn(points: THREE.Vector2[]) {
   const box = new THREE.Box2().setFromPoints(points)
   const flat = points.map((p): [number, number] => [p.x, p.y])
   let deepest = 0
@@ -166,7 +119,7 @@ function slopeFor(points: THREE.Vector2[]) {
       deepest = Math.max(deepest, depthInside(x, y, flat))
     }
   }
-  return Math.min(STEEPEST, HIGHEST / Math.max(deepest, 0.1))
+  return Math.max(deepest, 0.1)
 }
 
 /** Distance to the nearest side, or 0 outside. */
@@ -184,14 +137,17 @@ function depthInside(x: number, y: number, points: [number, number][]) {
   return inside ? nearest : 0
 }
 
-/** Outline of the eaves, and how steep the roof is, for a footprint in shape space. */
-export function roofPlan(footprint: THREE.Vector2[]) {
-  const outline = widen(simplify(footprint), EAVES)
-  return { outline, slope: slopeFor(outline) }
+export type RoofPlan = ReturnType<typeof roofPlan>
+
+/** How steep and how deep the roof is, for an outline of its eaves in shape space. */
+export function roofPlan(outline: THREE.Vector2[]) {
+  const depth = deepestIn(outline)
+  // Wide halls get a gentler slope, or they would grow a mountain.
+  return { outline, depth, slope: Math.min(STEEPEST, HIGHEST / depth) }
 }
 
 /** Height of the roof above its eaves over a point in shape space. */
-export function roofRise({ outline, slope }: ReturnType<typeof roofPlan>, p: THREE.Vector2) {
+export function roofRise({ outline, slope }: Pick<RoofPlan, 'outline' | 'slope'>, p: THREE.Vector2) {
   return slope * depthInside(p.x, p.y, outline.map((q): [number, number] => [q.x, q.y]))
 }
 
@@ -200,14 +156,26 @@ class Sheet {
   private readonly position: number[] = []
   private readonly color: number[] = []
   private readonly wall: number[] = []
+  private readonly normal: number[] = []
   private readonly id: number
 
   constructor(id: number) {
     this.id = id
   }
 
-  triangle(a: THREE.Vector3, b: THREE.Vector3, c: THREE.Vector3, color: THREE.Color, surface: [number, number, number]) {
-    for (const v of [a, b, c]) {
+  /** Flat, unless the corners come with normals of their own. */
+  triangle(
+    a: THREE.Vector3,
+    b: THREE.Vector3,
+    c: THREE.Vector3,
+    color: THREE.Color,
+    surface: [number, number, number],
+    normals?: [THREE.Vector3, THREE.Vector3, THREE.Vector3],
+  ) {
+    const flat = normals ? null : b.clone().sub(a).cross(c.clone().sub(a)).normalize()
+    for (const [i, v] of [a, b, c].entries()) {
+      const { x, y, z } = normals?.[i] ?? (flat as THREE.Vector3)
+      this.normal.push(x, y, z)
       this.position.push(v.x, v.y, v.z)
       this.color.push(color.r, color.g, color.b)
       this.wall.push(...surface, this.id)
@@ -224,78 +192,109 @@ class Sheet {
     geometry.setAttribute('position', new THREE.Float32BufferAttribute(this.position, 3))
     geometry.setAttribute('color', new THREE.Float32BufferAttribute(this.color, 3))
     geometry.setAttribute('aWall', new THREE.Float32BufferAttribute(this.wall, 4))
-    geometry.computeVertexNormals()
+    geometry.setAttribute('normal', new THREE.Float32BufferAttribute(this.normal, 3))
     return geometry
   }
 }
 
 const PLAIN: [number, number, number] = [SURFACE.plain, 0, 0]
 
+/** Sides of a half-round cap. */
+const CAP_SIDES = 6
+
 /** Half-round cap from `from` to `to`. Open underneath. */
-function halfPipe(sheet: Sheet, from: THREE.Vector3, to: THREE.Vector3, radius: number, color: THREE.Color, steps = 8) {
+function halfPipe(sheet: Sheet, from: THREE.Vector3, to: THREE.Vector3, radius: number, color: THREE.Color) {
   const along = to.clone().sub(from).normalize()
   const side = new THREE.Vector3(0, 1, 0).cross(along).normalize()
   const up = along.clone().cross(side)
-  const ring = (centre: THREE.Vector3) =>
-    Array.from({ length: steps + 1 }, (_, i) => {
-      // A little past half round, so no gap shows at the sides.
-      const a = THREE.MathUtils.lerp(-0.25, Math.PI + 0.25, i / steps)
-      return centre.clone().addScaledVector(side, Math.cos(a) * radius).addScaledVector(up, Math.sin(a) * radius)
-    })
-  const start = ring(from)
-  const end = ring(to)
-  for (let i = 0; i < steps; i++) {
-    sheet.quad(start[i], end[i], end[i + 1], start[i + 1], color, PLAIN)
-    sheet.triangle(from, start[i], start[i + 1], color, PLAIN)
-    sheet.triangle(to, end[i + 1], end[i], color, PLAIN)
+  const outs = Array.from({ length: CAP_SIDES + 1 }, (_, i) => {
+    // A little past half round, so no gap shows at the sides.
+    const a = THREE.MathUtils.lerp(-0.25, Math.PI + 0.25, i / CAP_SIDES)
+    return side.clone().multiplyScalar(Math.cos(a)).addScaledVector(up, Math.sin(a))
+  })
+  const start = outs.map((out) => from.clone().addScaledVector(out, radius))
+  const end = outs.map((out) => to.clone().addScaledVector(out, radius))
+  for (let i = 0; i < CAP_SIDES; i++) {
+    const j = i + 1
+    sheet.triangle(start[i], end[j], end[i], color, PLAIN, [outs[i], outs[j], outs[i]])
+    sheet.triangle(start[i], start[j], end[j], color, PLAIN, [outs[i], outs[j], outs[j]])
   }
 }
 
-type Line = { from: THREE.Vector2; to: THREE.Vector2; ridge: boolean; edge: Edge }
-
-/** The lines where two faces meet, each found once and in one piece. */
-function seams(pieces: Piece[][], edges: Edge[]): Line[] {
-  const found = new Map<string, { i: number; points: THREE.Vector2[]; ridge: boolean }>()
-  pieces.forEach((face, i) => {
-    for (const piece of face) {
-      const middle = piece.reduce((sum, { p }) => sum.add(p), new THREE.Vector2()).divideScalar(piece.length)
-      piece.forEach(({ p, border }, k) => {
-        const q = piece[(k + 1) % piece.length].p
-        if (border === NO_BORDER || p.distanceTo(q) < 0.05) return
-        // Going into the face from here leads downhill on a ridge or hip, uphill in a valley.
-        const across = new THREE.Vector2(-(q.y - p.y), q.x - p.x)
-        if (across.dot(middle.clone().sub(p)) < 0) across.negate()
-        const ridge = across.dot(edges[i].inward) < 0
-        const key = `${Math.min(i, border)}-${Math.max(i, border)}-${ridge}`
-        const seam = found.get(key) ?? { i, points: [], ridge }
-        seam.points.push(p, q)
-        found.set(key, seam)
-      })
+/** Ball that closes the end of a cap, or the joint where several meet. */
+function knob(sheet: Sheet, at: THREE.Vector3, radius: number, color: THREE.Color) {
+  const around = 7
+  const rings = 2
+  const out = (ring: number, i: number) => {
+    // From a little below the middle up to the top.
+    const lift = THREE.MathUtils.lerp(-0.2, Math.PI / 2, ring / rings)
+    const a = (i / around) * Math.PI * 2
+    return new THREE.Vector3(Math.cos(a) * Math.cos(lift), Math.sin(lift), -Math.sin(a) * Math.cos(lift))
+  }
+  const on = (v: THREE.Vector3) => at.clone().addScaledVector(v, radius)
+  for (let ring = 0; ring < rings; ring++) {
+    for (let i = 0; i < around; i++) {
+      const [a, b, c, d] = [out(ring, i), out(ring, i + 1), out(ring + 1, i + 1), out(ring + 1, i)]
+      sheet.triangle(on(a), on(b), on(c), color, PLAIN, [a, b, c])
+      if (ring < rings - 1) sheet.triangle(on(a), on(c), on(d), color, PLAIN, [a, c, d])
     }
-  })
-  return [...found.values()].map(({ i, points, ridge }) => {
-    const edge = edges[i]
-    let best: Line = { from: points[0], to: points[1], ridge, edge }
-    let longest = 0
-    for (const a of points) {
-      for (const b of points) {
-        const d = a.distanceTo(b)
-        if (d > longest) {
-          longest = d
-          best = { from: a, to: b, ridge, edge }
-        }
-      }
-    }
-    return best
-  })
+  }
 }
 
+type Line = { from: THREE.Vector2; to: THREE.Vector2; edge: Edge }
+
+/** Least that two faces turn away from each other for a cap to go between them. Flatter ones pass for one face. */
+const LEAST_BEND = 0.5
+/** Distance within which lines count as the same, and ends as touching. */
+const TOUCHING = 0.04
+
+/** The ridges and hips: every line where two faces meet and fall away to both sides. */
+function crests(pieces: Piece[][], edges: Edge[]): Line[] {
+  const found: Line[] = []
+  for (let i = 0; i < edges.length; i++) {
+    for (let j = i + 1; j < edges.length; j++) {
+      const bend = edges[i].inward.clone().sub(edges[j].inward)
+      if (bend.length() < LEAST_BEND) continue
+      // Both faces are equally high along one line only, so all they share lies on it.
+      const across = bend.clone().normalize()
+      const along = new THREE.Vector2(-across.y, across.x)
+      const level = (edges[i].a.dot(edges[i].inward) - edges[j].a.dot(edges[j].inward)) / bend.length()
+      /** Stretches of that line which a face borders on, with the face lying downhill of it. */
+      const stretches = (face: Piece[], downhill: number) =>
+        face.flatMap((piece) => {
+          const off = piece.map((p) => p.dot(across) - level)
+          const on = piece.filter((_, k) => Math.abs(off[k]) < TOUCHING)
+          if (on.length < 2 || !off.some((d) => d * downhill > TOUCHING) || off.some((d) => d * downhill < -TOUCHING)) return []
+          const reach = on.map((p) => p.dot(along))
+          return [[Math.min(...reach), Math.max(...reach)]]
+        })
+      const mine = stretches(pieces[i], -1)
+      const theirs = stretches(pieces[j], 1)
+      const shared = mine
+        .flatMap(([a, b]) => theirs.map(([c, d]) => [Math.max(a, c), Math.min(b, d)]))
+        .filter(([a, b]) => b - a > 1e-3)
+        .sort((a, b) => a[0] - b[0])
+      const joined: number[][] = []
+      for (const [a, b] of shared) {
+        const last = joined[joined.length - 1]
+        if (last && a < last[1] + TOUCHING) last[1] = Math.max(last[1], b)
+        else joined.push([a, b])
+      }
+      const at = (t: number) => along.clone().multiplyScalar(t).addScaledVector(across, level)
+      for (const [a, b] of joined) if (b - a > 0.08) found.push({ from: at(a), to: at(b), edge: edges[i] })
+    }
+  }
+  return found
+}
+
+/** Widest cap, and its width as a share of the roof's depth on small houses. */
 const CAP_RADIUS = 0.17
+const CAP_SHARE = 0.11
 
 export type RoofPaint = { tiles: THREE.Color; id: number }
 
 /** The tiled roof itself: faces, eaves and ridge caps. */
-export function createRoof(plan: ReturnType<typeof roofPlan>, eavesHeight: number, { tiles, id }: RoofPaint): THREE.BufferGeometry {
+export function createRoof(plan: RoofPlan, eavesHeight: number, { tiles, id }: RoofPaint): THREE.BufferGeometry {
   const { outline, slope } = plan
   const sheet = new Sheet(id)
   const edges = edgesOf(outline)
@@ -310,8 +309,8 @@ export function createRoof(plan: ReturnType<typeof roofPlan>, eavesHeight: numbe
     // Downhill on the map, in world x and z.
     const down: [number, number, number] = [SURFACE.tiles, -edge.inward.x, edge.inward.y]
     for (const piece of face) {
-      const corners = piece.map(({ p }) => lifted(p, edge))
-      if (THREE.ShapeUtils.area(piece.map(({ p }) => p)) < 0) corners.reverse()
+      const corners = piece.map((p) => lifted(p, edge))
+      if (THREE.ShapeUtils.area(piece) < 0) corners.reverse()
       for (let k = 1; k < corners.length - 1; k++) sheet.triangle(corners[0], corners[k], corners[k + 1], tiles, down)
     }
 
@@ -322,10 +321,18 @@ export function createRoof(plan: ReturnType<typeof roofPlan>, eavesHeight: numbe
     sheet.quad(a.clone().add(drop), b.clone().add(drop), b, a, lip, PLAIN)
   })
 
-  for (const { from, to, ridge, edge } of seams(pieces, edges)) {
-    if (!ridge) continue
-    halfPipe(sheet, lifted(from, edge, 0.02), lifted(to, edge, 0.02), CAP_RADIUS, cap)
+  const radius = Math.min(CAP_RADIUS, plan.depth * CAP_SHARE)
+  const ends: THREE.Vector3[] = []
+  for (const { from, to, edge } of crests(pieces, edges)) {
+    // Caps stop just short of the eaves, so that their round ends stay on the roof.
+    const inset = to.clone().sub(from).setLength(Math.min(radius, from.distanceTo(to) / 3))
+    if (depthFrom(edge, from) < TOUCHING) from.add(inset)
+    if (depthFrom(edge, to) < TOUCHING) to.sub(inset)
+    const [start, end] = [lifted(from, edge, 0.02), lifted(to, edge, 0.02)]
+    halfPipe(sheet, start, end, radius, cap)
+    for (const p of [start, end]) if (!ends.some((q) => q.distanceTo(p) < radius * 0.5)) ends.push(p)
   }
+  for (const p of ends) knob(sheet, p, radius, cap)
   return sheet.build()
 }
 

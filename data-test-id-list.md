@@ -38,10 +38,11 @@ One line per id: `<testid>` — Component / element.
 - `route-panel-clear-button` — RoutePanel / clears the route
 
 ## BuildingMarker
-- `building-marker-item-<building id>` — BuildingMarker / icon over a building
+- `building-marker-item-<building id>` — BuildingMarker / code or icon over a building
 
 ## FpsCounter
 - `fps-counter-message` — FpsCounter / frames a second, or that the map is resting (development only)
+- `fps-counter-zoom-message` — FpsCounter / how far the map is zoomed (development only)
 
 ## PointMarker
 - `point-marker-item-<junction id>` — PointMarker / point to start from or go to

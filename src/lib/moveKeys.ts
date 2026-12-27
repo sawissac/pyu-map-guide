@@ -1,0 +1,52 @@
+/** Keys that slide the map: how far each goes to the right, and away from the viewer. Letters go by their place on the keyboard. */
+const MOVE_KEYS: Record<string, [number, number]> = {
+  ArrowUp: [0, 1],
+  ArrowDown: [0, -1],
+  ArrowLeft: [-1, 0],
+  ArrowRight: [1, 0],
+  KeyW: [0, 1],
+  KeyS: [0, -1],
+  KeyA: [-1, 0],
+  KeyD: [1, 0],
+}
+/** Where these keys already mean something: typing. */
+const TYPING = 'input:not([type="checkbox"]), textarea, select, [contenteditable]'
+
+/** Keeps `held` up to date with the move keys that are down. Returns a function that stops it. */
+export function watchMoveKeys(held: Set<string>, onPress: () => void) {
+  const press = (event: KeyboardEvent) => {
+    // A shortcut. The browser may not say when its letter is let go.
+    if (event.ctrlKey || event.metaKey || event.altKey) return held.clear()
+    if (!(event.code in MOVE_KEYS)) return
+    if (event.target instanceof Element && event.target.closest(TYPING)) return
+    // The arrows would scroll an open panel too.
+    event.preventDefault()
+    if (event.repeat && held.has(event.code)) return
+    held.add(event.code)
+    onPress()
+  }
+  const lift = (event: KeyboardEvent) => void held.delete(event.code)
+  const leave = () => held.clear()
+  window.addEventListener('keydown', press)
+  window.addEventListener('keyup', lift)
+  window.addEventListener('blur', leave)
+  return () => {
+    window.removeEventListener('keydown', press)
+    window.removeEventListener('keyup', lift)
+    window.removeEventListener('blur', leave)
+  }
+}
+
+/** Which way the held keys push: to the right, and away from the viewer. No longer than 1, so slanting is no quicker. */
+export function pushOf(held: Set<string>): [number, number] {
+  let right = 0
+  let ahead = 0
+  for (const key of held) {
+    right += MOVE_KEYS[key][0]
+    ahead += MOVE_KEYS[key][1]
+  }
+  right = Math.sign(right)
+  ahead = Math.sign(ahead)
+  const length = Math.hypot(right, ahead) || 1
+  return [right / length, ahead / length]
+}

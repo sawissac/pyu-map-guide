@@ -59,8 +59,6 @@ export const ROADS: Road[] = [
   { id: 'union-drive', kind: 'service', width: 10, points: [[757, 790], [765, 812], [750, 828], [622, 900], [610, 902], [598, 882]] },
   { id: 'arts-drive', kind: 'service', width: 10, points: [[1190, 648], [1190, 690], [1295, 722], [1392, 757]] },
   { id: 'arts-drive-2', kind: 'service', width: 10, points: [[1302, 685], [1293, 720]] },
-  { id: 'parking-loop', kind: 'service', width: 10, points: [[1441, 718], [1441, 745], [1455, 757], [1632, 818], [1625, 880], [1617, 891], [1550, 868], [1541, 832], [1516, 782]] },
-  { id: 'parking-aisle', kind: 'service', width: 10, points: [[1541, 832], [1627, 855]] },
   { id: 'walk-union', kind: 'path', width: 6, points: [[733, 850], [803, 973], [818, 993], [840, 1002], [872, 1055], [925, 1072]] },
   { id: 'walk-cross', kind: 'path', width: 6, points: [[825, 962], [602, 1087]] },
   { id: 'walk-court', kind: 'main', width: 10, points: [[932, 1085], [912, 1165]] },

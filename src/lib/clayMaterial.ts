@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { NOISE_GLSL, SHAFT_GLSL } from './glsl'
-import { groundFieldTexture, parkingFieldTexture } from './groundField'
+import { groundFieldTexture } from './groundField'
 import { TILE_COURSE, TILE_PITCH } from './roofGeometry'
 import { WORLD_D, WORLD_W } from './space'
 
@@ -30,6 +30,9 @@ type ClayOptions = {
   dent?: number
 }
 
+/** How grainy cast shadows are. 0 is smooth. */
+const SHADOW_GRAIN = 0.65
+
 const VERTEX_HEAD = /* glsl */ `
 varying vec3 vClayPos;
 #ifdef CLAY_BUILDING
@@ -52,6 +55,7 @@ const VERTEX_BODY = /* glsl */ `
 `
 
 const FRAGMENT_HEAD = /* glsl */ `
+const float SHADOW_GRAIN = ${SHADOW_GRAIN.toFixed(3)};
 varying vec3 vClayPos;
 uniform float uStepTime;
 uniform float uSelected;
@@ -67,6 +71,22 @@ float clayGloss = 0.0;
 float clayUneven = 1.0;
 float clayWater = 0.0;
 vec3 clayRelief = vec3(0.0);
+// How much of a light gets past what stands in its way, and the deepest shadow of any light.
+float clayLit = 1.0;
+float clayShade = 0.0;
+float clayGrain = 0.5;
+// Grain that sticks to the surface but stays about one pixel large, however far away it is. A pixel's fwidth is 1.4 to 2
+// pixels long, or more on a slanted surface, and the size goes in powers of two so that the grain holds still.
+float surfaceGrain(vec3 p) {
+  float size = exp2(floor(log2(max(length(fwidth(p)), 0.0001))));
+  return clayHash(floor(p / size + 0.37));
+}
+// Lets faint specks of light into a shadow, and frays its edge a little.
+float grainyShadow(float lit) {
+  float edge = lit * (1.0 - lit) * 4.0;
+  float speck = clayGrain * clayGrain * (1.0 - lit) * 0.5;
+  return clamp(lit + (speck + (clayGrain - 0.5) * edge) * SHADOW_GRAIN, 0.0, 1.0);
+}
 #ifdef CLAY_BUILDING
 varying vec4 vWall;
 const float PITCH = ${TILE_PITCH.toFixed(3)};
@@ -93,7 +113,6 @@ float woodGrain(vec2 p) {
 #endif
 #ifdef CLAY_GROUND
 uniform sampler2D uField;
-uniform sampler2D uParking;
 vec4 readField(vec2 p) { return texture(uField, p / uWorldSize + 0.5); }
 // A soft-edged press into the clay: 0 on top, 1 at the bottom of the groove.
 float press(float d, float soft) { return 1.0 - smoothstep(-soft, soft * 0.35, d); }
@@ -125,11 +144,6 @@ const FRAGMENT_COLOR = /* glsl */ `
     vec3 lane = vec3(0.560, 0.590, 0.620);
     // Pale at the bank, deeper blue towards the middle.
     vec3 water = mix(vec3(0.150, 0.560, 0.760), vec3(0.040, 0.330, 0.640), smoothstep(0.0, 5.0, -fd.z));
-
-    float lot = texture(uParking, gp / uWorldSize + 0.5).r;
-    float inLot = 1.0 - smoothstep(-aa, aa, lot);
-    float hatch = smoothstep(0.30, 0.42, abs(fract((gp.x + gp.y) * 0.72) - 0.5) * 2.0 - 0.28);
-    base = mix(base, mix(vec3(0.66, 0.66, 0.64), vec3(0.46, 0.49, 0.51), hatch), inLot);
 
     // A pale squeezed-up lip along every road, so routes read from across the set.
     float lip = 1.0 - smoothstep(0.10, 0.34, min(fd.x, fd.y + 0.10));
@@ -305,7 +319,7 @@ roughnessFactor = mix(roughnessFactor, 0.16, clayGloss);
 `
 
 const FRAGMENT_OCCLUSION = /* glsl */ `
-reflectedLight.indirectDiffuse *= clayOcclusion;
+reflectedLight.indirectDiffuse *= clayOcclusion * (1.0 + (clayGrain - 0.5) * clayShade * SHADOW_GRAIN);
 reflectedLight.directDiffuse *= mix(1.0, clayOcclusion, 0.55);
 reflectedLight.indirectSpecular *= clayOcclusion;
 // Keep the glitter, but stop the low sun burning whole ponds out to white.
@@ -313,7 +327,7 @@ reflectedLight.directSpecular *= mix(1.0, 0.16, clayWater);
 `
 
 /**
- * three's own light loop, with the low sun broken up by the shaft mask. The sun
+ * three's own light loop, with grain in the shadows, and with the low sun broken up by the shaft mask. The sun
  * is recognised by direction, so light order in the scene does not matter.
  */
 const LIGHTS_WITH_SHAFTS = THREE.ShaderChunk.lights_fragment_begin.replace(
@@ -327,6 +341,11 @@ const LIGHTS_WITH_SHAFTS = THREE.ShaderChunk.lights_fragment_begin.replace(
     directLight.color *= mix(mix(0.16, 1.25, shaftMask(vClayPos, 0.0)), 0.9, uNight * 0.75);
     #endif
   }`,
+).replace(
+  /directLight\.color \*= (.*getShadow\( directionalShadowMap.*);/,
+  `clayLit = $1;
+  clayShade = max(clayShade, 1.0 - clayLit);
+  directLight.color *= grainyShadow(clayLit);`,
 )
 
 export function createClayMaterial({
@@ -355,10 +374,7 @@ export function createClayMaterial({
       uDent: { value: dent },
     })
     if (variant === 'ground') {
-      Object.assign(shader.uniforms, {
-        uField: { value: groundFieldTexture },
-        uParking: { value: parkingFieldTexture },
-      })
+      shader.uniforms.uField = { value: groundFieldTexture }
     }
 
     shader.vertexShader = shader.vertexShader
@@ -380,7 +396,7 @@ export function createClayMaterial({
         '#include <emissivemap_fragment>',
         '#include <emissivemap_fragment>\ntotalEmissiveRadiance += clayGlow;',
       )
-      .replace('#include <lights_fragment_begin>', LIGHTS_WITH_SHAFTS)
+      .replace('#include <lights_fragment_begin>', `clayGrain = surfaceGrain(vClayPos);\n${LIGHTS_WITH_SHAFTS}`)
       .replace('#include <aomap_fragment>', `#include <aomap_fragment>\n${FRAGMENT_OCCLUSION}`)
   }
   material.customProgramCacheKey = () => `clay-${variant}`

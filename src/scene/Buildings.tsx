@@ -1,12 +1,17 @@
 import { useThree } from '@react-three/fiber'
 import { useEffect, useMemo } from 'react'
 import { LANDMARKS } from '../data/campus'
-import { createBuildingsGeometry } from '../lib/buildingGeometry'
+import { createBuildingParts } from '../lib/buildingGeometry'
 import { clayUniforms, createClayMaterial } from '../lib/clayMaterial'
+import type { Culler } from '../lib/culling'
+import { CulledParts } from './CulledParts'
 
-export function Buildings({ selectedId }: { selectedId: string | null }) {
+/** Height of the tallest building with its roof, in world units. */
+const TALLEST = 8
+
+export function Buildings({ culler, selectedId }: { culler: Culler; selectedId: string | null }) {
   const invalidate = useThree((state) => state.invalidate)
-  const geometry = useMemo(() => createBuildingsGeometry(), [])
+  const parts = useMemo(() => createBuildingParts(), [])
   const material = useMemo(
     () => createClayMaterial({ variant: 'building', vertexColors: true, roughness: 0.6 }),
     [],
@@ -19,11 +24,11 @@ export function Buildings({ selectedId }: { selectedId: string | null }) {
 
   useEffect(
     () => () => {
-      geometry.dispose()
+      parts.geometry.dispose()
       material.dispose()
     },
-    [geometry, material],
+    [parts, material],
   )
 
-  return <mesh geometry={geometry} material={material} castShadow receiveShadow />
+  return <CulledParts culler={culler} parts={parts} material={material} height={TALLEST} />
 }

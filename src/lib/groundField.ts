@@ -1,6 +1,5 @@
 import * as THREE from 'three'
 import { CAR_PARKS, COURTS, PONDS, TRACK } from '../data/campus'
-import { PARKING_LOTS } from '../data/groundMarks'
 import { ROADS, WATERWAYS } from '../data/roads'
 import type { MapPoint } from '../data/types'
 import { BUILDINGS } from './plainBuildings'
@@ -25,7 +24,6 @@ const BUILDING = 3
 const CHANNELS = 4
 
 const field = new Float32Array(COLS * ROWS * CHANNELS).fill(FAR)
-const parking = new Float32Array(COLS * ROWS).fill(FAR)
 /** Car parks and sports ground. Only used to keep trees off them; GroundPaint draws them. */
 const paved = new Float32Array(COLS * ROWS).fill(FAR)
 
@@ -99,11 +97,6 @@ for (const building of BUILDINGS) {
     if (d < field[slot]) field[slot] = d
   })
 }
-for (const lot of PARKING_LOTS) {
-  bakePolygon(lot, (index, d) => {
-    if (d < parking[index]) parking[index] = d
-  })
-}
 
 const box = (x: number, y: number, w: number, h: number): MapPoint[] => [
   [x, y],
@@ -122,7 +115,7 @@ for (const area of [
   })
 }
 
-export type GroundSample = { road: number; water: number; building: number; parking: number; paved: number }
+export type GroundSample = { road: number; water: number; building: number; paved: number }
 
 /** Distances at a reference-pixel position. Roads and lanes are merged. */
 export function sampleGround(x: number, y: number): GroundSample {
@@ -134,7 +127,6 @@ export function sampleGround(x: number, y: number): GroundSample {
     road: Math.min(field[slot + ROAD], field[slot + LANE]),
     water: field[slot + WATER],
     building: field[slot + BUILDING],
-    parking: parking[index],
     paved: paved[index],
   }
 }
@@ -150,4 +142,3 @@ function toTexture(source: Float32Array, format: THREE.PixelFormat) {
 }
 
 export const groundFieldTexture = toTexture(field, THREE.RGBAFormat)
-export const parkingFieldTexture = toTexture(parking, THREE.RedFormat)

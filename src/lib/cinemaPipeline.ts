@@ -1,9 +1,10 @@
 import * as THREE from 'three'
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js'
 import { clayUniforms } from './clayMaterial'
+import type { Zone } from './focusZone'
 import { HANDHELD } from './frameRate'
 import { NOISE_GLSL, SHAFT_GLSL } from './glsl'
-import { blurScale, type Lens } from './lens'
+import { blurScale, blurWidth, type Lens } from './lens'
 import { mulberry32 } from './space'
 
 const QUAD_VERTEX = /* glsl */ `
@@ -13,6 +14,18 @@ void main() {
   gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
 }
 `
+
+/** Distances from the picked house at which things start to go soft, and are fully soft, in world units. */
+const ZONE_EDGE = [1, 11]
+/** How soft things around the picked house are, as a share of the picture's width the blur is measured by. */
+const ZONE_BLUR = 0.016
+/**
+ * Least blur of a tilted lens while no house is picked, as a share of the same width, for something infinitely far
+ * away. The edge of the picture gets about a third. A real lens would blur less and less as the camera backs off.
+ */
+const TILT_BLUR = 0.04
+/** Most blur anything gets, as a share of the same width. */
+const MAX_BLUR = 0.02
 
 /**
  * Tilted-lens focus. The sharp surface is a plane through the subject that can
@@ -24,6 +37,10 @@ uniform vec3 uFocusPoint;
 uniform vec3 uFocusNormal;
 uniform float uBlurScale;
 uniform float uMaxBlur;
+uniform vec2 uZoneCentre;
+uniform vec2 uZoneAxis;
+uniform vec2 uZoneHalf;
+uniform float uZoneBlur;
 // Signed blur radius in full-resolution pixels: negative in front, positive behind.
 float blurRadius(vec3 world) {
   vec3 ray = world - uCamPos;
@@ -33,7 +50,12 @@ float blurRadius(vec3 world) {
   float focus = dot(uFocusPoint - uCamPos, uFocusNormal) / max(facing, 0.05);
   float c = (depth - focus) / depth * uBlurScale;
   // Hold a small zone truly sharp, then ease into the blur.
-  c = sign(c) * max(abs(c) - 0.6, 0.0);
+  float side = depth < focus ? -1.0 : 1.0;
+  c = max(abs(c) - 0.6, 0.0);
+  // Away from the picked house, everything goes soft, even at the same distance.
+  vec2 off = world.xz - uZoneCentre;
+  vec2 beside = max(abs(vec2(dot(off, uZoneAxis), dot(off, vec2(-uZoneAxis.y, uZoneAxis.x)))) - uZoneHalf, 0.0);
+  c = side * length(vec2(c, uZoneBlur * smoothstep(${ZONE_EDGE[0].toFixed(1)}, ${ZONE_EDGE[1].toFixed(1)}, length(beside))));
   return clamp(c, -uMaxBlur, uMaxBlur);
 }
 `
@@ -266,7 +288,6 @@ void main() {
 
 const DUST_VERTEX = /* glsl */ `
 attribute vec4 aSeed;
-uniform float uTime;
 uniform float uPixels;
 uniform float uNight;
 varying float vAlpha;
@@ -276,9 +297,6 @@ ${NOISE_GLSL}
 ${SHAFT_GLSL}
 void main() {
   vec3 p = position;
-  p.x += sin(uTime * 0.11 * (0.5 + aSeed.x) + aSeed.y * 6.28) * 6.0;
-  p.z += cos(uTime * 0.09 * (0.5 + aSeed.y) + aSeed.z * 6.28) * 6.0;
-  p.y = 2.0 + mod(p.y + uTime * (0.25 + aSeed.x * 0.5), 44.0);
   vec4 mv = viewMatrix * vec4(p, 1.0);
   gl_Position = projectionMatrix * mv;
   float core = (0.10 + aSeed.w * 0.16) * uPixels / -mv.z;
@@ -305,6 +323,10 @@ void main() {
 `
 
 const DUST_COUNT = 420
+/** Height the dust rises before it starts again from below, in world units. */
+const DUST_RISE = 44
+/** Room for the size of a speck at the edge of the picture, in world units. */
+const DUST_MARGIN = 1
 const GLOW_LEVELS = 5
 
 function pass(fragmentShader: string, uniforms: Record<string, THREE.IUniform>, extra = {}) {
@@ -322,6 +344,11 @@ export type FrameSettings = {
   lens: Lens
   /** Point the lens is focused on. */
   focus: THREE.Vector3
+  /** Ground that stays sharp while the rest goes soft, and how much that counts, from 0 to 1. */
+  zone: Zone | null
+  zoneStrength: number
+  /** Scales the blur of the lens, from 0 to 1. */
+  lensBlur: number
   /** Leaves out the motion blur and most of the lens blur's samples, for a handheld that is being dragged. */
   light: boolean
   /** Seconds since the last rendered frame. */
@@ -343,6 +370,11 @@ export class CinemaPipeline {
 
   private readonly dust: THREE.Points<THREE.BufferGeometry, THREE.ShaderMaterial>
   private readonly dustScene = new THREE.Scene()
+  /** Where each speck starts from, before it drifts. */
+  private readonly dustStart = new Float32Array(DUST_COUNT * 3)
+  private readonly frustum = new THREE.Frustum()
+  private readonly speck = new THREE.Vector3()
+  private readonly house = new THREE.Vector3()
 
   private readonly invViewProj = new THREE.Matrix4()
   private readonly viewProj = new THREE.Matrix4()
@@ -360,8 +392,11 @@ export class CinemaPipeline {
     uFocusNormal: { value: new THREE.Vector3() },
     uBlurScale: { value: 0 },
     uMaxBlur: { value: 0 },
+    uZoneCentre: { value: new THREE.Vector2() },
+    uZoneAxis: { value: new THREE.Vector2(1, 0) },
+    uZoneHalf: { value: new THREE.Vector2() },
+    uZoneBlur: { value: 0 },
     uSunDir: clayUniforms.uSunDir,
-    uTime: { value: 0 },
     uTexel: { value: new THREE.Vector2() },
     uHalfTexel: { value: new THREE.Vector2() },
     uResolution: { value: new THREE.Vector2() },
@@ -398,6 +433,10 @@ export class CinemaPipeline {
       uFocusNormal: s.uFocusNormal,
       uBlurScale: s.uBlurScale,
       uMaxBlur: s.uMaxBlur,
+      uZoneCentre: s.uZoneCentre,
+      uZoneAxis: s.uZoneAxis,
+      uZoneHalf: s.uZoneHalf,
+      uZoneBlur: s.uZoneBlur,
     }
 
     this.hazePass = pass(HAZE_FRAGMENT, {
@@ -449,14 +488,16 @@ export class CinemaPipeline {
     })
 
     const random = mulberry32(4242)
-    const position = new Float32Array(DUST_COUNT * 3)
     const seed = new Float32Array(DUST_COUNT * 4)
     for (let i = 0; i < DUST_COUNT; i++) {
-      position.set([(random() - 0.5) * 210, random() * 44, (random() - 0.5) * 170], i * 3)
+      this.dustStart.set([(random() - 0.5) * 210, random() * DUST_RISE, (random() - 0.5) * 170], i * 3)
       seed.set([random(), random(), random(), random() ** 3], i * 4)
     }
     const dustGeometry = new THREE.BufferGeometry()
-    dustGeometry.setAttribute('position', new THREE.BufferAttribute(position, 3))
+    const position = new THREE.BufferAttribute(new Float32Array(DUST_COUNT * 3), 3)
+    const shown = new THREE.BufferAttribute(new Uint16Array(DUST_COUNT), 1)
+    dustGeometry.setAttribute('position', position.setUsage(THREE.DynamicDrawUsage))
+    dustGeometry.setIndex(shown.setUsage(THREE.DynamicDrawUsage))
     dustGeometry.setAttribute('aSeed', new THREE.BufferAttribute(seed, 4))
     this.dust = new THREE.Points(
       dustGeometry,
@@ -468,7 +509,6 @@ export class CinemaPipeline {
           tDepth: s.tDepth,
           uShaftDir: clayUniforms.uShaftDir,
           uNight: clayUniforms.uNight,
-          uTime: s.uTime,
           uResolution: s.uResolution,
           uPixels: { value: 1 },
         },
@@ -503,15 +543,16 @@ export class CinemaPipeline {
   }
 
   render(scene: THREE.Scene, camera: THREE.PerspectiveCamera, settings: FrameSettings) {
-    const { lens, focus, delta, time, light } = settings
+    const { lens, focus, zone, zoneStrength, lensBlur, delta, time, light } = settings
     const { renderer, shared } = this
 
     camera.updateMatrixWorld()
     this.viewProj.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
     this.invViewProj.copy(this.viewProj).invert()
     shared.uCamPos.value.setFromMatrixPosition(camera.matrixWorld)
-    shared.uFocusPoint.value.copy(focus)
-    shared.uTime.value = time
+    const sharp = shared.uFocusPoint.value.copy(focus)
+    // Focus on the picked house, not on the point beside it, so it stays sharp when the map is turned or moved.
+    if (zone) sharp.lerp(this.house.set(zone.centre.x, focus.y, zone.centre.y), zoneStrength)
 
     // Swing the focal plane from "facing the lens" towards "standing upright".
     const forward = camera.getWorldDirection(new THREE.Vector3())
@@ -519,9 +560,17 @@ export class CinemaPipeline {
     if (upright.lengthSq() < 1e-4) upright.copy(forward)
     shared.uFocusNormal.value.copy(forward).lerp(upright.normalize(), lens.tilt).normalize()
 
-    const distance = shared.uCamPos.value.distanceTo(focus)
-    shared.uBlurScale.value = blurScale(lens, distance, this.width)
-    shared.uMaxBlur.value = Math.min(17 * this.pixelRatio, this.width * 0.014)
+    const distance = shared.uCamPos.value.distanceTo(sharp)
+    const across = blurWidth(this.width, this.height)
+    const tiltBlur = across * TILT_BLUR * lens.tilt * (1 - zoneStrength)
+    shared.uBlurScale.value = Math.max(blurScale(lens, distance, across) * lensBlur, tiltBlur)
+    shared.uMaxBlur.value = Math.min(17 * this.pixelRatio, across * MAX_BLUR)
+    shared.uZoneBlur.value = zone ? across * ZONE_BLUR * zoneStrength : 0
+    if (zone) {
+      shared.uZoneCentre.value.copy(zone.centre)
+      shared.uZoneAxis.value.copy(zone.axis)
+      shared.uZoneHalf.value.copy(zone.half)
+    }
     // Ring spacing that spends the whole sample budget on the current disc size.
     const reach = shared.uMaxBlur.value * 0.5
     this.bokehPass.uniforms.uRing.value = Math.max(0.6, (reach * reach) / (2 * (light ? 30 : 78)))
@@ -545,6 +594,7 @@ export class CinemaPipeline {
     this.draw(this.bokehPass, this.bokeh)
     this.draw(this.composePass, this.composed)
 
+    this.drift(time)
     const autoClear = renderer.autoClear
     renderer.autoClear = false
     renderer.setRenderTarget(this.composed)
@@ -569,6 +619,33 @@ export class CinemaPipeline {
 
     this.prevViewProj.copy(this.viewProj)
     this.hasPrevious = true
+  }
+
+  /** Moves the dust, and leaves out every speck outside the picture. */
+  private drift(time: number) {
+    const { geometry } = this.dust
+    const { position, aSeed } = geometry.attributes
+    const index = geometry.index as THREE.BufferAttribute
+    const { speck, dustStart: start } = this
+    this.frustum.setFromProjectionMatrix(this.viewProj)
+    let shown = 0
+    for (let i = 0; i < DUST_COUNT; i++) {
+      const a = aSeed.getX(i)
+      const b = aSeed.getY(i)
+      speck.set(
+        start[i * 3] + Math.sin(time * 0.11 * (0.5 + a) + b * 6.28) * 6,
+        2 + ((start[i * 3 + 1] + time * (0.25 + a * 0.5)) % DUST_RISE),
+        start[i * 3 + 2] + Math.cos(time * 0.09 * (0.5 + b) + aSeed.getZ(i) * 6.28) * 6,
+      )
+      if (this.frustum.planes.some((plane) => plane.distanceToPoint(speck) < -DUST_MARGIN)) continue
+      position.setXYZ(i, speck.x, speck.y, speck.z)
+      index.setX(shown, i)
+      shown += 1
+    }
+    position.needsUpdate = true
+    index.needsUpdate = true
+    geometry.setDrawRange(0, shown)
+    this.dust.visible = shown > 0
   }
 
   private draw(material: THREE.ShaderMaterial, target: THREE.WebGLRenderTarget | null) {

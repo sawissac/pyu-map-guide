@@ -11,6 +11,7 @@
 }
 
 .building-marker__tag {
+  position: relative;
   display: flex;
   flex: none;
   align-items: center;
@@ -119,6 +120,27 @@
   width: 0.75rem;
 }
 
+.building-marker__heart {
+  position: absolute;
+  top: -0.3125rem;
+  right: -0.375rem;
+  width: 1rem;
+  height: 1rem;
+  overflow: visible;
+  color: #e4572e;
+  /* A rim, so it stands out from the tag and the map. */
+  stroke: var(--marker);
+  stroke-width: 4;
+  paint-order: stroke;
+  animation: building-marker-like 0.5s var(--spring);
+}
+
+@keyframes building-marker-like {
+  0% {
+    transform: scale(0.2);
+  }
+}
+
 .building-marker__stem {
   flex: none;
   width: 0.125rem;
@@ -162,5 +184,9 @@
   .building-marker__label,
   .building-marker__stem {
     transition: none;
+  }
+
+  .building-marker__heart {
+    animation: none;
   }
 }

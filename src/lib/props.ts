@@ -35,21 +35,22 @@ function tint(geometry: THREE.BufferGeometry, color: THREE.ColorRepresentation) 
   return geometry
 }
 
-export function createTreeGeometries(): THREE.BufferGeometry[] {
+/** The two kinds of tree. `detail` is 2 for close up, or 1 for a lighter model. */
+export function createTreeGeometries(detail: number): THREE.BufferGeometry[] {
   const trunk = (h: number) => {
     const g = new THREE.CylinderGeometry(0.1, 0.16, h, 6).translate(0, h / 2, 0)
     return tint(g, '#5d4a3b')
   }
   const round = mergeGeometries([
     trunk(1),
-    tint(lump(0.95, 2, 1.7).translate(0, 1.5, 0), '#ffffff'),
-    tint(lump(0.62, 2, 4.2).translate(0.62, 1.15, 0.28), '#ececec'),
-    tint(lump(0.55, 2, 2.9).translate(-0.5, 1.2, -0.42), '#f4f4f4'),
+    tint(lump(0.95, detail, 1.7).translate(0, 1.5, 0), '#ffffff'),
+    tint(lump(0.62, detail, 4.2).translate(0.62, 1.15, 0.28), '#ececec'),
+    tint(lump(0.55, detail, 2.9).translate(-0.5, 1.2, -0.42), '#f4f4f4'),
   ])
   const tall = mergeGeometries([
     trunk(1.2),
-    tint(lump(0.72, 2, 6.1).scale(1, 1.25, 1).translate(0, 1.7, 0), '#f2f2f2'),
-    tint(lump(0.5, 2, 3.3).translate(0.1, 2.65, 0.05), '#ffffff'),
+    tint(lump(0.72, detail, 6.1).scale(1, 1.25, 1).translate(0, 1.7, 0), '#f2f2f2'),
+    tint(lump(0.5, detail, 3.3).translate(0.1, 2.65, 0.05), '#ffffff'),
   ])
   return [round, tall]
 }
@@ -67,8 +68,8 @@ export function scatterTrees(): TreeSpot[] {
       const x = gx + (random() - 0.5) * step * 0.9
       const y = gy + (random() - 0.5) * step * 0.9
       const roll = random()
-      const { road, water, building, parking, paved } = sampleGround(x, y)
-      if (road < 0.75 || water < 0.9 || building < 1.15 || parking < 0.6 || paved < 0.8) continue
+      const { road, water, building, paved } = sampleGround(x, y)
+      if (road < 0.75 || water < 0.9 || building < 1.15 || paved < 0.8) continue
       if (!pointInPolygon(x, y, edge)) continue
       const grove = 0.5 + 0.5 * Math.sin(x * 0.0123 + 1.3) * Math.cos(y * 0.0147 - 0.6) + 0.22 * Math.sin(x * 0.041 + y * 0.033)
       const verge = road < 1.7 ? 0.15 : 0

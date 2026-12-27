@@ -3,6 +3,7 @@ import { useEffect, useMemo } from 'react'
 import * as THREE from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { createClayMaterial } from '../lib/clayMaterial'
+import { createBookGeometry, createCoverGeometry, createCoverTexture, LOWER_BOOK, TOP_BOOK } from '../lib/deskBook'
 import { createPaperTexture, type PaperKind } from '../lib/deskPaper'
 import { createStickerGeometry, createStickerTexture } from '../lib/loveSticker'
 import { merged, tinted } from '../lib/parts'
@@ -16,13 +17,15 @@ const DESK = { width: 980, depth: 640, thickness: 16 }
 const PAPER_W = 76
 const PAPER_H = 108
 
-type Sheet = { kind: PaperKind; at: [x: number, z: number]; turn: number; curl: number }
+type Sheet = { kind: PaperKind; at: [x: number, z: number]; turn: number; curl: number; scale?: number }
 
 /** Just a few things, close to the model, so the desk looks used but not messy. */
 const SHEETS: Sheet[] = [
   { kind: 'notes', at: [-203, 22], turn: 0.2, curl: 3.4 },
   { kind: 'survey', at: [38, 166], turn: -0.16, curl: 2.4 },
   { kind: 'prototype', at: [206, 40], turn: -0.13, curl: 3 },
+  { kind: 'hunt', at: [-58, -162], turn: 0.12, curl: 2.6 },
+  { kind: 'tip', at: [-124, -132], turn: -0.14, curl: 4, scale: 0.5 },
 ]
 
 const PENCILS: { at: [x: number, z: number]; turn: number; color: string; length: number }[] = [
@@ -32,6 +35,9 @@ const PENCILS: { at: [x: number, z: number]; turn: number; color: string; length
 
 /** Just below the map, where a maker signs. Under the main campus, so a phone shows it too. */
 const STICKER = { at: [-82, 114], turn: 0.035 }
+
+/** Two books in a stack above the map's far right, put down askew. */
+const BOOKS = { at: [90, -152], lowerTurn: 0.1, topTurn: -0.2 }
 
 /** A sheet lying flat, with one corner lifting off the desk. */
 function createSheet(curl: number) {
@@ -85,6 +91,11 @@ export function Desk() {
     material.map = createStickerTexture(invalidate)
     return { material, geometry: createStickerGeometry() }
   }, [invalidate])
+  const books = useMemo(() => {
+    const cover = createClayMaterial({ roughness: 0.62, dent: 0.08 })
+    cover.map = createCoverTexture(invalidate)
+    return { cover, face: createCoverGeometry(), top: createBookGeometry(TOP_BOOK), lower: createBookGeometry(LOWER_BOOK) }
+  }, [invalidate])
   const rubber = useMemo(() => tinted(new RoundedBoxGeometry(17, 5, 9, 2, 1.2), '#e9ede9'), [])
 
   useEffect(
@@ -109,11 +120,28 @@ export function Desk() {
     [sticker],
   )
 
+  useEffect(
+    () => () => {
+      books.cover.map?.dispose()
+      for (const thing of [books.cover, books.face, books.top, books.lower]) thing.dispose()
+    },
+    [books],
+  )
+
   return (
     <group position-y={TOP}>
       <mesh geometry={desk} material={wood} position-y={-DESK.thickness / 2} receiveShadow />
-      {sheets.map(({ kind, at, turn, geometry, material }) => (
-        <mesh key={kind} geometry={geometry} material={material} position={[at[0], 0.12, at[1]]} rotation-y={turn} castShadow receiveShadow />
+      {sheets.map(({ kind, at, turn, scale = 1, geometry, material }) => (
+        <mesh
+          key={kind}
+          geometry={geometry}
+          material={material}
+          position={[at[0], 0.12, at[1]]}
+          rotation-y={turn}
+          scale={scale}
+          castShadow
+          receiveShadow
+        />
       ))}
       <mesh
         geometry={sticker.geometry}
@@ -123,6 +151,13 @@ export function Desk() {
         castShadow
         receiveShadow
       />
+      <group position={[BOOKS.at[0], 0, BOOKS.at[1]]}>
+        <mesh geometry={books.lower} material={paint} rotation-y={BOOKS.lowerTurn} castShadow receiveShadow />
+        <group position-y={LOWER_BOOK.thick} rotation-y={BOOKS.topTurn}>
+          <mesh geometry={books.top} material={paint} castShadow receiveShadow />
+          <mesh geometry={books.face} material={books.cover} receiveShadow />
+        </group>
+      </group>
       {pencils.map(({ color, at, turn, geometry }, i) => (
         <mesh
           key={color}
