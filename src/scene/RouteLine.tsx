@@ -61,11 +61,9 @@ function createDots(walks: Route['walks']) {
   return dots.length > 0 ? merged(dots) : null
 }
 
-function createStart() {
-  return merged([
-    tinted(new THREE.CylinderGeometry(1.25, 1.35, 0.3, 32).translate(0, 0.15, 0), '#ffffff'),
-    tinted(new THREE.CylinderGeometry(0.8, 0.86, 0.36, 32).translate(0, 0.24, 0), PAINT),
-  ])
+/** A flat round plate with its top at `top`. */
+function createPlate(radius: number, top: number) {
+  return new THREE.CylinderGeometry(radius, radius * 1.05, top, 40).translate(0, top / 2, 0)
 }
 
 /** Blue that keeps its colour in shade and at night, with light running towards the destination. */
@@ -93,11 +91,12 @@ function createLineMaterial(reach: { value: number }) {
 
 const easeOut = (t: number) => 1 - (1 - t) ** 3
 
-/** The blue line to follow, with a disc where it starts. */
+/** The blue line to follow, with a disc at both ends. */
 export function RouteLine({ route, still }: { route: Route; still: boolean }) {
   const invalidate = useThree((state) => state.invalidate)
   const gl = useThree((state) => state.gl)
   const drawn = useRef(0)
+  const end = useRef<THREE.Group>(null)
   const reach = useMemo(() => ({ value: 0 }), [])
 
   const line = useMemo(() => {
@@ -111,12 +110,8 @@ export function RouteLine({ route, still }: { route: Route; still: boolean }) {
     const edge = createRibbon(points, halfWidth * 1.42, 0.1, 0.05)
     return { ...body, halfWidth, edge: edge.geometry, dots: createDots(route.walks) }
   }, [route])
-  const startShape = useMemo(() => createStart(), [])
+  const plates = useMemo(() => ({ rim: createPlate(1.25, 0.3), fill: createPlate(0.98, 0.42), middle: createPlate(0.46, 0.47) }), [])
   const blue = useMemo(() => createLineMaterial(reach), [reach])
-  const clay = useMemo(
-    () => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, emissive: '#ffffff', emissiveIntensity: 0.05 }),
-    [],
-  )
   const dotPaint = useMemo(() => new THREE.MeshStandardMaterial({ color: PAINT, emissive: PAINT, emissiveIntensity: 0.6, roughness: 0.85 }), [])
   const casing = useMemo(() => new THREE.MeshStandardMaterial({ color: '#ffffff', emissive: '#ffffff', emissiveIntensity: 0.18, side: THREE.DoubleSide }), [])
 
@@ -132,6 +127,12 @@ export function RouteLine({ route, still }: { route: Route; still: boolean }) {
       invalidate()
     }
     reach.value = easeOut(drawn.current) * (line.length + 0.1)
+    if (end.current) {
+      // Grows as the line arrives.
+      const t = easeOut(THREE.MathUtils.clamp((drawn.current - 0.62) / 0.38, 0, 1))
+      end.current.visible = t > 0
+      end.current.scale.setScalar(Math.max(t, 0.001))
+    }
   }, -1)
 
   useEffect(
@@ -144,18 +145,32 @@ export function RouteLine({ route, still }: { route: Route; still: boolean }) {
   )
   useEffect(
     () => () => {
-      for (const thing of [startShape, blue, clay, dotPaint, casing]) thing.dispose()
+      for (const thing of [plates.rim, plates.fill, plates.middle, blue, dotPaint, casing]) thing.dispose()
     },
-    [startShape, blue, clay, dotPaint, casing],
+    [plates, blue, dotPaint, casing],
   )
 
-  const [sx, sz] = toWorld(route.start)
+  // On the road, clear of the walls. Dots lead on to the doors.
+  const [sx, sz] = toWorld(route.line[0])
+  const [ex, ez] = toWorld(route.line[route.line.length - 1])
+  const discScale: [number, number, number] = [line.halfWidth * 2.1, line.halfWidth * 2.9, line.halfWidth * 2.1]
   return (
     <>
       <mesh geometry={line.edge} material={casing} />
       <mesh geometry={line.geometry} material={blue} castShadow />
       {line.dots && <mesh geometry={line.dots} material={dotPaint} />}
-      <mesh geometry={startShape} material={clay} position={[sx, 0, sz]} scale={[line.halfWidth * 1.6, line.halfWidth * 2.9, line.halfWidth * 1.6]} castShadow />
+      {/* The start has a white middle, the destination is filled in. */}
+      <group position={[sx, 0, sz]} scale={discScale}>
+        <mesh geometry={plates.rim} material={casing} castShadow />
+        <mesh geometry={plates.fill} material={dotPaint} />
+        <mesh geometry={plates.middle} material={casing} />
+      </group>
+      <group ref={end} position={[ex, 0, ez]}>
+        <group scale={discScale}>
+          <mesh geometry={plates.rim} material={casing} castShadow />
+          <mesh geometry={plates.fill} material={dotPaint} />
+        </group>
+      </group>
     </>
   )
 }

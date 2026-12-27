@@ -12,6 +12,8 @@ type BuildingMarkerProps = {
   hovered: boolean
   /** Shows the building's code in place of its icon. */
   showCode: boolean
+  /** Keeps the name away, for when the map has other things to show. */
+  nameless: boolean
   onPick: (id: string) => void
   onHover: (id: string | null) => void
   /** MarkerProjector moves the registered nodes to stay over their buildings. */
@@ -19,13 +21,13 @@ type BuildingMarkerProps = {
 }
 
 /** Icon over a building. It opens into a tag with the name while the building is picked or hovered. */
-export function BuildingMarker({ building, active, hovered, showCode, onPick, onHover, nodes }: BuildingMarkerProps) {
+export function BuildingMarker({ building, active, hovered, showCode, nameless, onPick, onHover, nodes }: BuildingMarkerProps) {
   const { id, name, code } = building
   const register = useMarkerNode(id, nodes)
   const Icon = LANDMARK_ICONS[building.use]
   const className = [
     'building-marker',
-    (active || hovered) && 'building-marker--open',
+    !nameless && (active || hovered) && 'building-marker--open',
     active && 'building-marker--active',
     showCode && code && 'building-marker--coded',
   ]

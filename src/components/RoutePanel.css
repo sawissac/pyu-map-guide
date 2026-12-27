@@ -38,6 +38,11 @@
   padding: 0.75rem 0.75rem 0.5rem 1.25rem;
 }
 
+/* For phones only, see the end of this file. */
+.route-panel__fold {
+  display: none;
+}
+
 /* Swaps by rising into place. */
 .route-panel__heading {
   margin: 0;
@@ -143,11 +148,9 @@
   background: #ffffff;
 }
 
-/* A map pin: a drop with its point down. */
+/* Filled in, like the disc at the end of the line. */
 .route-panel__dot--end {
-  border-color: #e4572e;
-  border-radius: 50% 50% 0 50%;
-  transform: rotate(45deg);
+  background: var(--route);
 }
 
 .route-panel__field-text {
@@ -589,10 +592,7 @@
   height: 1rem;
   margin: 0 0.875rem;
   padding: 0;
-  border: 0.25rem solid #e4572e;
-  border-radius: 50% 50% 0 50%;
-  background: #ffffff;
-  transform: rotate(45deg);
+  border-radius: 50%;
 }
 
 .route-panel__step-text {
@@ -697,12 +697,103 @@
     font-size: 1rem;
   }
 
+  /* As tall as what is in it, up to the height of the sheet. */
   .route-panel {
+    height: auto;
+    max-height: 100%;
     transform: translateY(2rem);
   }
 
   .route-panel--open {
     transform: none;
+  }
+
+  .route-panel__top {
+    padding: 0.5rem 0.5rem 0.375rem 1rem;
+  }
+
+  .route-panel__heading {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  .route-panel__fold {
+    display: block;
+    flex: none;
+    min-height: 2.75rem;
+    margin: 0;
+    padding: 0.25rem 1rem;
+    border: 0;
+    border-radius: 1.375rem;
+    background: var(--mist);
+    color: inherit;
+    font: inherit;
+    font-size: 0.875rem;
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+
+  .route-panel__fold:focus-visible {
+    outline: 2px solid var(--amber);
+    outline-offset: 2px;
+  }
+
+  .route-panel__close {
+    justify-content: center;
+    width: 2.75rem;
+    min-height: 2.75rem;
+    padding: 0;
+    border-radius: 50%;
+  }
+
+  .route-panel__close-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  /* Side by side, which leaves the height to the list. */
+  .route-panel__fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .route-panel__field {
+    gap: 0.5rem;
+    padding: 0.375rem 0.625rem;
+  }
+
+  .route-panel__options {
+    -webkit-overflow-scrolling: touch;
+    touch-action: pan-y;
+  }
+
+  .route-panel__steps {
+    touch-action: pan-y;
+  }
+
+  /* Folded, the list or the steps make way for the map. */
+  .route-panel--folded .route-panel__picker {
+    flex: 0 1 auto;
+    grid-template-rows: 0fr;
+    opacity: 0;
+    visibility: hidden;
+  }
+
+  .route-panel--folded .route-panel__steps,
+  .route-panel--folded .route-panel__clear {
+    display: none;
+  }
+
+  /* The map shows both ends of a finished route. */
+  .route-panel--following .route-panel__ends {
+    padding-bottom: 0.25rem;
+  }
+
+  .route-panel--following .route-panel__summary {
+    padding: 0.25rem 1rem 0.75rem;
   }
 }
 

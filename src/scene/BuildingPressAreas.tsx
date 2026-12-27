@@ -1,7 +1,7 @@
 import { useEffect, useMemo } from 'react'
 import * as THREE from 'three'
-import { BUILDINGS } from '../data/buildings'
 import { LANDMARKS } from '../data/campus'
+import { BUILDINGS } from '../lib/plainBuildings'
 import { DRAG_LIMIT, SCALE, clipToMap, toWorld } from '../lib/space'
 
 type BuildingPressAreasProps = {

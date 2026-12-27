@@ -1,6 +1,9 @@
 import './StageLoading.css'
 
-/** Covers the stage until the model is drawn, then lifts. */
+/** The sheet folds in three. Each fold shows its own third of one drawing. */
+const FOLDS = ['left', 'centre', 'right'] as const
+
+/** Covers the stage until the model is loaded and runs smoothly, then lifts. */
 export function StageLoading({ done }: { done: boolean }) {
   return (
     <div
@@ -10,9 +13,14 @@ export function StageLoading({ done }: { done: boolean }) {
     >
       <div className="stage-loading__middle">
         <div className="stage-loading__map" aria-hidden="true">
-          <span className="stage-loading__fold stage-loading__fold--left" />
-          <span className="stage-loading__fold stage-loading__fold--centre" />
-          <span className="stage-loading__fold stage-loading__fold--right" />
+          {FOLDS.map((fold, i) => (
+            <span key={fold} className={`stage-loading__fold stage-loading__fold--${fold}`}>
+              <svg className="stage-loading__drawing" viewBox={`${i * 44} 0 44 96`}>
+                <ellipse className="stage-loading__lake" cx="66" cy="32" rx="46" ry="34" />
+                <circle className="stage-loading__road" cx="16" cy="104" r="57" />
+              </svg>
+            </span>
+          ))}
           <span className="stage-loading__drop" />
           <span className="stage-loading__pin">
             <svg className="stage-loading__pin-shape" viewBox="0 0 24 30">

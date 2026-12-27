@@ -1,9 +1,9 @@
 import * as THREE from 'three'
-import { BUILDINGS } from '../data/buildings'
 import { CAR_PARKS, COURTS, PONDS, TRACK } from '../data/campus'
 import { PARKING_LOTS } from '../data/groundMarks'
 import { ROADS, WATERWAYS } from '../data/roads'
 import type { MapPoint } from '../data/types'
+import { BUILDINGS } from './plainBuildings'
 import { MAP_H, MAP_W, MAP_X, MAP_Y, SCALE, pointInPolygon, smoothLoop } from './space'
 
 /**

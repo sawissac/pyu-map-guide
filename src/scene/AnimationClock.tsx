@@ -2,6 +2,7 @@ import { useThree } from '@react-three/fiber'
 import { useEffect } from 'react'
 import { clayUniforms } from '../lib/clayMaterial'
 import { MAX_FPS } from '../lib/frameRate'
+import type { View } from './view'
 
 const STEP = 1000 / MAX_FPS
 /** Longest jump the set makes at once, in seconds. After a pause it carries on instead of leaping ahead. */
@@ -20,7 +21,7 @@ const TOUCHES = ['pointermove', 'pointerdown', 'wheel', 'keydown', 'resize', 'fo
  * copy of the map costs nothing. With `still` nothing moves by itself, so the canvas draws on
  * demand instead.
  */
-export function AnimationClock({ still }: { still: boolean }) {
+export function AnimationClock({ view, still }: { view: View; still: boolean }) {
   const advance = useThree((state) => state.advance)
   const invalidate = useThree((state) => state.invalidate)
   const clock = useThree((state) => state.clock)
@@ -57,7 +58,8 @@ export function AnimationClock({ still }: { still: boolean }) {
       const passed = Math.min(Math.max(0, now - last) / 1000, LONGEST)
       last = now
       clayUniforms.uStepTime.value += passed
-      if (drawn % SHADOW_EVERY === 0) gl.shadowMap.needsUpdate = true
+      // Shadows wait while the map is dragged, which halves the work of a frame that draws them.
+      if (drawn % SHADOW_EVERY === 0 && !view.dragging) gl.shadowMap.needsUpdate = true
       drawn += 1
       advance(clock.elapsedTime + passed)
     }
@@ -67,7 +69,7 @@ export function AnimationClock({ still }: { still: boolean }) {
       themeWatch.disconnect()
       for (const touch of TOUCHES) window.removeEventListener(touch, wake, { capture: true })
     }
-  }, [advance, clock, gl, invalidate, still])
+  }, [advance, clock, gl, invalidate, still, view])
 
   return null
 }

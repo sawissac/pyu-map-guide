@@ -64,6 +64,7 @@ ${SHAFT_GLSL}
 float clayOcclusion = 1.0;
 vec3 clayGlow = vec3(0.0);
 float clayGloss = 0.0;
+float clayUneven = 1.0;
 float clayWater = 0.0;
 vec3 clayRelief = vec3(0.0);
 #ifdef CLAY_BUILDING
@@ -75,7 +76,7 @@ const float COURSE = ${TILE_COURSE.toFixed(3)};
 float tileRelief(vec2 t) {
   float x = (fract(t.x / PITCH) - 0.5) / 0.3;
   float roll = sqrt(max(0.0, 1.0 - x * x));
-  float row = fract(t.y / COURSE - roll * 0.10);
+  float row = fract(t.y / COURSE);
   return roll * 0.17 + row * 0.085;
 }
 #endif
@@ -205,31 +206,32 @@ const FRAGMENT_COLOR = /* glsl */ `
   clayOcclusion *= mix(0.62, 1.0, smoothstep(0.0, 1.5, vClayPos.y));
   float isChosen = 1.0 - step(0.5, abs(vWall.w - uSelected));
   if (vWall.x < -1.5 && vWall.x > -2.5) {
-    // Roof tiles. vWall.yz points down the slope.
+    // Roof tiles. vWall.yz points down the slope. Laid flat, without the dents of hand-shaped clay.
+    clayUneven = 0.08;
     vec2 down = vWall.yz;
     vec2 across = vec2(-down.y, down.x);
     vec2 t = vec2(dot(vClayPos.xz, across), dot(vClayPos.xz, down));
     float seen = 1.0 - smoothstep(0.22, 0.6, fwidth(t.x) / PITCH + fwidth(t.y) / COURSE * 0.5);
     float x = abs(fract(t.x / PITCH) - 0.5) / 0.3;
     float roll = sqrt(max(0.0, 1.0 - x * x));
-    float row = t.y / COURSE - roll * 0.10;
+    float row = t.y / COURSE;
     // Every tile fired a little differently.
     float fired = clayHash(vec3(floor(t.x / PITCH + 0.2), floor(row), 4.0));
-    diffuseColor.rgb *= mix(1.0, mix(0.80, 1.16, fired), seen);
+    diffuseColor.rgb *= mix(1.0, mix(0.95, 1.05, fired), seen);
     // Weathering: darker towards each row's foot, with the odd stained patch.
     float stain = clayNoise(vClayPos * vec3(0.42, 0.42, 0.42) + 60.0).x;
-    diffuseColor.rgb *= mix(1.06, 0.80, smoothstep(0.45, 0.85, stain));
+    diffuseColor.rgb *= mix(1.03, 0.94, smoothstep(0.45, 0.85, stain));
     // Shade under each overlap and in the gutter beside each roll.
     float lap = smoothstep(0.0, 0.2, fract(row));
     float gutter = smoothstep(0.94, 1.22, x) + (1.0 - smoothstep(0.80, 0.94, x));
-    clayOcclusion *= mix(0.86, mix(0.42, 1.0, lap) * mix(0.62, 1.0, clamp(gutter, 0.0, 1.0)), seen);
+    clayOcclusion *= mix(0.94, mix(0.80, 1.0, lap) * mix(0.82, 1.0, clamp(gutter, 0.0, 1.0)), seen);
     // Sandy finish.
     float close = 1.0 - smoothstep(0.02, 0.07, fwidth(t.x));
-    diffuseColor.rgb *= 1.0 + (clayHash(floor(vClayPos * 26.0)) - 0.5) * 0.34 * close;
+    diffuseColor.rgb *= 1.0 + (clayHash(floor(vClayPos * 26.0)) - 0.5) * 0.10 * close;
     vec2 e = vec2(0.02, 0.0);
     float du = (tileRelief(t + e) - tileRelief(t - e)) / (2.0 * e.x);
     float dv = (tileRelief(t + e.yx) - tileRelief(t - e.yx)) / (2.0 * e.x);
-    clayRelief += (vec3(across.x, 0.0, across.y) * clamp(du, -1.6, 1.6) + vec3(down.x, 0.0, down.y) * clamp(dv, -1.4, 0.5)) * seen;
+    clayRelief += (vec3(across.x, 0.0, across.y) * clamp(du, -1.6, 1.6) + vec3(down.x, 0.0, down.y) * clamp(dv, -1.4, 0.5)) * seen * 0.4;
   } else if (vWall.x < -2.5 && vWall.x > -3.5) {
     // Bricks. vWall.yz runs along the wall.
     vec2 b = vec2(dot(vClayPos.xz, vWall.yz) / 0.42, vClayPos.y / 0.17);
@@ -291,7 +293,7 @@ const FRAGMENT_NORMAL = /* glsl */ `
     g += normalize(swirl.yzw + 0.0001) * cos(phase) * 0.30 * patchMask * near;
   }
 
-  g = g * uDent * dry + clayRelief;
+  g = g * uDent * dry * clayUneven + clayRelief;
   vec3 tangentPart = g - dot(g, worldNormal) * worldNormal;
   worldNormal = normalize(worldNormal - tangentPart);
   normal = normalize((viewMatrix * vec4(worldNormal, 0.0)).xyz);

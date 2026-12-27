@@ -1,8 +1,8 @@
 import * as THREE from 'three'
 import { mergeGeometries, toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js'
-import { BUILDINGS } from '../data/buildings'
 import { LANDMARKS } from '../data/campus'
 import type { Building, MapPoint } from '../data/types'
+import { BUILDINGS, isTiled } from './plainBuildings'
 import { SURFACE, createChimney, createRoof, roofPlan, roofRise } from './roofGeometry'
 import { SCALE, clipToMap, mulberry32, toWorld } from './space'
 
@@ -137,9 +137,7 @@ function shellOf(building: Building): Shell | null {
   })
   // Shape space flips the map's y axis, so restore counter-clockwise order.
   if (THREE.ShapeUtils.isClockWise(raw)) raw.reverse()
-  const landmark = LANDMARKS[CAMPUS_INDEX.get(building.id) ?? NOT_CAMPUS]
-  const tiled = landmark ? landmark.use !== 'store' : building.roof === 'hip'
-  return { raw, outline: roundCorners(raw, 0.32), height: building.height * SCALE, tiled }
+  return { raw, outline: roundCorners(raw, 0.32), height: building.height * SCALE, tiled: isTiled(building) }
 }
 
 const eavesOf = (height: number) => height - 0.2

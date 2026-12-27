@@ -116,3 +116,6 @@ export function mulberry32(seed: number): () => number {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296
   }
 }
+
+/** Up to this width, in CSS pixels, panels come from below and drags are a finger's. */
+export const PHONE_WIDTH = 720

@@ -31,6 +31,7 @@ import { CAMPUS_NAME, LANDMARKS, type Landmark } from './data/campus'
 import type { MarkerNodes } from './lib/markerNodes'
 import { JUNCTIONS, findRoute } from './lib/routes'
 import { toggleSaved, useSavedPlaces } from './lib/savedPlaces'
+import { useDragThrough } from './lib/dragThrough'
 import { SHOTS, type DragMode, type ShotId } from './lib/shots'
 import { setTheme, useTheme } from './lib/theme'
 
@@ -59,8 +60,8 @@ const DRAG_MODES: { id: DragMode; label: string; icon: TablerIcon }[] = [
 /** Below this the sidebar covers the model, so it gives way once a building is picked. */
 const narrowQuery = window.matchMedia('(max-width: 720px)')
 
-/** The frame counter is for checking speed, so it only shows with ?fps in the address. */
-const SHOWS_FPS = new URLSearchParams(window.location.search).has('fps')
+/** The frame counter is for checking speed while developing. The built site leaves it out. */
+const SHOWS_FPS = import.meta.env.DEV
 
 /** Where the app's code is kept. */
 const SOURCE_URL = 'https://github.com/sawissac/pyu-map-guide'
@@ -95,21 +96,21 @@ export default function App() {
   const [panel, setPanel] = useState<Panel | null>(null)
   const [ends, setEnds] = useState<Record<RouteEnd, string | null>>({ from: null, to: null })
   const [choosing, setChoosing] = useState<RouteEnd | null>('from')
+  /** On a phone, the directions fold down to a small bar, which leaves the map free. */
+  const [folded, setFolded] = useState(false)
   const [problem, setProblem] = useState<{ id: number; text: string } | null>(null)
   const [toast, setToast] = useState<ToastMessage | null>(null)
   const markers = useRef<MarkerNodes>(new Map())
   const panelButtons = useRef<Partial<Record<Panel, HTMLButtonElement | null>>>({})
   const still = useSyncExternalStore(subscribeToMotion, () => motionQuery.matches)
+  const dragThrough = useDragThrough()
   const theme = useTheme()
   const savedIds = useSavedPlaces()
 
   const route = useMemo(() => (ends.from && ends.to ? findRoute(ends.from, ends.to) : null), [ends])
   const routing = panel === 'route'
-  /** While a finished route is on the map, only its two ends keep their markers. */
-  const markedIds = useMemo(
-    () => LANDMARKS.filter((l) => !route || (routing && choosing) || l.id === route.from || l.id === route.to).map((l) => l.id),
-    [choosing, route, routing],
-  )
+  /** Beside directions, buildings show no more than their codes. Any building can still be pressed on the model. */
+  const markedIds = useMemo(() => LANDMARKS.filter((l) => !routing || l.code).map((l) => l.id), [routing])
   /** Every point is on the map while an end is being chosen. After that, only the chosen ones are. */
   const choosingOnMap = routing && choosing !== null
   const pointIds = useMemo(
@@ -166,6 +167,7 @@ export default function App() {
     if (!next.from || !next.to) return
     if (findRoute(next.from, next.to)) {
       setBuildingId(null)
+      setFolded(true)
       frame('route')
     } else {
       setChoosing(end)
@@ -173,11 +175,23 @@ export default function App() {
     }
   }
 
-  const clearRoute = () => {
+  const forgetRoute = () => {
     setEnds({ from: null, to: null })
     setChoosing('from')
     setProblem(null)
-    if (shotId === 'route') frame(hasRoom() && routing ? 'route' : 'campus')
+    setFolded(false)
+  }
+
+  /** Clears the route and leaves the panel open for the next one. */
+  const clearRoute = () => {
+    forgetRoute()
+    if (shotId === 'route') frame(hasRoom() ? 'route' : 'campus')
+  }
+
+  /** Folds the phone's panel. The map fills the room this makes, so that places can be pressed on it. */
+  const foldPanel = (next: boolean) => {
+    setFolded(next)
+    if (choosing) frame(next ? 'above' : 'route')
   }
 
   const openPanel = (next: Panel) => {
@@ -186,26 +200,34 @@ export default function App() {
       return
     }
     setPanel(next)
-    setProblem(null)
+    // A route is only there while its panel is.
+    if (routing) {
+      forgetRoute()
+      if (shotId === 'route') frame('campus')
+    }
     if (next === 'route') {
       // Looking for a place means sliding along the map, not turning it.
       setDragMode('move')
       // Going somewhere from the building in view is the likeliest walk.
-      if (!route && buildingId && !ends.from) {
+      if (buildingId) {
         setEnds({ from: buildingId, to: null })
         setChoosing('to')
-      } else if (route || (!buildingId && hasRoom())) {
-        // Without a route, this fits the map clear of the panel, so its points can be pressed.
+      } else if (hasRoom()) {
+        // This fits the map clear of the panel, so its points can be pressed.
         frame('route')
       }
     }
   }
 
   const closePanel = () => {
-    if (panel) panelButtons.current[panel]?.focus({ preventScroll: true })
+    const button = panel && panelButtons.current[panel]
+    // On a phone the buttons are only back once the panel has gone.
+    requestAnimationFrame(() => button?.focus({ preventScroll: true }))
     setPanel(null)
-    setProblem(null)
-    if (routing && !route && shotId === 'route') frame('campus')
+    if (!routing) return
+    forgetRoute()
+    // A phone also looks from above while places are pressed on the map.
+    if (shotId === 'route' || (shotId === 'above' && narrowQuery.matches)) frame('campus')
   }
 
   const saveBuilding = (building: Landmark) => {
@@ -235,13 +257,15 @@ export default function App() {
     .join(' ')
 
   return (
-    <div className="app">
+    <div className={routing ? 'app app--routing' : 'app'}>
       <main className={stageClass} aria-label="3D model of the campus">
         <StageBoundary>
           <Suspense fallback={null}>
             <CampusStage
               shotId={shotId}
-              buildingId={route || routing ? null : buildingId}
+              // The camera stays with the picked building while directions open. Only its colour stops standing out.
+              buildingId={buildingId}
+              highlighted={!routing}
               dragMode={dragMode}
               take={take}
               still={still}
@@ -254,11 +278,16 @@ export default function App() {
               theme={theme}
               onPressBuilding={press}
               onHoverBuilding={setHoveredId}
-              onReframe={() => setReframed(true)}
+              onReframe={() => {
+                setReframed(true)
+                setFolded(true)
+              }}
+              revealed={ready}
               onReady={() => setReady(true)}
             />
             <div
               className="app__markers"
+              {...dragThrough}
               // The model sits beside these in the page, so hand it the wheel for zooming.
               onWheel={(event) => {
                 const canvas = document.querySelector('canvas')
@@ -286,7 +315,8 @@ export default function App() {
                       building={building}
                       active={active}
                       hovered={hovered}
-                      showCode={showCodes}
+                      showCode={showCodes || routing}
+                      nameless={routing}
                       onPick={press}
                       onHover={setHoveredId}
                       nodes={markers}
@@ -358,15 +388,18 @@ export default function App() {
                     onShowCodesChange={setShowCodes}
                   />
                 </div>
-                <div className="app__sheet">
+                <div className="app__sheet app__sheet--directions">
                   <RoutePanel
                     open={routing}
                     onClose={closePanel}
                     from={ends.from}
                     to={ends.to}
                     choosing={choosing}
+                    folded={folded}
+                    onFold={foldPanel}
                     onChoose={(end) => {
                       setChoosing(end)
+                      setFolded(end === null)
                       setProblem(null)
                     }}
                     onPick={pickEnd}

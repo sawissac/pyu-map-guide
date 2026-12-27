@@ -1,8 +1,8 @@
 import * as THREE from 'three'
-import { BUILDINGS } from '../data/buildings'
 import { COURTS, LANDMARKS, TRACK } from '../data/campus'
 import type { MapPoint } from '../data/types'
 import { roofTop } from './buildingGeometry'
+import { BUILDINGS } from './plainBuildings'
 import { SCALE, toWorld } from './space'
 
 export type Subject = {

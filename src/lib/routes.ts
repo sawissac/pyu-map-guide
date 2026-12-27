@@ -1,7 +1,7 @@
-import { BUILDINGS } from '../data/buildings'
 import { LANDMARKS, TRACK } from '../data/campus'
 import { ROADS } from '../data/roads'
 import type { MapPoint } from '../data/types'
+import { BUILDINGS } from './plainBuildings'
 
 /*
  * Walking routes over the roads and paths of the map. The roads are drawn as separate lines, so they are first tied

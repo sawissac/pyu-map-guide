@@ -31,14 +31,14 @@ To publish on every push instead, connect the repository in the Cloudflare dashb
 
 ## Editing the map
 
-- **Move or reshape a building:** edit `points` in `src/data/buildings.ts`.
+- **Move or reshape a building:** edit `points` in `src/data/buildings.ts`. Buildings with a tile roof have their small jogs filled in (`src/lib/straighten.ts`), so that each gets one plain roof.
 - **Correct a height:** the reference map is flat, so every `height` (map pixels) and `roof` is an estimate. Change them in the same file.
 - **Rename a building, or change its code or roof colour:** edit `CAMPUS_BUILDINGS` in `src/data/campus.ts`. The sidebar and the model both follow it.
 - **Move or reshape a pond or car park:** edit `PONDS` or `CAR_PARKS` in the same file. The campus maps are illustrations, so these shapes are fitted by eye.
 - **Change what can be pressed on the model:** every entry in `LANDMARKS` with a footprint is pressable, through `src/scene/BuildingPressAreas.tsx`.
 - **Add a place that is not a campus building:** add it to `PLACES` in `src/data/campus.ts`. The sidebar, the map and the directions all pick it up.
 - **Change where people can walk:** directions follow the lines in `src/data/roads.ts`, except the highways. While someone chooses a start or destination, pressing a path picks the nearest point along it (`junctionNear`). Point names (A1, B4 and so on) are given out by `src/lib/routes.ts`, so they can shift when a road is added.
-- **Change the frame rate:** `MAX_FPS` in `src/lib/frameRate.ts`, 30 now. Add `?fps` to the address to see the frames drawn each second. On a device that cannot keep up, `src/scene/SpeedGuard.tsx` lowers the picture's resolution step by step. `MAX_DPR` beside it sets the sharpest picture. A window that is not in use stops drawing after a few seconds (`src/scene/AnimationClock.tsx`).
+- **Change the frame rate:** `MAX_FPS` in `src/lib/frameRate.ts`, 30 now. In development, a counter under the title shows the frames drawn each second. The built site leaves it out. On a device that cannot keep up, `src/scene/SpeedGuard.tsx` lowers the picture's resolution step by step. `MAX_DPR` beside it sets the sharpest picture. A window that is not in use stops drawing after a few seconds (`src/scene/AnimationClock.tsx`).
 - **Change the sticker below the map:** `STICKER_LINES` in `src/lib/loveSticker.ts`.
 - **Change a view:** lens, brightness and angle for each view are in `src/lib/shots.ts`. The close-up stops its lens down for deep buildings, by `WALL_BLUR` in `src/lib/lens.ts`.
 

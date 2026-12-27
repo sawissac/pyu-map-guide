@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, type ComponentRef } from 'react'
 import * as THREE from 'three'
 import { stopDownFor, verticalFov, type Lens } from '../lib/lens'
 import { getShot, type DragMode, type ShotId } from '../lib/shots'
-import { WORLD_D, WORLD_W } from '../lib/space'
+import { PHONE_WIDTH, WORLD_D, WORLD_W } from '../lib/space'
 import { subjectFor, type Subject } from '../lib/subjects'
 import type { View } from './view'
 
@@ -44,12 +44,12 @@ const EDGE_ROOM = 24
 
 /** Room a side panel and the buttons beside it take on the right, in CSS pixels. Matches --sheet-room in App.css. */
 const PANEL_ROOM = 440
-/** Up to this width the panel comes from below instead, and closes once a building is picked. */
-const PHONE_WIDTH = 720
-/** Share of a phone's height a route may fill, between the title and the panel that comes from below. */
-const PHONE_FREE = 0.32
+/** Share of a phone's height a route may fill, between the title and the folded panel. */
+const PHONE_FREE = 0.52
 /** How far above the middle of a phone's screen that gap lies, as a share of half its height. */
-const PHONE_RISE = 0.48
+const PHONE_ROUTE_RISE = 0.1
+/** The same for the smaller gap above the open list of places. */
+const PHONE_LIST_RISE = 0.5
 /** Width of the main campus on a phone while a place is being chosen, in world units. */
 const PHONE_CAMPUS = 158
 
@@ -104,12 +104,12 @@ function poseFor(shotId: ShotId, subject: Subject | null, area: RouteArea | null
   }
   if (shotId === 'route' && !area) {
     target.x = panelShare * distance * halfV * aspect
-    if (width <= PHONE_WIDTH) target.set(-MAIN_CAMPUS - 24, 0, 14 + (PHONE_RISE * distance * halfV) / Math.sin(THREE.MathUtils.degToRad(shot.elevation)))
+    if (width <= PHONE_WIDTH) target.set(-MAIN_CAMPUS - 24, 0, 14 + (PHONE_LIST_RISE * distance * halfV) / Math.sin(THREE.MathUtils.degToRad(shot.elevation)))
   }
   if (shotId === 'route' && area) {
     target.copy(area.centre)
     target.x += panelShare * distance * halfV * aspect
-    if (width <= PHONE_WIDTH) target.z += (PHONE_RISE * distance * halfV) / Math.sin(THREE.MathUtils.degToRad(shot.elevation))
+    if (width <= PHONE_WIDTH) target.z += (PHONE_ROUTE_RISE * distance * halfV) / Math.sin(THREE.MathUtils.degToRad(shot.elevation))
   }
   if (shotId === 'closeup' && subject) {
     // Keep the building clear of the panel.
@@ -160,6 +160,15 @@ const DRAG_TOUCHES = {
   move: { ONE: THREE.TOUCH.PAN, TWO: THREE.TOUCH.DOLLY_ROTATE },
 }
 
+/** How the map answers a drag. A phone's is short and quick, so it turns further and trails the finger less. */
+const HANDLING = {
+  wide: { rotateSpeed: 0.5, dampingFactor: 0.08 },
+  phone: { rotateSpeed: 0.75, dampingFactor: 0.22 },
+}
+/** How far two fingers must twist before the map turns with them, in radians. A pinch is never quite straight. */
+const TWIST_START = 0.1
+const UP = new THREE.Vector3(0, 1, 0)
+
 type CameraRigProps = {
   view: View
   shotId: ShotId
@@ -170,13 +179,17 @@ type CameraRigProps = {
   take: number
   /** Cut between shots instead of travelling. */
   still: boolean
+  /** Whether the set can be seen yet. The opening move waits for it. */
+  revealed: boolean
   onReframe: () => void
 }
 
-export function CameraRig({ view, shotId, buildingId, area, dragMode, take, still, onReframe }: CameraRigProps) {
+export function CameraRig({ view, shotId, buildingId, area, dragMode, take, still, revealed, onReframe }: CameraRigProps) {
   const camera = useThree((state) => state.camera) as THREE.PerspectiveCamera
   const size = useThree((state) => state.size)
   const invalidate = useThree((state) => state.invalidate)
+  const canvas = useThree((state) => state.gl.domElement)
+  const held = useRef(false)
   const controls = useRef<ComponentRef<typeof OrbitControls>>(null)
   const move = useRef<Move | null>(null)
   const opened = useRef(false)
@@ -205,7 +218,10 @@ export function CameraRig({ view, shotId, buildingId, area, dragMode, take, stil
     const resized = lastTake.current === take
     lastTake.current = take
 
-    if (still || resized) {
+    if (!still && !opened.current && !revealed) {
+      // Behind the loading screen, look at the whole set, so that all of it is loaded before anyone sees it.
+      apply(goal)
+    } else if (still || (resized && opened.current)) {
       // A resize, or a viewer who prefers no camera moves: cut straight there.
       move.current = null
       opened.current = true
@@ -229,7 +245,60 @@ export function CameraRig({ view, shotId, buildingId, area, dragMode, take, stil
       move.current = { from, to: goal, elapsed: 0, duration: 1.7 }
     }
     invalidate()
-  }, [apply, area, aspect, buildingId, camera, invalidate, shotId, size.width, still, take, view])
+  }, [apply, area, aspect, buildingId, camera, invalidate, revealed, shotId, size.width, still, take, view])
+
+  // Two fingers turn the map as they would a sheet of paper. The controls only follow the point between them.
+  useEffect(() => {
+    const fingers = new Map<number, { x: number; y: number }>()
+    let last = 0
+    let twisted = 0
+    let turning = false
+    const angle = () => {
+      const [a, b] = [...fingers.values()]
+      return Math.atan2(b.y - a.y, b.x - a.x)
+    }
+    const press = (event: PointerEvent) => {
+      if (event.pointerType !== 'touch') return
+      fingers.set(event.pointerId, { x: event.clientX, y: event.clientY })
+      if (fingers.size !== 2) return
+      last = angle()
+      twisted = 0
+      turning = false
+    }
+    const slide = (event: PointerEvent) => {
+      const finger = fingers.get(event.pointerId)
+      if (!finger) return
+      finger.x = event.clientX
+      finger.y = event.clientY
+      const target = controls.current?.target
+      if (fingers.size !== 2 || !target) return
+      const now = angle()
+      // The short way round, past the half turn.
+      const turn = THREE.MathUtils.euclideanModulo(now - last + Math.PI, 2 * Math.PI) - Math.PI
+      last = now
+      if (!turning) {
+        twisted += turn
+        turning = Math.abs(twisted) >= TWIST_START
+        return
+      }
+      camera.position.sub(target).applyAxisAngle(UP, turn).add(target)
+      camera.lookAt(target)
+      invalidate()
+    }
+    const lift = (event: PointerEvent) => {
+      fingers.delete(event.pointerId)
+    }
+    canvas.addEventListener('pointerdown', press)
+    window.addEventListener('pointermove', slide)
+    window.addEventListener('pointerup', lift)
+    window.addEventListener('pointercancel', lift)
+    return () => {
+      canvas.removeEventListener('pointerdown', press)
+      window.removeEventListener('pointermove', slide)
+      window.removeEventListener('pointerup', lift)
+      window.removeEventListener('pointercancel', lift)
+    }
+  }, [camera, canvas, invalidate])
 
   useFrame((_, delta) => {
     const current = move.current
@@ -249,7 +318,9 @@ export function CameraRig({ view, shotId, buildingId, area, dragMode, take, stil
     } else if (controls.current) {
       const { target } = controls.current
       target.x = THREE.MathUtils.clamp(target.x, -WORLD_W / 2, WORLD_W / 2)
-      target.z = THREE.MathUtils.clamp(target.z, -WORLD_D / 2, WORLD_D / 2)
+      // On a phone, panels cover the lower half, so the map's near edge may come up from behind them.
+      const spare = size.width > PHONE_WIDTH ? 0 : camera.position.distanceTo(target) * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2) * 0.6
+      target.z = THREE.MathUtils.clamp(target.z, -WORLD_D / 2, WORLD_D / 2 + spare)
       view.focus.copy(target)
     }
 
@@ -267,8 +338,7 @@ export function CameraRig({ view, shotId, buildingId, area, dragMode, take, stil
       mouseButtons={DRAG_BUTTONS[dragMode]}
       touches={DRAG_TOUCHES[dragMode]}
       enableDamping
-      dampingFactor={0.08}
-      rotateSpeed={0.5}
+      {...HANDLING[size.width > PHONE_WIDTH ? 'wide' : 'phone']}
       zoomSpeed={0.6}
       screenSpacePanning={false}
       minDistance={48}
@@ -277,7 +347,16 @@ export function CameraRig({ view, shotId, buildingId, area, dragMode, take, stil
       maxPolarAngle={1.42}
       onStart={() => {
         move.current = null
+        held.current = true
         onReframe()
+      }}
+      // Only once it moves, so a press leaves the picture alone.
+      onChange={() => {
+        if (held.current) view.dragging = true
+      }}
+      onEnd={() => {
+        held.current = false
+        view.dragging = false
       }}
     />
   )

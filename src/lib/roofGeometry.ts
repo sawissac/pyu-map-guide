@@ -1,16 +1,14 @@
 import * as THREE from 'three'
 
 /*
- * Hipped roofs over footprints of any shape, dressed like a clay tile roof: half-round rolls with flat pans between
- * them, rows that overlap, and thick ridge caps with a collar at every joint. The rows and pans are drawn by the
- * building shader; the caps and the rolls' ends at the eaves are modelled, so the outline is right too.
+ * Hipped roofs over footprints of any shape, with clay tiles, straight eaves and one smooth cap along each ridge. The
+ * tiles are drawn by the building shader.
  */
 
 /** One roll and one pan, across the slope. The building shader uses the same number. */
 export const TILE_PITCH = 0.62
 /** One row of tiles, down the slope as seen from above. */
 export const TILE_COURSE = 0.8
-const ROLL_RADIUS = TILE_PITCH * 0.3
 
 /** How far the eaves stand out from the walls. */
 export const EAVES = 0.5
@@ -233,19 +231,19 @@ class Sheet {
 
 const PLAIN: [number, number, number] = [SURFACE.plain, 0, 0]
 
-/** Half-round tile from `from` to `to`, wider at the start. Open underneath. */
-function halfPipe(sheet: Sheet, from: THREE.Vector3, to: THREE.Vector3, wide: number, narrow: number, color: THREE.Color, steps = 6) {
+/** Half-round cap from `from` to `to`. Open underneath. */
+function halfPipe(sheet: Sheet, from: THREE.Vector3, to: THREE.Vector3, radius: number, color: THREE.Color, steps = 8) {
   const along = to.clone().sub(from).normalize()
   const side = new THREE.Vector3(0, 1, 0).cross(along).normalize()
   const up = along.clone().cross(side)
-  const ring = (centre: THREE.Vector3, radius: number) =>
+  const ring = (centre: THREE.Vector3) =>
     Array.from({ length: steps + 1 }, (_, i) => {
       // A little past half round, so no gap shows at the sides.
       const a = THREE.MathUtils.lerp(-0.25, Math.PI + 0.25, i / steps)
       return centre.clone().addScaledVector(side, Math.cos(a) * radius).addScaledVector(up, Math.sin(a) * radius)
     })
-  const start = ring(from, wide)
-  const end = ring(to, narrow)
+  const start = ring(from)
+  const end = ring(to)
   for (let i = 0; i < steps; i++) {
     sheet.quad(start[i], end[i], end[i + 1], start[i + 1], color, PLAIN)
     sheet.triangle(from, start[i], start[i + 1], color, PLAIN)
@@ -292,12 +290,11 @@ function seams(pieces: Piece[][], edges: Edge[]): Line[] {
   })
 }
 
-const CAP_LENGTH = 0.95
-const CAP_RADIUS = 0.25
+const CAP_RADIUS = 0.17
 
 export type RoofPaint = { tiles: THREE.Color; id: number }
 
-/** The tiled roof itself: faces, ridge caps, and the ends of the rolls along the eaves. */
+/** The tiled roof itself: faces, eaves and ridge caps. */
 export function createRoof(plan: ReturnType<typeof roofPlan>, eavesHeight: number, { tiles, id }: RoofPaint): THREE.BufferGeometry {
   const { outline, slope } = plan
   const sheet = new Sheet(id)
@@ -323,36 +320,11 @@ export function createRoof(plan: ReturnType<typeof roofPlan>, eavesHeight: numbe
     const b = lifted(edge.b, edge)
     const drop = new THREE.Vector3(0, -0.1, 0)
     sheet.quad(a.clone().add(drop), b.clone().add(drop), b, a, lip, PLAIN)
-
-    // Rolls run out over the edge, in step with the ones the shader draws: middles at half pitches.
-    const across = new THREE.Vector2(edge.inward.y, edge.inward.x)
-    const at = (p: THREE.Vector2) => p.x * -across.x + -p.y * -across.y
-    const [ua, ub] = [at(edge.a), at(edge.b)]
-    const low = Math.min(ua, ub) + ROLL_RADIUS
-    const high = Math.max(ua, ub) - ROLL_RADIUS
-    for (let k = Math.ceil(low / TILE_PITCH - 0.5); (k + 0.5) * TILE_PITCH <= high; k++) {
-      const foot = edge.a.clone().lerp(edge.b, ((k + 0.5) * TILE_PITCH - ua) / (ub - ua))
-      const tip = foot.clone().addScaledVector(edge.inward, -0.12)
-      const from = new THREE.Vector3(tip.x, eavesHeight - 0.12 * slope, -tip.y)
-      const inside = foot.clone().addScaledVector(edge.inward, 0.3)
-      halfPipe(sheet, from, new THREE.Vector3(inside.x, eavesHeight + 0.3 * slope, -inside.y), ROLL_RADIUS, ROLL_RADIUS * 0.86, tiles, 5)
-    }
   })
 
   for (const { from, to, ridge, edge } of seams(pieces, edges)) {
     if (!ridge) continue
-    let a = lifted(from, edge, 0.03)
-    let b = lifted(to, edge, 0.03)
-    // Laid from the bottom up, each cap over the one below it.
-    if (a.y > b.y) [a, b] = [b, a]
-    const length = a.distanceTo(b)
-    const count = Math.max(1, Math.round(length / CAP_LENGTH))
-    const step = b.clone().sub(a).divideScalar(count)
-    for (let k = 0; k < count; k++) {
-      const start = a.clone().addScaledVector(step, k - (k === 0 ? 0.1 : 0.12))
-      const shade = cap.clone().multiplyScalar(0.94 + 0.1 * Math.abs(Math.sin(k * 12.9 + length * 7.1)))
-      halfPipe(sheet, start, a.clone().addScaledVector(step, k + 1), CAP_RADIUS, CAP_RADIUS * 0.78, shade)
-    }
+    halfPipe(sheet, lifted(from, edge, 0.02), lifted(to, edge, 0.02), CAP_RADIUS, cap)
   }
   return sheet.build()
 }

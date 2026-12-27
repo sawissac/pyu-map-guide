@@ -17,7 +17,6 @@ import { Cars } from './Cars'
 import { CinemaRenderer } from './CinemaRenderer'
 import { Clouds } from './Clouds'
 import { Desk } from './Desk'
-import { FirstFrame } from './FirstFrame'
 import { Ground } from './Ground'
 import { GroundPaint } from './GroundPaint'
 import { LightRig } from './LightRig'
@@ -25,6 +24,7 @@ import { MarkerProjector } from './MarkerProjector'
 import { Meadow } from './Meadow'
 import { ParkedCars } from './ParkedCars'
 import { PathPressArea } from './PathPressArea'
+import { Readiness } from './Readiness'
 import { RoadArrows } from './RoadArrows'
 import { RouteLine } from './RouteLine'
 import { FrameTally } from './FrameTally'
@@ -36,7 +36,10 @@ import { createView } from './view'
 
 type CampusStageProps = {
   shotId: ShotId
+  /** The building the camera is on. */
   buildingId: string | null
+  /** Whether that building stands out from the others. */
+  highlighted: boolean
   dragMode: DragMode
   /** Changes whenever a shot is asked for, even the current one. */
   take: number
@@ -55,13 +58,16 @@ type CampusStageProps = {
   onPressBuilding: (id: string) => void
   onHoverBuilding: (id: string | null) => void
   onReframe: () => void
-  /** Called once the set can be seen. */
+  /** Whether the loading screen has lifted. */
+  revealed: boolean
+  /** Called once everything is loaded and runs smoothly. */
   onReady: () => void
 }
 
 export default function CampusStage({
   shotId,
   buildingId,
+  highlighted,
   dragMode,
   take,
   still,
@@ -75,21 +81,27 @@ export default function CampusStage({
   onPressBuilding,
   onHoverBuilding,
   onReframe,
+  revealed,
   onReady,
 }: CampusStageProps) {
   const [view] = useState(createView)
 
   const anchors = useMemo(() => {
     const spot = ([x, z]: [number, number]) => new THREE.Vector3(x, 0.8, z)
+    const roofs = markedIds.flatMap((id) => {
+      const roof = subjectFor(id)?.roof
+      return roof ? [{ id, at: roof, raised: true }] : []
+    })
+    // Along a route, its two ends come first and its stops next. Other buildings only show where that leaves room.
+    const following = showStops && route
+    const isMain = ({ id }: { id: string }) => !following || id === route.from || id === route.to
     return [
-      ...markedIds.flatMap((id) => {
-        const roof = subjectFor(id)?.roof
-        return roof ? [{ id, at: roof }] : []
-      }),
+      ...roofs.filter(isMain),
       // Where stops crowd together, the ones with a turn matter most.
-      ...[...(showStops && route ? route.stops : [])]
+      ...[...(following ? route.stops : [])]
         .sort((a, b) => Number(a.turn === 'straight') - Number(b.turn === 'straight'))
         .map(({ id, at }) => ({ id: `stop-${id}`, at: spot(toWorld(at)), crowded: 'hide' as const })),
+      ...roofs.filter((roof) => !isMain(roof)).map((roof) => ({ ...roof, crowded: 'hide' as const })),
       ...JUNCTIONS.filter((j) => pointIds.includes(j.id)).map(({ id, at }) => ({ id, at: spot(toWorld(at)), crowded: 'dot' as const })),
     ]
   }, [markedIds, pointIds, route, showStops])
@@ -121,7 +133,7 @@ export default function CampusStage({
       <SportField />
       <Stores />
       <Meadow />
-      <Buildings selectedId={buildingId} />
+      <Buildings selectedId={highlighted ? buildingId : null} />
       <BuildingPressAreas onPress={onPressBuilding} onHover={onHoverBuilding} />
       {pathsPressable && <PathPressArea onPress={onPressBuilding} onHover={onHoverBuilding} />}
       <Trees />
@@ -129,7 +141,7 @@ export default function CampusStage({
       <ParkedCars />
       <Clouds />
       <RoadArrows />
-      <AnimationClock still={still} />
+      <AnimationClock view={view} still={still} />
       <CameraRig
         view={view}
         shotId={shotId}
@@ -138,6 +150,7 @@ export default function CampusStage({
         dragMode={dragMode}
         take={take}
         still={still}
+        revealed={revealed}
         onReframe={onReframe}
       />
       <CinemaRenderer view={view} />
@@ -145,7 +158,7 @@ export default function CampusStage({
       {route && <RouteLine route={route} still={still} />}
       {!still && <SpeedGuard />}
       <FrameTally />
-      <FirstFrame onReady={onReady} />
+      <Readiness onReady={onReady} />
     </Canvas>
   )
 }

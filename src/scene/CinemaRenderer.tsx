@@ -3,6 +3,7 @@ import { useEffect, useMemo } from 'react'
 import * as THREE from 'three'
 import { CinemaPipeline } from '../lib/cinemaPipeline'
 import { clayUniforms } from '../lib/clayMaterial'
+import { PHONE_WIDTH } from '../lib/space'
 import type { View } from './view'
 
 /** Takes over drawing from the Canvas and puts every frame through the lens and grade. */
@@ -26,6 +27,7 @@ export function CinemaRenderer({ view }: { view: View }) {
       focus: view.focus,
       delta,
       time: clayUniforms.uStepTime.value,
+      light: view.dragging && size.width <= PHONE_WIDTH,
     })
   }, 1)
 

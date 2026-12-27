@@ -321,6 +321,8 @@ export type FrameSettings = {
   lens: Lens
   /** Point the lens is focused on. */
   focus: THREE.Vector3
+  /** Leaves out the motion blur and most of the lens blur's samples, for phones that are being dragged. */
+  light: boolean
   /** Seconds since the last rendered frame. */
   delta: number
   /** Animation clock, in steps. */
@@ -500,7 +502,7 @@ export class CinemaPipeline {
   }
 
   render(scene: THREE.Scene, camera: THREE.PerspectiveCamera, settings: FrameSettings) {
-    const { lens, focus, delta, time } = settings
+    const { lens, focus, delta, time, light } = settings
     const { renderer, shared } = this
 
     camera.updateMatrixWorld()
@@ -521,10 +523,10 @@ export class CinemaPipeline {
     shared.uMaxBlur.value = Math.min(17 * this.pixelRatio, this.width * 0.014)
     // Ring spacing that spends the whole sample budget on the current disc size.
     const reach = shared.uMaxBlur.value * 0.5
-    this.bokehPass.uniforms.uRing.value = Math.max(0.6, (reach * reach) / (2 * 78))
+    this.bokehPass.uniforms.uRing.value = Math.max(0.6, (reach * reach) / (2 * (light ? 30 : 78)))
 
     this.composePass.uniforms.uShutter.value =
-      this.hasPrevious && delta > 0 && delta < 0.06 ? Math.min(1, lens.shutter / delta) : 0
+      !light && this.hasPrevious && delta > 0 && delta < 0.06 ? Math.min(1, lens.shutter / delta) : 0
     this.gradePass.uniforms.uDiffusion.value = lens.diffusion
     this.gradePass.uniforms.uExposure.value = lens.exposure
     this.gradePass.uniforms.uGrain.value = 0.017 * Math.sqrt(lens.iso / 100)

@@ -17,6 +17,9 @@ type RoutePanelProps = {
   /** The end being chosen now, or null once both are. */
   choosing: RouteEnd | null
   onChoose: (end: RouteEnd | null) => void
+  /** Only phones fold the panel. */
+  folded: boolean
+  onFold: (folded: boolean) => void
   onPick: (id: string) => void
   onSwap: () => void
   onClear: () => void
@@ -69,6 +72,8 @@ export function RoutePanel({
   to,
   choosing,
   onChoose,
+  folded,
+  onFold,
   onPick,
   onSwap,
   onClear,
@@ -103,6 +108,10 @@ export function RoutePanel({
     search.current?.focus()
   }
 
+  const foldLabel = choosing ? (folded ? 'Show list' : 'Use map') : folded ? 'Show steps' : 'Hide steps'
+  const panelClass = ['route-panel', open && 'route-panel--open', folded && 'route-panel--folded', route && !choosing && 'route-panel--following']
+    .filter(Boolean)
+    .join(' ')
   const heading = choosing ? PROMPTS[choosing] : route ? 'Follow the blue line' : 'Plan a walk'
   const ends = [
     { end: 'from', label: 'Start', value: placeName(from) },
@@ -129,7 +138,7 @@ export function RoutePanel({
   return (
     <aside
       id="route-panel-sheet"
-      className={open ? 'route-panel route-panel--open' : 'route-panel'}
+      className={panelClass}
       aria-label="Directions"
       inert={!open}
       data-testid="route-panel-content"
@@ -141,9 +150,12 @@ export function RoutePanel({
         <h2 key={heading} className="route-panel__heading" aria-live="polite">
           {heading}
         </h2>
+        <button type="button" className="route-panel__fold" data-testid="route-panel-fold-button" onClick={() => onFold(!folded)}>
+          {foldLabel}
+        </button>
         <button type="button" className="route-panel__close" data-testid="route-panel-close-button" onClick={onClose}>
           <IconX className="route-panel__close-icon" stroke={1.9} aria-hidden="true" />
-          Close
+          <span className="route-panel__close-label">Close</span>
         </button>
       </div>
 
@@ -163,7 +175,7 @@ export function RoutePanel({
               <span className="route-panel__field-text">
                 <span className="route-panel__field-label">{label}</span>
                 <span key={value} className={value ? 'route-panel__value' : 'route-panel__value route-panel__value--empty'}>
-                  {value ?? 'Choose a place'}
+                  {value ?? 'Choose'}
                 </span>
               </span>
             </button>

@@ -95,6 +95,8 @@
   isolation: isolate;
   overflow: hidden;
   pointer-events: none;
+  /* A drag may start on a marker, and must not scroll the page. */
+  touch-action: none;
 }
 
 .app__marker {
@@ -268,6 +270,23 @@
     left: var(--edge);
     width: auto;
     height: 50%;
+  }
+
+  /* Directions take the full width, and the place of the buttons. Two fingers turn the map meanwhile. */
+  .app__sheet--directions {
+    right: var(--edge);
+    bottom: var(--edge);
+    z-index: 3;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    height: 66%;
+  }
+
+  .app--routing .app__views,
+  .app--routing .app__credits,
+  .app--routing .app__tools {
+    visibility: hidden;
   }
 
   .app__toast {

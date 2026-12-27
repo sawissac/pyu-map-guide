@@ -22,7 +22,8 @@ One line per id: `<testid>` — Component / element.
 ## RoutePanel
 - `route-panel-open-button` — App / button that opens and closes directions
 - `route-panel-content` — RoutePanel / sidebar root
-- `route-panel-close-button` — RoutePanel / close button
+- `route-panel-close-button` — RoutePanel / close button, which also clears the route
+- `route-panel-fold-button` — RoutePanel / folds the list or the steps away (phones only)
 - `route-panel-from-button` — RoutePanel / start field
 - `route-panel-to-button` — RoutePanel / destination field
 - `route-panel-swap-button` — RoutePanel / swaps start and destination
@@ -40,7 +41,7 @@ One line per id: `<testid>` — Component / element.
 - `building-marker-item-<building id>` — BuildingMarker / icon over a building
 
 ## FpsCounter
-- `fps-counter-message` — FpsCounter / frames a second, or that the map is resting (only with `?fps` in the address)
+- `fps-counter-message` — FpsCounter / frames a second, or that the map is resting (development only)
 
 ## PointMarker
 - `point-marker-item-<junction id>` — PointMarker / point to start from or go to

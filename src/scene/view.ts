@@ -6,8 +6,10 @@ import { getShot } from '../lib/shots'
 export type View = {
   lens: Lens
   focus: THREE.Vector3
+  /** Whether someone is dragging the map. Drawing gets lighter meanwhile, so it keeps up with the hand. */
+  dragging: boolean
 }
 
 export function createView(): View {
-  return { lens: { ...getShot('campus').lens }, focus: new THREE.Vector3() }
+  return { lens: { ...getShot('campus').lens }, focus: new THREE.Vector3(), dragging: false }
 }
