@@ -1,0 +1,64 @@
+# data-testid registry
+
+One line per id: `<testid>` — Component / element.
+
+## CampusStage
+- `campus-stage-canvas` — CampusStage / 3D canvas root
+
+## App
+- `app-map-credit-link` — App / OpenStreetMap credit link
+- `app-github-link` — App / link to the code on GitHub
+- `app-theme-button` — App / light or dark mode
+
+## BuildingPanel
+- `building-panel-open-button` — App / button that opens and closes the sidebar
+- `building-panel-content` — BuildingPanel / sidebar root
+- `building-panel-close-button` — BuildingPanel / close button
+- `building-panel-codes-switch` — BuildingPanel / checkbox for codes on the map
+- `building-panel-list` — BuildingPanel / list container
+- `building-panel-item-<building id>` — BuildingPanel / building button
+- `building-panel-save-button-<building id>` — BuildingPanel / heart that saves a place
+
+## RoutePanel
+- `route-panel-open-button` — App / button that opens and closes directions
+- `route-panel-content` — RoutePanel / sidebar root
+- `route-panel-close-button` — RoutePanel / close button
+- `route-panel-from-button` — RoutePanel / start field
+- `route-panel-to-button` — RoutePanel / destination field
+- `route-panel-swap-button` — RoutePanel / swaps start and destination
+- `route-panel-error-message` — RoutePanel / why a pick was refused
+- `route-panel-search-input` — RoutePanel / search field
+- `route-panel-erase-button` — RoutePanel / clears the search
+- `route-panel-place-list` — RoutePanel / list of places and junctions
+- `route-panel-place-item-<place or junction id>` — RoutePanel / place button
+- `route-panel-empty-message` — RoutePanel / nothing found
+- `route-panel-result-content` — RoutePanel / time, distance and steps
+- `route-panel-step-list` — RoutePanel / list of steps
+- `route-panel-clear-button` — RoutePanel / clears the route
+
+## BuildingMarker
+- `building-marker-item-<building id>` — BuildingMarker / icon over a building
+
+## FpsCounter
+- `fps-counter-message` — FpsCounter / frames a second, or that the map is resting
+
+## PointMarker
+- `point-marker-item-<junction id>` — PointMarker / point to start from or go to
+
+## StopMarker
+- `stop-marker-item-<junction id>` — StopMarker / name of a junction on the route
+
+## Toast
+- `toast-message` — Toast / message that something was done
+
+## PillGroup and ToolButton
+Ids come from the caller.
+- `shot-picker-<shot id>-button` — App / camera view button
+- `drag-picker-<rotate|move>-button` — App / what dragging does
+- `map-labels-codes-button` — App / building codes on or off
+
+## StageFallback
+- `stage-boundary-error-message` — StageBoundary / WebGL failure message
+
+## StageLoading
+- `stage-loading-message` — StageLoading / loading message

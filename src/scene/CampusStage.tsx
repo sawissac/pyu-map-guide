@@ -1,0 +1,151 @@
+import { Canvas } from '@react-three/fiber'
+import { useMemo, useState, type RefObject } from 'react'
+import * as THREE from 'three'
+import type { MarkerNodes } from '../lib/markerNodes'
+import { MAX_DPR } from '../lib/frameRate'
+import { JUNCTIONS, type Route } from '../lib/routes'
+import type { DragMode, ShotId } from '../lib/shots'
+import { toWorld } from '../lib/space'
+import { subjectFor } from '../lib/subjects'
+import type { Theme } from '../lib/theme'
+import { AnimationClock } from './AnimationClock'
+import { Backdrop } from './Backdrop'
+import { BuildingPressAreas } from './BuildingPressAreas'
+import { Buildings } from './Buildings'
+import { CameraRig } from './CameraRig'
+import { Cars } from './Cars'
+import { CinemaRenderer } from './CinemaRenderer'
+import { Clouds } from './Clouds'
+import { Desk } from './Desk'
+import { FirstFrame } from './FirstFrame'
+import { Ground } from './Ground'
+import { GroundPaint } from './GroundPaint'
+import { LightRig } from './LightRig'
+import { MarkerProjector } from './MarkerProjector'
+import { Meadow } from './Meadow'
+import { ParkedCars } from './ParkedCars'
+import { PathPressArea } from './PathPressArea'
+import { RoadArrows } from './RoadArrows'
+import { RouteLine } from './RouteLine'
+import { FrameTally } from './FrameTally'
+import { SpeedGuard } from './SpeedGuard'
+import { SportField } from './SportField'
+import { Stores } from './Stores'
+import { Trees } from './Trees'
+import { createView } from './view'
+
+type CampusStageProps = {
+  shotId: ShotId
+  buildingId: string | null
+  dragMode: DragMode
+  /** Changes whenever a shot is asked for, even the current one. */
+  take: number
+  still: boolean
+  markers: RefObject<MarkerNodes>
+  /** Landmarks with a marker on screen. */
+  markedIds: string[]
+  /** Junctions with a marker on screen. */
+  pointIds: string[]
+  /** Whether the junctions along the route show their names. */
+  showStops: boolean
+  /** Whether a press on a path picks the junction nearest to it. */
+  pathsPressable: boolean
+  route: Route | null
+  theme: Theme
+  onPressBuilding: (id: string) => void
+  onHoverBuilding: (id: string | null) => void
+  onReframe: () => void
+  /** Called once the set can be seen. */
+  onReady: () => void
+}
+
+export default function CampusStage({
+  shotId,
+  buildingId,
+  dragMode,
+  take,
+  still,
+  markers,
+  markedIds,
+  pointIds,
+  showStops,
+  pathsPressable,
+  route,
+  theme,
+  onPressBuilding,
+  onHoverBuilding,
+  onReframe,
+  onReady,
+}: CampusStageProps) {
+  const [view] = useState(createView)
+
+  const anchors = useMemo(() => {
+    const spot = ([x, z]: [number, number]) => new THREE.Vector3(x, 0.8, z)
+    return [
+      ...markedIds.flatMap((id) => {
+        const roof = subjectFor(id)?.roof
+        return roof ? [{ id, at: roof }] : []
+      }),
+      // Where stops crowd together, the ones with a turn matter most.
+      ...[...(showStops && route ? route.stops : [])]
+        .sort((a, b) => Number(a.turn === 'straight') - Number(b.turn === 'straight'))
+        .map(({ id, at }) => ({ id: `stop-${id}`, at: spot(toWorld(at)), crowded: 'hide' as const })),
+      ...JUNCTIONS.filter((j) => pointIds.includes(j.id)).map(({ id, at }) => ({ id, at: spot(toWorld(at)), crowded: 'dot' as const })),
+    ]
+  }, [markedIds, pointIds, route, showStops])
+
+  const area = useMemo(() => {
+    if (!route) return null
+    const box = new THREE.Box3().setFromPoints(
+      [route.start, ...route.line, route.end].map((p) => new THREE.Vector3(toWorld(p)[0], 0, toWorld(p)[1])),
+    )
+    return { centre: box.getCenter(new THREE.Vector3()), size: box.getSize(new THREE.Vector3()) }
+  }, [route])
+
+  return (
+    <Canvas
+      data-testid="campus-stage-canvas"
+      // AnimationClock drives the frames, unless nothing moves by itself.
+      frameloop={still ? 'demand' : 'never'}
+      shadows="percentage"
+      flat
+      dpr={[1, MAX_DPR]}
+      camera={{ fov: 20, near: 5, far: 1600, position: [0, 200, 300] }}
+      gl={{ antialias: false, alpha: false, powerPreference: 'high-performance' }}
+    >
+      <LightRig theme={theme} still={still} />
+      <Backdrop />
+      <Desk />
+      <Ground />
+      <GroundPaint />
+      <SportField />
+      <Stores />
+      <Meadow />
+      <Buildings selectedId={buildingId} />
+      <BuildingPressAreas onPress={onPressBuilding} onHover={onHoverBuilding} />
+      {pathsPressable && <PathPressArea onPress={onPressBuilding} onHover={onHoverBuilding} />}
+      <Trees />
+      <Cars />
+      <ParkedCars />
+      <Clouds />
+      <RoadArrows />
+      <AnimationClock still={still} />
+      <CameraRig
+        view={view}
+        shotId={shotId}
+        buildingId={buildingId}
+        area={area}
+        dragMode={dragMode}
+        take={take}
+        still={still}
+        onReframe={onReframe}
+      />
+      <CinemaRenderer view={view} />
+      <MarkerProjector nodes={markers} anchors={anchors} />
+      {route && <RouteLine route={route} still={still} />}
+      {!still && <SpeedGuard />}
+      <FrameTally />
+      <FirstFrame onReady={onReady} />
+    </Canvas>
+  )
+}

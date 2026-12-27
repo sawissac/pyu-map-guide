@@ -1,0 +1,385 @@
+import * as THREE from 'three'
+import { NOISE_GLSL, SHAFT_GLSL } from './glsl'
+import { groundFieldTexture, parkingFieldTexture } from './groundField'
+import { TILE_COURSE, TILE_PITCH } from './roofGeometry'
+import { WORLD_D, WORLD_W } from './space'
+
+/** Uniforms every clay surface shares, so one write per frame drives the whole set. */
+export const clayUniforms = {
+  /** Seconds, quantised to the animation frame rate. */
+  uStepTime: { value: 0 },
+  /** Direction from the set towards the low sun. */
+  uSunDir: { value: new THREE.Vector3(0, 0.3, -1) },
+  /** Direction the cloud shadows are cast along. Held still while the sun moves, so they do not crawl over the walls. */
+  uShaftDir: { value: new THREE.Vector3(0, 0.3, -1) },
+  /** 0 by day, 1 at night, anything between while the theme changes. */
+  uNight: { value: 0 },
+  uSelected: { value: -1 },
+}
+
+export type ClayVariant = 'plain' | 'ground' | 'building' | 'wood'
+
+type ClayOptions = {
+  variant?: ClayVariant
+  color?: THREE.ColorRepresentation
+  roughness?: number
+  vertexColors?: boolean
+  /** Share of its own colour a surface gives off, to hold up in shadow. */
+  glow?: number
+  /** Strength of thumb dents and fingerprints. */
+  dent?: number
+}
+
+const VERTEX_HEAD = /* glsl */ `
+varying vec3 vClayPos;
+#ifdef CLAY_BUILDING
+attribute vec4 aWall;
+varying vec4 vWall;
+#endif
+`
+
+const VERTEX_BODY = /* glsl */ `
+{
+  vec4 clayWorld = vec4(transformed, 1.0);
+  #ifdef USE_INSTANCING
+  clayWorld = instanceMatrix * clayWorld;
+  #endif
+  vClayPos = (modelMatrix * clayWorld).xyz;
+  #ifdef CLAY_BUILDING
+  vWall = aWall;
+  #endif
+}
+`
+
+const FRAGMENT_HEAD = /* glsl */ `
+varying vec3 vClayPos;
+uniform float uStepTime;
+uniform float uSelected;
+uniform float uDent;
+uniform float uNight;
+uniform vec3 uSunDir;
+uniform vec2 uWorldSize;
+${NOISE_GLSL}
+${SHAFT_GLSL}
+float clayOcclusion = 1.0;
+vec3 clayGlow = vec3(0.0);
+float clayGloss = 0.0;
+float clayWater = 0.0;
+vec3 clayRelief = vec3(0.0);
+#ifdef CLAY_BUILDING
+varying vec4 vWall;
+const float PITCH = ${TILE_PITCH.toFixed(3)};
+const float COURSE = ${TILE_COURSE.toFixed(3)};
+// Clay tiles in relief. t.x runs along the eaves, t.y down the slope: a half-round roll, a flat pan, and a step where
+// each row ends over the next. The rolls' ends sag a little, which scallops the step.
+float tileRelief(vec2 t) {
+  float x = (fract(t.x / PITCH) - 0.5) / 0.3;
+  float roll = sqrt(max(0.0, 1.0 - x * x));
+  float row = fract(t.y / COURSE - roll * 0.10);
+  return roll * 0.17 + row * 0.085;
+}
+#endif
+#ifdef CLAY_WOOD
+// Grain of the desk: long rings that swirl around the odd knot.
+float woodGrain(vec2 p) {
+  float plank = floor(p.y / 62.0);
+  vec2 q = vec2(p.x * 0.012 + plank * 7.3, p.y * 0.11);
+  float bend = clayNoise(vec3(q * vec2(1.0, 0.6), plank + 0.5)).x;
+  float rings = 0.5 + 0.5 * sin((q.y + bend * 5.5) * 5.2);
+  float fibre = clayNoise(vec3(p.x * 0.05, p.y * 1.9, plank)).x;
+  return rings * 0.55 + fibre * 0.45;
+}
+#endif
+#ifdef CLAY_GROUND
+uniform sampler2D uField;
+uniform sampler2D uParking;
+vec4 readField(vec2 p) { return texture(uField, p / uWorldSize + 0.5); }
+// A soft-edged press into the clay: 0 on top, 1 at the bottom of the groove.
+float press(float d, float soft) { return 1.0 - smoothstep(-soft, soft * 0.35, d); }
+float groundRelief(vec2 p) {
+  vec4 f = readField(p);
+  float h = 0.0;
+  h -= press(f.x, 0.34) * 0.30;
+  h -= press(f.y, 0.26) * 0.16;
+  h -= press(f.z, 0.62) * 0.95;
+  return h;
+}
+#endif
+`
+
+const FRAGMENT_COLOR = /* glsl */ `
+{
+  float grainy = clayNoise(vClayPos * 0.55 + 11.0).x * 0.6 + clayNoise(vClayPos * 2.3).x * 0.4;
+
+  #ifdef CLAY_GROUND
+  vec2 gp = vClayPos.xz;
+  bool isTop = vClayPos.y > -0.6;
+  vec4 fd = readField(gp);
+  if (isTop) {
+    float aa = max(fwidth(gp.x), fwidth(gp.y)) * 0.75 + 0.02;
+    float lawn = clayNoise(vec3(gp * 0.045, 2.0)).x;
+    // Lawn: mown green drifting into sunnier, drier patches.
+    vec3 base = mix(vec3(0.150, 0.300, 0.080), vec3(0.290, 0.400, 0.110), smoothstep(0.25, 0.8, lawn));
+    vec3 road = vec3(0.440, 0.500, 0.560);
+    vec3 lane = vec3(0.560, 0.590, 0.620);
+    // Pale at the bank, deeper blue towards the middle.
+    vec3 water = mix(vec3(0.150, 0.560, 0.760), vec3(0.040, 0.330, 0.640), smoothstep(0.0, 5.0, -fd.z));
+
+    float lot = texture(uParking, gp / uWorldSize + 0.5).r;
+    float inLot = 1.0 - smoothstep(-aa, aa, lot);
+    float hatch = smoothstep(0.30, 0.42, abs(fract((gp.x + gp.y) * 0.72) - 0.5) * 2.0 - 0.28);
+    base = mix(base, mix(vec3(0.66, 0.66, 0.64), vec3(0.46, 0.49, 0.51), hatch), inLot);
+
+    // A pale squeezed-up lip along every road, so routes read from across the set.
+    float lip = 1.0 - smoothstep(0.10, 0.34, min(fd.x, fd.y + 0.10));
+    base = mix(base, vec3(0.72, 0.71, 0.66), lip * 0.6);
+    // Sandy shoreline around rivers and ponds.
+    base = mix(base, vec3(0.620, 0.560, 0.330), (1.0 - smoothstep(0.12, 0.62, fd.z)) * 0.7);
+    base = mix(base, lane, 1.0 - smoothstep(-aa, aa, fd.y));
+    base = mix(base, road, 1.0 - smoothstep(-aa, aa, fd.x));
+    float wet = (1.0 - smoothstep(-aa, aa, fd.z)) * smoothstep(-aa, aa, fd.x);
+    base = mix(base, water, wet);
+    clayGloss = wet * 0.8;
+    clayWater = wet;
+    diffuseColor.rgb = base;
+    // Lamplight pooling along the roads after dark.
+    float lamps = pow(0.5 + 0.5 * sin(gp.x * 0.52 + sin(gp.y * 0.31) * 1.4) * sin(gp.y * 0.47 + 1.0), 3.0);
+    clayGlow += uNight * vec3(1.0, 0.52, 0.20) * 0.20 * lamps * (1.0 - smoothstep(-0.4, 1.5, fd.x)) * smoothstep(0.0, 0.3, fd.z);
+
+    // Contact shade where buildings and banks meet the ground.
+    clayOcclusion *= mix(0.55, 1.0, smoothstep(-0.1, 1.7, fd.w));
+    clayOcclusion *= mix(1.0, 0.72, (1.0 - smoothstep(0.0, 0.45, abs(fd.z))) * (1.0 - wet));
+    clayOcclusion *= mix(0.86, 1.0, smoothstep(0.0, 0.22, abs(fd.x)));
+
+    if (wet < 0.5 || fd.x < 0.0) {
+      float e = 0.07;
+      vec2 slope = vec2(
+        groundRelief(gp + vec2(e, 0.0)) - groundRelief(gp - vec2(e, 0.0)),
+        groundRelief(gp + vec2(0.0, e)) - groundRelief(gp - vec2(0.0, e))
+      ) / (2.0 * e);
+      if (fd.x < 0.0) slope *= 0.6;
+      clayRelief += vec3(slope.x, 0.0, slope.y) * 0.8;
+    } else {
+      vec4 ripple = clayNoise(vec3(gp * vec2(0.9, 0.9), uStepTime * 0.9));
+      clayRelief += vec3(ripple.y, 0.0, ripple.z) * 0.16;
+    }
+  } else {
+    // Cut face of the slab: hand-rolled layers of clay.
+    float wobble = clayNoise(vec3(gp * 0.09, 5.0)).x * 1.3 + clayNoise(vec3(gp * 0.5, 1.0)).x * 0.25;
+    float depth = -vClayPos.y + wobble - 0.7;
+    vec3 turf = vec3(0.150, 0.270, 0.075);
+    vec3 loam = vec3(0.330, 0.190, 0.105);
+    vec3 rust = vec3(0.520, 0.270, 0.135);
+    vec3 sand = vec3(0.620, 0.490, 0.330);
+    vec3 layer = mix(turf, loam, smoothstep(0.75, 0.9, depth));
+    layer = mix(layer, rust, smoothstep(2.6, 2.75, depth));
+    layer = mix(layer, sand, smoothstep(4.6, 4.75, depth));
+    diffuseColor.rgb = layer;
+    if (fd.z < 0.0 && vClayPos.y > -1.7) {
+      diffuseColor.rgb = vec3(0.060, 0.360, 0.600);
+      clayGloss = 0.8;
+    }
+  }
+  #endif
+
+  #ifdef CLAY_WOOD
+  {
+    vec2 wp = vClayPos.xz;
+    float grain = woodGrain(wp);
+    float plank = floor(wp.y / 62.0);
+    vec3 dark = vec3(0.235, 0.112, 0.048);
+    vec3 pale = vec3(0.520, 0.300, 0.145);
+    diffuseColor.rgb = mix(dark, pale, 0.18 + grain * 0.72) * mix(0.86, 1.1, clayHash(vec3(plank, 3.0, 8.0)));
+    // Joint between two boards.
+    float gap = abs(fract(wp.y / 62.0 + 0.5) - 0.5) * 62.0;
+    clayOcclusion *= mix(0.42, 1.0, smoothstep(0.1, 0.55 + fwidth(wp.y), gap));
+    // The model's own weight on the desk: a soft shade all around its foot.
+    vec2 rim = abs(wp) - uWorldSize * 0.5 + 12.0;
+    float away = length(max(rim, 0.0)) + min(max(rim.x, rim.y), 0.0) - 12.0;
+    clayOcclusion *= mix(0.45, 1.0, smoothstep(-1.0, 15.0, away));
+    clayGloss = 0.24;
+  }
+  #endif
+
+  #ifdef CLAY_BUILDING
+  clayOcclusion *= mix(0.62, 1.0, smoothstep(0.0, 1.5, vClayPos.y));
+  float isChosen = 1.0 - step(0.5, abs(vWall.w - uSelected));
+  if (vWall.x < -1.5 && vWall.x > -2.5) {
+    // Roof tiles. vWall.yz points down the slope.
+    vec2 down = vWall.yz;
+    vec2 across = vec2(-down.y, down.x);
+    vec2 t = vec2(dot(vClayPos.xz, across), dot(vClayPos.xz, down));
+    float seen = 1.0 - smoothstep(0.22, 0.6, fwidth(t.x) / PITCH + fwidth(t.y) / COURSE * 0.5);
+    float x = abs(fract(t.x / PITCH) - 0.5) / 0.3;
+    float roll = sqrt(max(0.0, 1.0 - x * x));
+    float row = t.y / COURSE - roll * 0.10;
+    // Every tile fired a little differently.
+    float fired = clayHash(vec3(floor(t.x / PITCH + 0.2), floor(row), 4.0));
+    diffuseColor.rgb *= mix(1.0, mix(0.80, 1.16, fired), seen);
+    // Weathering: darker towards each row's foot, with the odd stained patch.
+    float stain = clayNoise(vClayPos * vec3(0.42, 0.42, 0.42) + 60.0).x;
+    diffuseColor.rgb *= mix(1.06, 0.80, smoothstep(0.45, 0.85, stain));
+    // Shade under each overlap and in the gutter beside each roll.
+    float lap = smoothstep(0.0, 0.2, fract(row));
+    float gutter = smoothstep(0.94, 1.22, x) + (1.0 - smoothstep(0.80, 0.94, x));
+    clayOcclusion *= mix(0.86, mix(0.42, 1.0, lap) * mix(0.62, 1.0, clamp(gutter, 0.0, 1.0)), seen);
+    // Sandy finish.
+    float close = 1.0 - smoothstep(0.02, 0.07, fwidth(t.x));
+    diffuseColor.rgb *= 1.0 + (clayHash(floor(vClayPos * 26.0)) - 0.5) * 0.34 * close;
+    vec2 e = vec2(0.02, 0.0);
+    float du = (tileRelief(t + e) - tileRelief(t - e)) / (2.0 * e.x);
+    float dv = (tileRelief(t + e.yx) - tileRelief(t - e.yx)) / (2.0 * e.x);
+    clayRelief += (vec3(across.x, 0.0, across.y) * clamp(du, -1.6, 1.6) + vec3(down.x, 0.0, down.y) * clamp(dv, -1.4, 0.5)) * seen;
+  } else if (vWall.x < -2.5 && vWall.x > -3.5) {
+    // Bricks. vWall.yz runs along the wall.
+    vec2 b = vec2(dot(vClayPos.xz, vWall.yz) / 0.42, vClayPos.y / 0.17);
+    b.x += mod(floor(b.y), 2.0) * 0.5;
+    vec2 f = min(fract(b), 1.0 - fract(b)) * vec2(0.42, 0.17);
+    float joint = 1.0 - smoothstep(0.012, 0.032, min(f.x, f.y));
+    float shown = 1.0 - smoothstep(0.08, 0.2, fwidth(vClayPos.y));
+    diffuseColor.rgb *= mix(1.0, mix(0.72, 1.2, clayHash(vec3(floor(b), 2.0))), shown);
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.50, 0.45, 0.40), joint * shown * 0.8);
+  } else if (vWall.x < -3.5) {
+    // Boards under the eaves, grain along their length.
+    diffuseColor.rgb *= mix(0.74, 1.12, clayNoise(vClayPos * vec3(0.7, 11.0, 0.7) + 5.0).x);
+  }
+  if (vWall.x >= 0.0) {
+    vec2 cell = floor(vWall.xy);
+    vec2 q = fract(vWall.xy) - vec2(0.5, 0.52);
+    vec2 fw = fwidth(vWall.xy) * 0.8 + 0.015;
+    vec2 halfSize = vec2(0.29, 0.27);
+    vec2 inside = 1.0 - smoothstep(halfSize - fw, halfSize + fw, abs(q));
+    float pane = inside.x * inside.y;
+    float seed = clayHash(vec3(cell, vWall.z * 7.13));
+    float lit = smoothstep(-0.02, 0.02, seed - mix(mix(0.80, 0.42, isChosen), mix(0.52, 0.2, isChosen), uNight));
+    float warmth = 0.55 + 0.45 * clayHash(vec3(cell.yx, vWall.z + 2.0));
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.110, 0.170, 0.205), pane);
+    clayGlow += pane * lit * warmth * vec3(1.0, 0.43, 0.115) * mix(1.5, 1.9, isChosen) * mix(1.0, 0.8, uNight);
+    clayGloss = pane * 0.75;
+    // Sill shade, so each window reads as pushed in with a tool.
+    clayOcclusion *= 1.0 - 0.35 * inside.x * smoothstep(0.20, 0.30, q.y) * (1.0 - smoothstep(0.30, 0.42, q.y));
+  }
+  // With one building picked, the rest go pale so it stands out by its roof.
+  float isOther = step(-0.5, uSelected) * (1.0 - isChosen);
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.64, 0.63, 0.58), isOther * mix(0.68, 0.45, uNight));
+  #endif
+
+  diffuseColor.rgb *= mix(0.86, 1.12, grainy);
+}
+`
+
+const FRAGMENT_NORMAL = /* glsl */ `
+{
+  vec3 worldNormal = inverseTransformDirection(normal, viewMatrix);
+  float footprint = length(fwidth(vClayPos));
+  float dry = 1.0 - clayGloss;
+
+  // Broad thumb dents, then smaller tool marks.
+  // Each octave is sampled on its own rotated grid, or the lattice shows in raking light.
+  const mat3 turnA = mat3(0.36, 0.48, -0.80, -0.80, 0.60, 0.00, 0.48, 0.64, 0.60);
+  const mat3 turnB = mat3(0.60, 0.00, 0.80, 0.48, 0.80, -0.36, -0.64, 0.60, 0.48);
+  vec3 g = clayNoise(turnA * vClayPos * 0.62).yzw * turnA * 0.20;
+  g += clayNoise(turnB * vClayPos * 1.35).yzw * turnB * 0.13;
+  g += clayNoise(turnA * vClayPos * 3.1).yzw * turnA * 0.17 * (1.0 - smoothstep(0.08, 0.26, footprint));
+
+  // Fingerprints: whorled ridges in scattered patches, only when close.
+  float near = 1.0 - smoothstep(0.018, 0.06, footprint);
+  if (near > 0.0) {
+    vec4 swirl = clayNoise(vClayPos * 0.55 + 21.0);
+    float patchMask = smoothstep(0.52, 0.70, clayNoise(vClayPos * 0.38 + 40.0).x);
+    float phase = swirl.x * 62.0 + dot(vClayPos, vec3(5.0, 7.0, 4.0));
+    g += normalize(swirl.yzw + 0.0001) * cos(phase) * 0.30 * patchMask * near;
+  }
+
+  g = g * uDent * dry + clayRelief;
+  vec3 tangentPart = g - dot(g, worldNormal) * worldNormal;
+  worldNormal = normalize(worldNormal - tangentPart);
+  normal = normalize((viewMatrix * vec4(worldNormal, 0.0)).xyz);
+}
+`
+
+const FRAGMENT_ROUGHNESS = /* glsl */ `
+roughnessFactor = mix(roughnessFactor, 0.16, clayGloss);
+`
+
+const FRAGMENT_OCCLUSION = /* glsl */ `
+reflectedLight.indirectDiffuse *= clayOcclusion;
+reflectedLight.directDiffuse *= mix(1.0, clayOcclusion, 0.55);
+reflectedLight.indirectSpecular *= clayOcclusion;
+// Keep the glitter, but stop the low sun burning whole ponds out to white.
+reflectedLight.directSpecular *= mix(1.0, 0.16, clayWater);
+`
+
+/**
+ * three's own light loop, with the low sun broken up by the shaft mask. The sun
+ * is recognised by direction, so light order in the scene does not matter.
+ */
+const LIGHTS_WITH_SHAFTS = THREE.ShaderChunk.lights_fragment_begin.replace(
+  'getDirectionalLightInfo( directionalLight, directLight );',
+  `getDirectionalLightInfo( directionalLight, directLight );
+  if (dot(directLight.direction, normalize((viewMatrix * vec4(uSunDir, 0.0)).xyz)) > 0.98) {
+    #ifdef CLAY_WOOD
+    directLight.color *= mix(0.30, 0.86, shaftMask(vClayPos, 0.0));
+    #else
+    directLight.color *= mix(0.16, 1.25, shaftMask(vClayPos, 0.0));
+    #endif
+  }`,
+)
+
+export function createClayMaterial({
+  variant = 'plain',
+  color = '#ffffff',
+  roughness = 0.66,
+  vertexColors = false,
+  dent = 1,
+  glow = 0,
+}: ClayOptions = {}): THREE.MeshStandardMaterial {
+  const material = new THREE.MeshStandardMaterial({ color, roughness, metalness: 0, vertexColors })
+  material.emissive.set(color).multiplyScalar(glow)
+
+  if (variant === 'ground') material.defines = { ...material.defines, CLAY_GROUND: '' }
+  if (variant === 'wood') material.defines = { ...material.defines, CLAY_WOOD: '' }
+  if (variant === 'building') material.defines = { ...material.defines, CLAY_BUILDING: '' }
+
+  material.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, {
+      uStepTime: clayUniforms.uStepTime,
+      uSelected: clayUniforms.uSelected,
+      uSunDir: clayUniforms.uSunDir,
+      uShaftDir: clayUniforms.uShaftDir,
+      uNight: clayUniforms.uNight,
+      uWorldSize: { value: new THREE.Vector2(WORLD_W, WORLD_D) },
+      uDent: { value: dent },
+    })
+    if (variant === 'ground') {
+      Object.assign(shader.uniforms, {
+        uField: { value: groundFieldTexture },
+        uParking: { value: parkingFieldTexture },
+      })
+    }
+
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', `#include <common>\n${VERTEX_HEAD}`)
+      .replace('#include <project_vertex>', `#include <project_vertex>\n${VERTEX_BODY}`)
+
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', `#include <common>\n${FRAGMENT_HEAD}`)
+      .replace('#include <color_fragment>', `#include <color_fragment>\n${FRAGMENT_COLOR}`)
+      .replace(
+        '#include <roughnessmap_fragment>',
+        `#include <roughnessmap_fragment>\n${FRAGMENT_ROUGHNESS}`,
+      )
+      .replace(
+        '#include <normal_fragment_maps>',
+        `#include <normal_fragment_maps>\n${FRAGMENT_NORMAL}`,
+      )
+      .replace(
+        '#include <emissivemap_fragment>',
+        '#include <emissivemap_fragment>\ntotalEmissiveRadiance += clayGlow;',
+      )
+      .replace('#include <lights_fragment_begin>', LIGHTS_WITH_SHAFTS)
+      .replace('#include <aomap_fragment>', `#include <aomap_fragment>\n${FRAGMENT_OCCLUSION}`)
+  }
+  material.customProgramCacheKey = () => `clay-${variant}`
+  return material
+}

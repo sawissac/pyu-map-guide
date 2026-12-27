@@ -1,0 +1,10 @@
+{
+  "$schema": "https://unpkg.com/wrangler/config-schema.json",
+  // Becomes the first part of the workers.dev address.
+  "name": "pyu-map-guide",
+  "compatibility_date": "2026-12-01",
+  // Static files only. Their headers are in public/_headers.
+  "assets": {
+    "directory": "./dist"
+  }
+}

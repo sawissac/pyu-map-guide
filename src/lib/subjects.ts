@@ -1,0 +1,83 @@
+import * as THREE from 'three'
+import { BUILDINGS } from '../data/buildings'
+import { COURTS, LANDMARKS, TRACK } from '../data/campus'
+import type { MapPoint } from '../data/types'
+import { roofTop } from './buildingGeometry'
+import { SCALE, toWorld } from './space'
+
+export type Subject = {
+  /** Middle of the building, over all its wings. */
+  centre: THREE.Vector3
+  /** Longest side on the ground. */
+  reach: number
+  /** Point on the roof of the main wing. */
+  roof: THREE.Vector3
+  /** Every corner of its walls, on the ground. */
+  corners: THREE.Vector3[]
+}
+
+/** The track and the courts below it. */
+function sportField(): Subject {
+  const reach = TRACK.halfStraight + TRACK.halfWidth
+  const west = Math.min(TRACK.centre[0] - TRACK.halfWidth, ...COURTS.map((c) => c.corner[0]))
+  const east = TRACK.centre[0] + TRACK.halfWidth
+  const north = TRACK.centre[1] - reach
+  const south = Math.max(...COURTS.map((c) => c.corner[1] + c.size[1]))
+  const corners = ([[west, north], [east, north], [east, south], [west, south]] satisfies MapPoint[]).map((p) => {
+    const [x, z] = toWorld(p)
+    return new THREE.Vector3(x, 0, z)
+  })
+  const box = new THREE.Box3().setFromPoints(corners)
+  const size = box.getSize(new THREE.Vector3())
+  const [x, z] = toWorld(TRACK.centre)
+  return { centre: box.getCenter(new THREE.Vector3()), reach: Math.max(size.x, size.z), roof: new THREE.Vector3(x, 0.4, z), corners }
+}
+
+const known = new Map<string, Subject | null>()
+
+/** Where a landmark stands, and how big it is. */
+export function subjectFor(id: string | null): Subject | null {
+  if (!id) return null
+  if (!known.has(id)) known.set(id, id === 'sport-field' ? sportField() : buildingSubject(id))
+  return known.get(id) ?? null
+}
+
+function buildingSubject(id: string): Subject | null {
+  const building = LANDMARKS.find((b) => b.id === id)
+  const main = BUILDINGS.find((b) => b.id === building?.footprints[0])
+  if (!building || !main) return null
+
+  const box = new THREE.Box3()
+  const corners: THREE.Vector3[] = []
+  for (const wing of BUILDINGS.filter((b) => building.footprints.includes(b.id))) {
+    for (const point of wing.points) {
+      const [x, z] = toWorld(point)
+      corners.push(new THREE.Vector3(x, 0, z))
+      box.expandByPoint(new THREE.Vector3(x, 0, z))
+      box.expandByPoint(new THREE.Vector3(x, wing.height * SCALE, z))
+    }
+  }
+  const size = box.getSize(new THREE.Vector3())
+
+  // Centre of area, so the point lands on the roof of an L-shaped wing more often than the box centre does.
+  let area = 0
+  let cx = 0
+  let cy = 0
+  main.points.forEach(([x1, y1], i) => {
+    const [x2, y2] = main.points[(i + 1) % main.points.length]
+    const cross = x1 * y2 - x2 * y1
+    area += cross
+    cx += (x1 + x2) * cross
+    cy += (y1 + y2) * cross
+  })
+  const middle: MapPoint = [cx / (3 * area), cy / (3 * area)]
+  const [x, z] = toWorld(middle)
+  const top = roofTop(main, middle)
+
+  return {
+    centre: box.getCenter(new THREE.Vector3()),
+    reach: Math.max(size.x, size.z),
+    roof: new THREE.Vector3(x, top, z),
+    corners,
+  }
+}

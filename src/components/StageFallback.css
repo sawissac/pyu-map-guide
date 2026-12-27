@@ -1,0 +1,14 @@
+.stage-fallback {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  padding: 1.5rem;
+}
+
+.stage-fallback__text {
+  max-width: 28rem;
+  margin: 0;
+  color: var(--ink-soft);
+  line-height: 1.6;
+  text-align: center;
+}

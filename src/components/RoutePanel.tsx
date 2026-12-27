@@ -1,0 +1,276 @@
+import { IconAlertCircle, IconArrowsUpDown, IconSearch, IconX } from '@tabler/icons-react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { LANDMARKS, type Landmark } from '../data/campus'
+import { LANDMARK_ICONS } from '../lib/landmarkIcons'
+import { JUNCTIONS, type Route, type RouteStop } from '../lib/routes'
+import { Confetti } from './Confetti'
+import './RoutePanel.css'
+
+/** One end of the route. */
+export type RouteEnd = 'from' | 'to'
+
+type RoutePanelProps = {
+  open: boolean
+  onClose: () => void
+  from: string | null
+  to: string | null
+  /** The end being chosen now, or null once both are. */
+  choosing: RouteEnd | null
+  onChoose: (end: RouteEnd | null) => void
+  onPick: (id: string) => void
+  onSwap: () => void
+  onClear: () => void
+  route: Route | null
+  /** What went wrong with the last pick, in words. `id` changes on every try. */
+  problem: { id: number; text: string } | null
+  savedIds: readonly string[]
+}
+
+const PROMPTS: Record<RouteEnd, string> = {
+  from: 'Where do you start?',
+  to: 'Where are you going?',
+}
+
+const TURNS: Record<RouteStop['turn'], string> = {
+  left: 'Turn left',
+  right: 'Turn right',
+  straight: 'Go straight on',
+}
+
+function placeName(id: string | null): string | null {
+  if (!id) return null
+  const landmark = LANDMARKS.find((l) => l.id === id)
+  if (!landmark) return `Point ${id}`
+  // Two shops share a name, so say which.
+  return landmark.use === 'store' ? `${landmark.name}, ${landmark.detail}` : landmark.name
+}
+
+const matches = (words: string, query: string) => words.toLowerCase().includes(query.trim().toLowerCase())
+
+/** Digits that pop in one after another. */
+function PoppingNumber({ value }: { value: number }) {
+  return (
+    <span className="route-panel__number" key={value}>
+      <span className="route-panel__spoken">{value}</span>
+      {[...String(value)].map((digit, i) => (
+        <span key={i} className="route-panel__digit" style={{ animationDelay: `${0.15 + i * 0.07}s` }} aria-hidden="true">
+          {digit}
+        </span>
+      ))}
+    </span>
+  )
+}
+
+/** Asks where to start and where to go, then shows the way. */
+export function RoutePanel({
+  open,
+  onClose,
+  from,
+  to,
+  choosing,
+  onChoose,
+  onPick,
+  onSwap,
+  onClear,
+  route,
+  problem,
+  savedIds,
+}: RoutePanelProps) {
+  const [query, setQuery] = useState('')
+  /** Text that was just cleared, kept for as long as it takes to dissolve. */
+  const [cleared, setCleared] = useState<string | null>(null)
+  const search = useRef<HTMLInputElement>(null)
+
+  const places = useMemo(() => {
+    const found = LANDMARKS.filter((l) => matches(`${l.code ?? ''} ${l.name} ${l.detail}`, query))
+    // Saved places first; otherwise in the campus map's order.
+    return [...found].sort((a, b) => Number(savedIds.includes(b.id)) - Number(savedIds.includes(a.id)))
+  }, [query, savedIds])
+  const junctions = useMemo(() => JUNCTIONS.filter((j) => matches(`point ${j.id}`, query)), [query])
+
+  useEffect(() => {
+    // Leave the keyboard down on phones, where the list is what people need to see.
+    if (open && choosing && window.matchMedia('(hover: hover)').matches) search.current?.focus({ preventScroll: true })
+  }, [open, choosing])
+
+  const pick = (id: string) => {
+    setQuery('')
+    onPick(id)
+  }
+  const clearSearch = () => {
+    setCleared(query)
+    setQuery('')
+    search.current?.focus()
+  }
+
+  const heading = choosing ? PROMPTS[choosing] : route ? 'Follow the blue line' : 'Plan a walk'
+  const ends = [
+    { end: 'from', label: 'Start', value: placeName(from) },
+    { end: 'to', label: 'Destination', value: placeName(to) },
+  ] as const
+
+  const option = (id: string, name: string, detail: string, badge: Landmark | null) => {
+    const Icon = badge && LANDMARK_ICONS[badge.use]
+    return (
+      <li key={id} className="route-panel__option">
+        <button type="button" className="route-panel__option-button" data-testid={`route-panel-place-item-${id}`} onClick={() => pick(id)}>
+          <span className={badge ? 'route-panel__badge' : 'route-panel__badge route-panel__badge--junction'}>
+            {Icon && !badge.code ? <Icon className="route-panel__badge-icon" stroke={1.75} aria-hidden="true" /> : (badge?.code ?? id)}
+          </span>
+          <span className="route-panel__option-text">
+            <span className="route-panel__option-name">{name}</span>
+            <span className="route-panel__option-detail">{detail}</span>
+          </span>
+        </button>
+      </li>
+    )
+  }
+
+  return (
+    <aside
+      id="route-panel-sheet"
+      className={open ? 'route-panel route-panel--open' : 'route-panel'}
+      aria-label="Directions"
+      inert={!open}
+      data-testid="route-panel-content"
+      onKeyDown={(event) => {
+        if (event.key === 'Escape') onClose()
+      }}
+    >
+      <div className="route-panel__top">
+        <h2 key={heading} className="route-panel__heading" aria-live="polite">
+          {heading}
+        </h2>
+        <button type="button" className="route-panel__close" data-testid="route-panel-close-button" onClick={onClose}>
+          <IconX className="route-panel__close-icon" stroke={1.9} aria-hidden="true" />
+          Close
+        </button>
+      </div>
+
+      <div key={problem?.id} className={problem ? 'route-panel__ends route-panel__ends--wrong' : 'route-panel__ends'}>
+        <div className="route-panel__fields">
+          {ends.map(({ end, label, value }) => (
+            <button
+              key={end}
+              type="button"
+              className={choosing === end ? 'route-panel__field route-panel__field--choosing' : 'route-panel__field'}
+              aria-expanded={choosing === end}
+              aria-controls="route-panel-picker"
+              data-testid={`route-panel-${end}-button`}
+              onClick={() => onChoose(choosing === end && from && to ? null : end)}
+            >
+              <span className={end === 'from' ? 'route-panel__dot' : 'route-panel__dot route-panel__dot--end'} aria-hidden="true" />
+              <span className="route-panel__field-text">
+                <span className="route-panel__field-label">{label}</span>
+                <span key={value} className={value ? 'route-panel__value' : 'route-panel__value route-panel__value--empty'}>
+                  {value ?? 'Choose a place'}
+                </span>
+              </span>
+            </button>
+          ))}
+        </div>
+        <button
+          type="button"
+          className="route-panel__swap"
+          aria-label="Swap start and destination"
+          disabled={!from && !to}
+          data-testid="route-panel-swap-button"
+          onClick={onSwap}
+        >
+          <IconArrowsUpDown className="route-panel__swap-icon" stroke={1.75} aria-hidden="true" />
+        </button>
+      </div>
+
+      {problem && (
+        <p className="route-panel__problem" role="alert" data-testid="route-panel-error-message">
+          <IconAlertCircle className="route-panel__problem-icon" stroke={2} aria-hidden="true" />
+          {problem.text}
+        </p>
+      )}
+
+      <div id="route-panel-picker" className={choosing ? 'route-panel__picker route-panel__picker--open' : 'route-panel__picker'} inert={!choosing}>
+        <div className="route-panel__picker-inner">
+          <div className="route-panel__search">
+            <IconSearch className="route-panel__search-icon" stroke={1.75} aria-hidden="true" />
+            <input
+              ref={search}
+              type="text"
+              className="route-panel__input"
+              value={query}
+              placeholder="Name, code or point"
+              aria-label="Search places"
+              autoComplete="off"
+              spellCheck={false}
+              data-testid="route-panel-search-input"
+              onChange={(event) => setQuery(event.target.value)}
+              onKeyDown={(event) => {
+                const first = places[0]?.id ?? junctions[0]?.id
+                if (event.key === 'Enter' && query && first) pick(first)
+              }}
+            />
+            {cleared !== null && (
+              <span className="route-panel__ghost" aria-hidden="true" onAnimationEnd={() => setCleared(null)}>
+                {cleared}
+              </span>
+            )}
+            {query && (
+              <button type="button" className="route-panel__erase" aria-label="Clear search" data-testid="route-panel-erase-button" onClick={clearSearch}>
+                <IconX className="route-panel__erase-icon" stroke={2} aria-hidden="true" />
+              </button>
+            )}
+          </div>
+          <div className="route-panel__options" data-testid="route-panel-place-list">
+            {!query && <p className="route-panel__hint">Or press a building, a point such as A4, or any path on the map.</p>}
+            <ul className="route-panel__group">{places.map((l) => option(l.id, l.name, l.detail, l))}</ul>
+            {junctions.length > 0 && (
+              <>
+                <h3 className="route-panel__group-title">Points on the map</h3>
+                <ul className="route-panel__group">{junctions.map((j) => option(j.id, `Point ${j.id}`, 'Where paths meet', null))}</ul>
+              </>
+            )}
+            {places.length === 0 && junctions.length === 0 && (
+              <p className="route-panel__hint" data-testid="route-panel-empty-message">
+                Nothing here is called that. Try a building name, a code such as SR, or a point such as A4.
+              </p>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {route && !choosing && (
+        <div key={`${route.from}-${route.to}`} className="route-panel__result" data-testid="route-panel-result-content">
+          <div className="route-panel__summary">
+            <span className="route-panel__success" aria-hidden="true">
+              <svg className="route-panel__tick" viewBox="0 0 24 24">
+                <path className="route-panel__tick-line" d="M5.5 12.5l4.3 4.3l8.7 -9.3" pathLength="1" />
+              </svg>
+              <Confetti />
+            </span>
+            <p className="route-panel__time">
+              <PoppingNumber value={route.minutes} />
+              <span className="route-panel__unit">min walk</span>
+            </p>
+            <p className="route-panel__distance">{route.metres.toLocaleString('en')} m</p>
+          </div>
+          <ol className="route-panel__steps" data-testid="route-panel-step-list">
+            {route.stops.map((stop, i) => (
+              <li key={stop.id} className="route-panel__step" style={{ animationDelay: `${0.3 + Math.min(i, 9) * 0.05}s` }}>
+                <span className="route-panel__stop">{stop.id}</span>
+                <span className="route-panel__step-text">{TURNS[stop.turn]}</span>
+                <span className="route-panel__step-distance">{stop.after} m</span>
+              </li>
+            ))}
+            <li className="route-panel__step" style={{ animationDelay: `${0.3 + Math.min(route.stops.length, 9) * 0.05}s` }}>
+              <span className="route-panel__stop route-panel__stop--end" aria-hidden="true" />
+              <span className="route-panel__step-text">Arrive at {placeName(route.to)}</span>
+              <span className="route-panel__step-distance">{route.metres} m</span>
+            </li>
+          </ol>
+          <button type="button" className="route-panel__clear" data-testid="route-panel-clear-button" onClick={onClear}>
+            Clear route
+          </button>
+        </div>
+      )}
+    </aside>
+  )
+}

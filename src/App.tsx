@@ -1,0 +1,462 @@
+import {
+  IconArrowsMove,
+  IconArrowUpRight,
+  IconBrandGithub,
+  IconBuildings,
+  IconMap2,
+  IconMoon,
+  IconRotate360,
+  IconRoute,
+  IconStackFront,
+  IconSun,
+  IconTag,
+  IconX,
+  IconZoomIn,
+  type TablerIcon,
+} from '@tabler/icons-react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import './App.css'
+import { BuildingMarker } from './components/BuildingMarker'
+import { BuildingPanel } from './components/BuildingPanel'
+import { FpsCounter } from './components/FpsCounter'
+import { PillGroup } from './components/PillGroup'
+import { PointMarker } from './components/PointMarker'
+import { RoutePanel, type RouteEnd } from './components/RoutePanel'
+import { StageBoundary } from './components/StageFallback'
+import { StageLoading } from './components/StageLoading'
+import { StopMarker } from './components/StopMarker'
+import { Toast, type ToastMessage } from './components/Toast'
+import { ToolButton } from './components/ToolButton'
+import { CAMPUS_NAME, LANDMARKS, type Landmark } from './data/campus'
+import type { MarkerNodes } from './lib/markerNodes'
+import { JUNCTIONS, findRoute } from './lib/routes'
+import { toggleSaved, useSavedPlaces } from './lib/savedPlaces'
+import { SHOTS, type DragMode, type ShotId } from './lib/shots'
+import { setTheme, useTheme } from './lib/theme'
+
+const CampusStage = lazy(() => import('./scene/CampusStage'))
+
+/** Building shown when Close-up is asked for before any has been picked. */
+const CLOSE_UP_DEFAULT = 'pc'
+
+const SHOT_ICONS: Partial<Record<ShotId, TablerIcon>> = {
+  campus: IconMap2,
+  closeup: IconZoomIn,
+  above: IconStackFront,
+}
+
+/** Shots people can pick by hand. The route has its own, which comes with it. */
+const VIEWS = SHOTS.flatMap(({ id, label }) => {
+  const icon = SHOT_ICONS[id]
+  return icon ? [{ id, label, icon }] : []
+})
+
+const DRAG_MODES: { id: DragMode; label: string; icon: TablerIcon }[] = [
+  { id: 'rotate', label: 'Rotate', icon: IconRotate360 },
+  { id: 'move', label: 'Move', icon: IconArrowsMove },
+]
+
+/** Below this the sidebar covers the model, so it gives way once a building is picked. */
+const narrowQuery = window.matchMedia('(max-width: 720px)')
+
+/** Where the app's code is kept. */
+const SOURCE_URL = 'https://github.com/sawissac/pyu-map-guide'
+
+/** Wide enough for the whole map beside an open panel. */
+const roomyQuery = window.matchMedia('(min-width: 1080px) and (orientation: landscape)')
+
+/** Whether the map can be shown clear of the open route panel: beside it, or on a phone above it. */
+const hasRoom = () => roomyQuery.matches || narrowQuery.matches
+
+const motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)')
+
+function subscribeToMotion(onChange: () => void) {
+  motionQuery.addEventListener('change', onChange)
+  return () => motionQuery.removeEventListener('change', onChange)
+}
+
+type Panel = 'buildings' | 'route'
+
+let messages = 0
+
+export default function App() {
+  const [ready, setReady] = useState(false)
+  const [shotId, setShotId] = useState<ShotId>('campus')
+  const [buildingId, setBuildingId] = useState<string | null>(null)
+  const [hoveredId, setHoveredId] = useState<string | null>(null)
+  const [dragMode, setDragMode] = useState<DragMode>('rotate')
+  /** Bumped on every request, so asking for the current shot again re-frames it. */
+  const [take, setTake] = useState(0)
+  const [reframed, setReframed] = useState(false)
+  const [showCodes, setShowCodes] = useState(false)
+  const [panel, setPanel] = useState<Panel | null>(null)
+  const [ends, setEnds] = useState<Record<RouteEnd, string | null>>({ from: null, to: null })
+  const [choosing, setChoosing] = useState<RouteEnd | null>('from')
+  const [problem, setProblem] = useState<{ id: number; text: string } | null>(null)
+  const [toast, setToast] = useState<ToastMessage | null>(null)
+  const markers = useRef<MarkerNodes>(new Map())
+  const panelButtons = useRef<Partial<Record<Panel, HTMLButtonElement | null>>>({})
+  const still = useSyncExternalStore(subscribeToMotion, () => motionQuery.matches)
+  const theme = useTheme()
+  const savedIds = useSavedPlaces()
+
+  const route = useMemo(() => (ends.from && ends.to ? findRoute(ends.from, ends.to) : null), [ends])
+  const routing = panel === 'route'
+  /** While a finished route is on the map, only its two ends keep their markers. */
+  const markedIds = useMemo(
+    () => LANDMARKS.filter((l) => !route || (routing && choosing) || l.id === route.from || l.id === route.to).map((l) => l.id),
+    [choosing, route, routing],
+  )
+  /** Every point is on the map while an end is being chosen. After that, only the chosen ones are. */
+  const choosingOnMap = routing && choosing !== null
+  const pointIds = useMemo(
+    () => JUNCTIONS.map((j) => j.id).filter((id) => choosingOnMap || (route && (id === route.from || id === route.to))),
+    [choosingOnMap, route],
+  )
+  const activeIds = route || routing ? [ends.from, ends.to] : [buildingId]
+
+  const frame = useCallback((id: ShotId) => {
+    setShotId(id)
+    setReframed(false)
+    setTake((n) => n + 1)
+  }, [])
+
+  const say = (text: string) => setToast({ id: (messages += 1), text })
+
+  const pickShot = useCallback(
+    (id: ShotId) => {
+      // Whole campus starts over. From above keeps the picked building, to show where it is.
+      if (id === 'campus') setBuildingId(null)
+      if (id === 'closeup') setBuildingId((current) => current ?? CLOSE_UP_DEFAULT)
+      frame(id)
+    },
+    [frame],
+  )
+
+  /** Picks a building, from the sidebar or the model. Picking the same one again lets it go. */
+  const toggleBuilding = (id: string) => {
+    if (id === buildingId) {
+      setBuildingId(null)
+      frame(shotId === 'closeup' ? 'campus' : shotId)
+    } else {
+      setBuildingId(id)
+      setPanel(narrowQuery.matches ? null : 'buildings')
+      frame('closeup')
+    }
+  }
+
+  /** Fills in the end being chosen, then moves on to the other one if it is still open. */
+  const pickEnd = (id: string) => {
+    const end = choosing ?? 'to'
+    const other: RouteEnd = end === 'from' ? 'to' : 'from'
+    if (ends[other] === id) {
+      setProblem({
+        id: (messages += 1),
+        text: end === 'to' ? 'You are starting there already. Choose a different destination.' : 'That is where you are going. Choose a different start.',
+      })
+      return
+    }
+    const next = { ...ends, [end]: id }
+    setProblem(null)
+    setEnds(next)
+    setChoosing(next[other] ? null : other)
+    if (!next.from || !next.to) return
+    if (findRoute(next.from, next.to)) {
+      setBuildingId(null)
+      frame('route')
+    } else {
+      setChoosing(end)
+      setProblem({ id: (messages += 1), text: 'No path on this map goes there. Choose another place.' })
+    }
+  }
+
+  const clearRoute = () => {
+    setEnds({ from: null, to: null })
+    setChoosing('from')
+    setProblem(null)
+    if (shotId === 'route') frame(hasRoom() && routing ? 'route' : 'campus')
+  }
+
+  const openPanel = (next: Panel) => {
+    if (panel === next) {
+      closePanel()
+      return
+    }
+    setPanel(next)
+    setProblem(null)
+    if (next === 'route') {
+      // Looking for a place means sliding along the map, not turning it.
+      setDragMode('move')
+      // Going somewhere from the building in view is the likeliest walk.
+      if (!route && buildingId && !ends.from) {
+        setEnds({ from: buildingId, to: null })
+        setChoosing('to')
+      } else if (route || (!buildingId && hasRoom())) {
+        // Without a route, this fits the map clear of the panel, so its points can be pressed.
+        frame('route')
+      }
+    }
+  }
+
+  const closePanel = () => {
+    if (panel) panelButtons.current[panel]?.focus({ preventScroll: true })
+    setPanel(null)
+    setProblem(null)
+    if (routing && !route && shotId === 'route') frame('campus')
+  }
+
+  const saveBuilding = (building: Landmark) => {
+    const saved = toggleSaved(building.id)
+    say(saved ? `${building.name} saved. It comes first when you plan a walk.` : `${building.name} is no longer saved.`)
+  }
+
+  /** On the map, a press picks an end of the route while one is being chosen, and a building otherwise. */
+  const press = (id: string) => {
+    if (routing && choosing) pickEnd(id)
+    else if (!route) toggleBuilding(id)
+  }
+
+  // The pointer can leave the window straight from a building.
+  useEffect(() => {
+    const leave = () => setHoveredId(null)
+    document.documentElement.addEventListener('pointerleave', leave)
+    return () => document.documentElement.removeEventListener('pointerleave', leave)
+  }, [])
+
+  const stageClass = [
+    'app__stage',
+    dragMode === 'move' && 'app__stage--drag-move',
+    hoveredId && 'app__stage--over-building',
+  ]
+    .filter(Boolean)
+    .join(' ')
+
+  return (
+    <div className="app">
+      <main className={stageClass} aria-label="3D model of the campus">
+        <StageBoundary>
+          <Suspense fallback={null}>
+            <CampusStage
+              shotId={shotId}
+              buildingId={route || routing ? null : buildingId}
+              dragMode={dragMode}
+              take={take}
+              still={still}
+              markers={markers}
+              markedIds={markedIds}
+              pointIds={pointIds}
+              showStops={!choosingOnMap}
+              pathsPressable={choosingOnMap}
+              route={route}
+              theme={theme}
+              onPressBuilding={press}
+              onHoverBuilding={setHoveredId}
+              onReframe={() => setReframed(true)}
+              onReady={() => setReady(true)}
+            />
+            <div
+              className="app__markers"
+              // The model sits beside these in the page, so hand it the wheel for zooming.
+              onWheel={(event) => {
+                const canvas = document.querySelector('canvas')
+                canvas?.dispatchEvent(new WheelEvent('wheel', event.nativeEvent))
+              }}
+            >
+              {pointIds.map((id) => {
+                const active = activeIds.includes(id)
+                const hovered = hoveredId === id
+                return (
+                  <div key={id} className={active || hovered ? 'app__marker app__marker--raised' : 'app__marker'}>
+                    <PointMarker id={id} active={active} hovered={hovered} onPick={press} onHover={setHoveredId} nodes={markers} />
+                  </div>
+                )
+              })}
+              {LANDMARKS.filter((l) => markedIds.includes(l.id)).map((building) => {
+                const active = activeIds.includes(building.id)
+                const hovered = hoveredId === building.id
+                return (
+                  <div
+                    key={building.id}
+                    className={active || hovered ? 'app__marker app__marker--raised' : 'app__marker'}
+                  >
+                    <BuildingMarker
+                      building={building}
+                      active={active}
+                      hovered={hovered}
+                      showCode={showCodes}
+                      onPick={press}
+                      onHover={setHoveredId}
+                      nodes={markers}
+                    />
+                  </div>
+                )
+              })}
+              {!choosingOnMap && route?.stops.map((stop, i) => (
+                <div key={`${route.from}-${route.to}-${stop.id}`} className="app__marker">
+                  <StopMarker id={stop.id} order={i} nodes={markers} />
+                </div>
+              ))}
+            </div>
+
+            {ready && (
+              <>
+                <div className="app__heading">
+                  <h1 className="app__title">
+                    <span className="app__name">
+                      {CAMPUS_NAME.name.split(' ').map((word, i) => (
+                        <span key={word}>
+                          <span className="app__word" style={{ animationDelay: `${0.25 + i * 0.07}s` }}>
+                            {word}
+                          </span>{' '}
+                        </span>
+                      ))}
+                    </span>
+                    <span className="app__tagline">{CAMPUS_NAME.tagline}</span>
+                  </h1>
+                  <FpsCounter />
+                </div>
+
+                <div className="app__views">
+                  <PillGroup
+                    label="Camera view"
+                    options={VIEWS}
+                    activeId={reframed ? null : shotId}
+                    onPick={pickShot}
+                    testId="shot-picker"
+                  />
+                </div>
+                <div className="app__credits">
+                  <a className="app__credit" href={SOURCE_URL} target="_blank" rel="noreferrer" data-testid="app-github-link">
+                    <IconBrandGithub className="app__credit-logo" stroke={2} aria-hidden="true" />
+                    GitHub
+                    <IconArrowUpRight className="app__credit-arrow" stroke={2} aria-hidden="true" />
+                  </a>
+                  <a
+                    className="app__credit"
+                    href="https://www.openstreetmap.org/copyright"
+                    target="_blank"
+                    rel="noreferrer"
+                    data-testid="app-map-credit-link"
+                  >
+                    © OpenStreetMap contributors
+                    <IconArrowUpRight className="app__credit-arrow" stroke={2} aria-hidden="true" />
+                  </a>
+                </div>
+
+                <div className="app__sheet">
+                  <BuildingPanel
+                    selectedId={buildingId}
+                    onSelect={toggleBuilding}
+                    savedIds={savedIds}
+                    onToggleSaved={saveBuilding}
+                    open={panel === 'buildings'}
+                    onClose={closePanel}
+                    showCodes={showCodes}
+                    onShowCodesChange={setShowCodes}
+                  />
+                </div>
+                <div className="app__sheet">
+                  <RoutePanel
+                    open={routing}
+                    onClose={closePanel}
+                    from={ends.from}
+                    to={ends.to}
+                    choosing={choosing}
+                    onChoose={(end) => {
+                      setChoosing(end)
+                      setProblem(null)
+                    }}
+                    onPick={pickEnd}
+                    onSwap={() => {
+                      setEnds({ from: ends.to, to: ends.from })
+                      setProblem(null)
+                      if (!route) setChoosing(ends.to ? 'to' : 'from')
+                    }}
+                    onClear={() => {
+                      clearRoute()
+                      say('Route cleared.')
+                    }}
+                    route={route}
+                    problem={problem}
+                    savedIds={savedIds}
+                  />
+                </div>
+
+                <div className="app__theme">
+                  <ToolButton
+                    label={theme === 'dark' ? 'Light mode' : 'Dark mode'}
+                    icon={IconMoon}
+                    activeIcon={IconSun}
+                    active={theme === 'dark'}
+                    data-testid="app-theme-button"
+                    onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
+                  />
+                </div>
+
+                <div className="app__tools">
+                  <div className="app__tool">
+                    <ToolButton
+                      ref={(node) => {
+                        panelButtons.current.route = node
+                      }}
+                      label="Navigation"
+                      icon={IconRoute}
+                      activeIcon={IconX}
+                      active={routing}
+                      aria-expanded={routing}
+                      aria-controls="route-panel-sheet"
+                      data-testid="route-panel-open-button"
+                      onClick={() => openPanel('route')}
+                    />
+                  </div>
+                  <div className="app__tool app__tool--stack">
+                    {DRAG_MODES.map((mode) => (
+                      <ToolButton
+                        key={mode.id}
+                        label={mode.label}
+                        icon={mode.icon}
+                        active={dragMode === mode.id}
+                        aria-pressed={dragMode === mode.id}
+                        data-testid={`drag-picker-${mode.id}-button`}
+                        onClick={() => setDragMode(mode.id)}
+                      />
+                    ))}
+                    <ToolButton
+                      label="Codes"
+                      icon={IconTag}
+                      active={showCodes}
+                      aria-pressed={showCodes}
+                      data-testid="map-labels-codes-button"
+                      onClick={() => setShowCodes((shown) => !shown)}
+                    />
+                  </div>
+                  <div className="app__tool">
+                    <ToolButton
+                      ref={(node) => {
+                        panelButtons.current.buildings = node
+                      }}
+                      label="Buildings"
+                      icon={IconBuildings}
+                      activeIcon={IconX}
+                      active={panel === 'buildings'}
+                      prominent
+                      aria-expanded={panel === 'buildings'}
+                      aria-controls="building-panel-sheet"
+                      data-testid="building-panel-open-button"
+                      onClick={() => openPanel('buildings')}
+                    />
+                  </div>
+                </div>
+
+                <div className="app__toast">
+                  <Toast message={toast} onDone={() => setToast(null)} />
+                </div>
+              </>
+            )}
+          </Suspense>
+          <StageLoading done={ready} />
+        </StageBoundary>
+      </main>
+    </div>
+  )
+}

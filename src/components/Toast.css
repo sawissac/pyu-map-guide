@@ -1,0 +1,38 @@
+.toast {
+  width: max-content;
+  max-width: 100%;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0.625rem 1.125rem;
+  border-radius: 1.25rem;
+  background: var(--ink);
+  color: var(--paper);
+  font-size: 0.875rem;
+  font-weight: 560;
+  line-height: 1.4;
+  text-wrap: balance;
+  box-shadow: var(--raise);
+  animation:
+    toast-open 0.45s var(--spring),
+    toast-close 0.3s 3.6s ease-in forwards;
+}
+
+@keyframes toast-open {
+  from {
+    opacity: 0;
+    transform: translateY(1.25rem) scale(0.92);
+  }
+}
+
+@keyframes toast-close {
+  to {
+    opacity: 0;
+    transform: translateY(0.75rem) scale(0.96);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toast {
+    animation: toast-close 0.01s 3.6s forwards;
+  }
+}

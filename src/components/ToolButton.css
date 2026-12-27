@@ -1,0 +1,109 @@
+.tool-button {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+  transition: background-color 0.25s;
+}
+
+.tool-button:hover {
+  background: var(--mist);
+}
+
+.tool-button:focus-visible {
+  outline: 2px solid var(--amber);
+  outline-offset: 2px;
+}
+
+.tool-button--active,
+.tool-button--active:hover {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.tool-button--prominent,
+.tool-button--prominent:hover {
+  background: var(--amber);
+  color: var(--on-amber);
+}
+
+.tool-button__icon {
+  grid-area: 1 / 1;
+  width: 1.375rem;
+  height: 1.375rem;
+  transition:
+    opacity 0.22s,
+    transform 0.4s var(--spring);
+}
+
+.tool-button:active .tool-button__icon {
+  transform: scale(0.84);
+}
+
+/* One icon turns into the other in place. */
+.tool-button__icon--alternate {
+  opacity: 0;
+  transform: scale(0.4) rotate(-90deg);
+}
+
+.tool-button--swapping.tool-button--active .tool-button__icon {
+  opacity: 0;
+  transform: scale(0.4) rotate(90deg);
+}
+
+.tool-button--swapping.tool-button--active .tool-button__icon--alternate {
+  opacity: 1;
+  transform: none;
+}
+
+.tool-button__tip {
+  position: absolute;
+  top: 50%;
+  right: calc(100% + 0.75rem);
+  z-index: 1;
+  padding: 0.3125rem 0.75rem;
+  border-radius: 0.875rem;
+  background: var(--ink);
+  color: var(--paper);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1.4;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transform: translate(0.5rem, -50%) scale(0.94);
+  transform-origin: right;
+  transition:
+    opacity 0.16s,
+    transform 0.28s var(--settle);
+}
+
+.tool-button:focus-visible .tool-button__tip {
+  opacity: 1;
+  transform: translate(0, -50%);
+}
+
+/* A finger cannot hover, and a tap would leave the tip hanging. */
+@media (hover: hover) {
+  .tool-button:hover .tool-button__tip {
+    opacity: 1;
+    transform: translate(0, -50%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tool-button__icon,
+  .tool-button__tip {
+    transition: none;
+  }
+}

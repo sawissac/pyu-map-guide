@@ -1,0 +1,136 @@
+.pill-group {
+  display: flex;
+  gap: 0.125rem;
+  padding: 0.25rem;
+  border-radius: 1.625rem;
+  background: var(--paper);
+  box-shadow: var(--float);
+}
+
+.pill-group__option {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: center;
+  height: 2.75rem;
+  margin: 0;
+  /* Together with the icon, as wide as it is high. */
+  padding: 0 0.6875rem;
+  border: 0;
+  border-radius: 1.375rem;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color 0.25s,
+    color 0.25s;
+}
+
+.pill-group__option:hover {
+  background: var(--mist);
+}
+
+.pill-group__option:focus-visible {
+  outline: 2px solid var(--amber);
+  outline-offset: 2px;
+}
+
+.pill-group__option--selected,
+.pill-group__option--selected:hover {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.pill-group__icon {
+  flex: none;
+  width: 1.375rem;
+  height: 1.375rem;
+  transition: transform 0.4s var(--spring);
+}
+
+.pill-group__option:active .pill-group__icon {
+  transform: scale(0.84);
+}
+
+/* The selected option opens to show its name. A grid track can grow to its content, which width cannot. */
+.pill-group__label {
+  display: grid;
+  grid-template-columns: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-columns 0.42s var(--settle),
+    opacity 0.22s;
+}
+
+.pill-group__option--selected .pill-group__label {
+  grid-template-columns: 1fr;
+  opacity: 1;
+}
+
+.pill-group__text {
+  min-width: 0;
+  overflow: hidden;
+}
+
+/* Space around the name belongs to the name, so none is left when it folds away. */
+.pill-group__text::before,
+.pill-group__text::after {
+  content: '';
+  display: inline-block;
+  width: 0.4375rem;
+}
+
+.pill-group__text::after {
+  width: 0.3125rem;
+}
+
+.pill-group__tip {
+  position: absolute;
+  bottom: calc(100% + 0.625rem);
+  left: 0;
+  z-index: 1;
+  padding: 0.3125rem 0.75rem;
+  border-radius: 0.875rem;
+  background: var(--ink);
+  color: var(--paper);
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(0.375rem) scale(0.94);
+  transform-origin: bottom left;
+  transition:
+    opacity 0.16s,
+    transform 0.28s var(--settle);
+}
+
+.pill-group__option:focus-visible .pill-group__tip {
+  opacity: 1;
+  transform: none;
+}
+
+/* A finger cannot hover, and a tap would leave the tip hanging. */
+@media (hover: hover) {
+  .pill-group__option:hover .pill-group__tip {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* Its name is in view already. */
+.pill-group__option--selected .pill-group__tip {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pill-group__option,
+  .pill-group__icon,
+  .pill-group__label,
+  .pill-group__tip {
+    transition: none;
+  }
+}

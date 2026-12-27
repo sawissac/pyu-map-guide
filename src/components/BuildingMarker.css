@@ -1,0 +1,166 @@
+/* Zero-sized anchor; the tag hangs above it, so its stem touches the roof. */
+.building-marker {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  width: 0;
+  height: 0;
+  color: var(--ink);
+  visibility: hidden;
+}
+
+.building-marker__tag {
+  display: flex;
+  flex: none;
+  align-items: center;
+  width: max-content;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 1rem;
+  background: var(--marker);
+  color: inherit;
+  font: inherit;
+  box-shadow: var(--float);
+  cursor: pointer;
+  pointer-events: auto;
+  /* Set by MarkerProjector, to keep an open label on the stage. */
+  translate: var(--label-shift, 0) 0;
+  transition:
+    background-color 0.25s,
+    color 0.25s,
+    transform 0.35s var(--spring);
+}
+
+.building-marker--open .building-marker__tag {
+  transform: scale(1.06);
+}
+
+.building-marker--active .building-marker__tag {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.building-marker__tag:focus-visible {
+  outline: 2px solid var(--amber);
+  outline-offset: 2px;
+}
+
+.building-marker__face {
+  display: grid;
+  place-items: center;
+  min-width: 1.875rem;
+  height: 1.875rem;
+}
+
+.building-marker__icon {
+  grid-area: 1 / 1;
+  width: 1.125rem;
+  height: 1.125rem;
+  transition:
+    opacity 0.2s,
+    transform 0.35s var(--spring);
+}
+
+.building-marker__code {
+  grid-area: 1 / 1;
+  padding: 0 0.4375rem;
+  font-family: 'Mitr', 'Anuphan Variable', sans-serif;
+  font-size: 0.875rem;
+  font-variant-numeric: slashed-zero;
+  line-height: 1;
+  opacity: 0;
+  transform: scale(0.5);
+  transition:
+    opacity 0.2s,
+    transform 0.35s var(--spring);
+}
+
+/* The icon gives way to the code in the same spot. */
+.building-marker--coded .building-marker__icon {
+  opacity: 0;
+  transform: scale(0.5);
+}
+
+.building-marker--coded .building-marker__code {
+  opacity: 1;
+  transform: none;
+}
+
+/* A grid track can grow to the width of its content, which width itself cannot. */
+.building-marker__label {
+  display: grid;
+  grid-template-columns: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-columns 0.36s var(--settle),
+    opacity 0.2s;
+}
+
+.building-marker--open .building-marker__label {
+  grid-template-columns: 1fr;
+  opacity: 1;
+}
+
+.building-marker__name {
+  min-width: 0;
+  overflow: hidden;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+/* Padding that comes and goes with the label would shift the icon, so the space is part of the text. */
+.building-marker__name::after {
+  content: '';
+  display: inline-block;
+  width: 0.75rem;
+}
+
+.building-marker__stem {
+  flex: none;
+  width: 0.125rem;
+  height: 0.625rem;
+  border-radius: 0 0 0.125rem 0.125rem;
+  background: var(--marker);
+  transition: height 0.35s var(--spring);
+}
+
+.building-marker--active .building-marker__stem {
+  height: 1.375rem;
+  background: var(--ink);
+}
+
+@media (max-width: 720px) {
+  .building-marker__name {
+    max-width: 11.5rem;
+    text-overflow: ellipsis;
+  }
+
+  .building-marker__face {
+    min-width: 1.625rem;
+    height: 1.625rem;
+  }
+
+  .building-marker__icon {
+    width: 1rem;
+    height: 1rem;
+  }
+
+  .building-marker__code {
+    padding: 0 0.3125rem;
+    font-size: 0.8125rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .building-marker__tag,
+  .building-marker__icon,
+  .building-marker__code,
+  .building-marker__label,
+  .building-marker__stem {
+    transition: none;
+  }
+}

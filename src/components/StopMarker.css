@@ -1,0 +1,37 @@
+/* Zero-sized, with its content centred on the spot it marks. */
+.stop-marker {
+  display: grid;
+  place-content: center;
+  width: 0;
+  height: 0;
+  visibility: hidden;
+}
+
+.stop-marker__tag {
+  padding: 0.125rem 0.4375rem;
+  border-radius: 0.75rem;
+  background: var(--route);
+  color: #ffffff;
+  font-family: 'Mitr', 'Anuphan Variable', sans-serif;
+  font-size: 0.8125rem;
+  font-variant-numeric: slashed-zero;
+  line-height: 1.35;
+  white-space: nowrap;
+  box-shadow:
+    0 0 0 2px #ffffff,
+    0 3px 10px rgb(16 58 122 / 0.45);
+  animation: stop-marker-pop 0.45s var(--spring) backwards;
+}
+
+@keyframes stop-marker-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.2);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stop-marker__tag {
+    animation: none;
+  }
+}

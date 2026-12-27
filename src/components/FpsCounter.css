@@ -1,0 +1,23 @@
+.fps-counter {
+  box-sizing: border-box;
+  width: fit-content;
+  margin: 0;
+  padding: 0.1875rem 0.75rem;
+  border-radius: 1rem;
+  background: var(--paper);
+  color: var(--ink-soft);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: 1.5;
+  white-space: nowrap;
+  box-shadow: var(--float);
+}
+
+/* Room for two digits, so the pill keeps its width. */
+.fps-counter__number {
+  display: inline-block;
+  min-width: 2ch;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums slashed-zero;
+  text-align: right;
+}

@@ -1,0 +1,103 @@
+/* Zero-sized, with its content centred on the spot it marks. */
+.point-marker {
+  display: grid;
+  place-content: center;
+  width: 0;
+  height: 0;
+  visibility: hidden;
+}
+
+/* Larger than the tag in it, for fingers. */
+.point-marker__button {
+  display: grid;
+  flex: none;
+  place-items: center;
+  min-width: 2.25rem;
+  height: 2rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 1rem;
+  background: none;
+  font: inherit;
+  cursor: pointer;
+  pointer-events: auto;
+  animation: point-marker-pop 0.4s var(--spring) backwards;
+}
+
+.point-marker__button:focus-visible {
+  outline: 2px solid var(--amber);
+}
+
+.point-marker__tag {
+  box-sizing: border-box;
+  height: 1.375rem;
+  max-width: 3rem;
+  padding: 0.0625rem 0.375rem;
+  overflow: hidden;
+  border: 2px solid var(--route);
+  border-radius: 0.75rem;
+  background: #ffffff;
+  color: #14509f;
+  font-family: 'Mitr', 'Anuphan Variable', sans-serif;
+  font-size: 0.75rem;
+  font-variant-numeric: slashed-zero;
+  line-height: 1.35;
+  white-space: nowrap;
+  box-shadow: 0 2px 8px rgb(16 58 122 / 0.35);
+  transition:
+    background-color 0.2s,
+    color 0.2s,
+    height 0.25s,
+    max-width 0.25s,
+    padding 0.25s,
+    transform 0.3s var(--spring);
+}
+
+/* No room for the name. The path beside it can be pressed too. */
+.point-marker--crowded .point-marker__tag {
+  height: 0.625rem;
+  max-width: 0.625rem;
+  padding: 0 0.1875rem;
+  color: transparent;
+}
+
+/* Lets presses through to whatever crowds it. */
+.point-marker--crowded .point-marker__button {
+  pointer-events: none;
+}
+
+.point-marker--hovered .point-marker__tag {
+  height: 1.375rem;
+  max-width: 3rem;
+  padding: 0.0625rem 0.375rem;
+  background: var(--route);
+  color: #ffffff;
+  transform: scale(1.25);
+}
+
+.point-marker--active .point-marker__tag {
+  height: 1.375rem;
+  max-width: 3rem;
+  padding: 0.0625rem 0.375rem;
+  background: var(--route);
+  color: #ffffff;
+  transform: scale(1.2);
+}
+
+@keyframes point-marker-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.3);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .point-marker__button {
+    animation: none;
+  }
+
+  .point-marker__tag {
+    transition: none;
+  }
+}

@@ -1,0 +1,35 @@
+import type { TablerIcon } from '@tabler/icons-react'
+import type { ComponentProps } from 'react'
+import './ToolButton.css'
+
+type ToolButtonProps = Omit<ComponentProps<'button'>, 'children' | 'className'> & {
+  /** Name of the button, and what its tooltip says. */
+  label: string
+  icon: TablerIcon
+  /** Icon to turn into while the button is on, such as a cross that closes what it opened. */
+  activeIcon?: TablerIcon
+  active?: boolean
+  /** The one button that stands out. */
+  prominent?: boolean
+}
+
+/** Round button with an icon only. Its name slides out beside it on hover and on keyboard focus. */
+export function ToolButton({ label, icon: Icon, activeIcon: ActiveIcon, active = false, prominent = false, ...props }: ToolButtonProps) {
+  const className = [
+    'tool-button',
+    active && 'tool-button--active',
+    prominent && 'tool-button--prominent',
+    ActiveIcon && 'tool-button--swapping',
+  ]
+    .filter(Boolean)
+    .join(' ')
+  return (
+    <button type="button" className={className} aria-label={label} {...props}>
+      <Icon className="tool-button__icon" stroke={1.75} aria-hidden="true" />
+      {ActiveIcon && <ActiveIcon className="tool-button__icon tool-button__icon--alternate" stroke={1.75} aria-hidden="true" />}
+      <span className="tool-button__tip" aria-hidden="true">
+        {label}
+      </span>
+    </button>
+  )
+}

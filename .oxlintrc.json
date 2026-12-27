@@ -1,0 +1,15 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["react", "typescript", "oxc"],
+  "rules": {
+    "react/rules-of-hooks": "error",
+    "react/only-export-components": ["warn", { "allowConstantExport": true }]
+  },
+  "overrides": [
+    {
+      // three.js objects are mutable by design; per-frame changes must bypass React.
+      "files": ["src/scene/**"],
+      "rules": { "react/immutability": "off" }
+    }
+  ]
+}

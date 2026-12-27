@@ -1,0 +1,68 @@
+/* Typed, so a change of theme fades from one colour to the other everywhere at once. */
+@property --page { syntax: '<color>'; inherits: true; initial-value: #ffffff; }
+@property --paper { syntax: '<color>'; inherits: true; initial-value: #ffffff; }
+@property --ink { syntax: '<color>'; inherits: true; initial-value: #1d3a42; }
+@property --ink-soft { syntax: '<color>'; inherits: true; initial-value: #4b6670; }
+@property --mist { syntax: '<color>'; inherits: true; initial-value: #e4eef0; }
+@property --mist-deep { syntax: '<color>'; inherits: true; initial-value: #c9dade; }
+@property --marker { syntax: '<color>'; inherits: true; initial-value: #ffffff; }
+@property --amber { syntax: '<color>'; inherits: true; initial-value: #b9530d; }
+@property --on-amber { syntax: '<color>'; inherits: true; initial-value: #ffffff; }
+@property --alert { syntax: '<color>'; inherits: true; initial-value: #a8321f; }
+@property --shade { syntax: '<color>'; inherits: true; initial-value: rgb(29 58 66 / 0.16); }
+
+/* Every neutral is the same blue-green hue, from the page to the shadows. */
+:root {
+  --page: #ffffff;
+  --paper: #ffffff;
+  --ink: #1d3a42;
+  --ink-soft: #4b6670;
+  --mist: #e4eef0;
+  --mist-deep: #c9dade;
+  /* Icons lying on the map itself. */
+  --marker: #ffffff;
+  --amber: #b9530d;
+  --on-amber: #ffffff;
+  --alert: #a8321f;
+  --route: #1a73e8;
+  --shade: rgb(29 58 66 / 0.16);
+
+  --float: 0 1px 2px var(--shade), 0 4px 16px var(--shade);
+  --raise: 0 2px 6px var(--shade), 0 14px 44px var(--shade);
+
+  --settle: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+
+  color-scheme: light;
+  transition:
+    --page 0.7s, --paper 0.7s, --ink 0.7s, --ink-soft 0.7s, --mist 0.7s, --mist-deep 0.7s, --marker 0.7s, --amber 0.7s,
+    --on-amber 0.7s, --alert 0.7s, --shade 0.7s;
+}
+
+:root[data-theme='dark'] {
+  --page: #0d1c21;
+  --paper: #15292f;
+  --ink: #e3eff2;
+  --ink-soft: #a0bac1;
+  --mist: #223e46;
+  --mist-deep: #33545d;
+  --marker: #35565f;
+  --amber: #f0985a;
+  --on-amber: #15292f;
+  --alert: #ffab95;
+  --shade: rgb(3 12 16 / 0.42);
+  color-scheme: dark;
+}
+
+.page {
+  margin: 0;
+  background: var(--page);
+  hanging-punctuation: first last;
+  -webkit-font-smoothing: antialiased;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    transition: none;
+  }
+}

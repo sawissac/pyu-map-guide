@@ -1,0 +1,145 @@
+import { IconCheck, IconHeart, IconHeartFilled, IconX } from '@tabler/icons-react'
+import { useEffect, useRef } from 'react'
+import { CAMPUS_BUILDINGS, PLACES, type Landmark } from '../data/campus'
+import { LANDMARK_ICONS } from '../lib/landmarkIcons'
+import './BuildingPanel.css'
+
+/** Buildings with a code first, in code order; the rest keep the campus map's order. */
+const LISTED = [...CAMPUS_BUILDINGS].sort((a, b) =>
+  a.code && b.code ? a.code.localeCompare(b.code) : Number(Boolean(b.code)) - Number(Boolean(a.code)),
+)
+
+const SECTIONS = [
+  { id: 'buildings', title: null, items: LISTED },
+  { id: 'places', title: 'Places nearby', items: PLACES },
+]
+
+type BuildingPanelProps = {
+  selectedId: string | null
+  /** Called for the picked building too, to let it go. */
+  onSelect: (id: string) => void
+  savedIds: readonly string[]
+  onToggleSaved: (building: Landmark) => void
+  open: boolean
+  onClose: () => void
+  /** Whether every building code is shown on the map. */
+  showCodes: boolean
+  onShowCodesChange: (show: boolean) => void
+}
+
+/** Sidebar with the list of buildings. Fills the box its parent gives it. */
+export function BuildingPanel({
+  selectedId,
+  onSelect,
+  savedIds,
+  onToggleSaved,
+  open,
+  onClose,
+  showCodes,
+  onShowCodesChange,
+}: BuildingPanelProps) {
+  const close = useRef<HTMLButtonElement>(null)
+  const list = useRef<HTMLDivElement>(null)
+  const selectedItem = useRef<HTMLLIElement>(null)
+
+  useEffect(() => {
+    if (open) close.current?.focus({ preventScroll: true })
+  }, [open])
+
+  // A building picked on the model may be out of sight in the list.
+  useEffect(() => {
+    if (!open || !list.current || !selectedItem.current) return
+    const view = list.current.getBoundingClientRect()
+    const item = selectedItem.current.getBoundingClientRect()
+    if (item.top < view.top) list.current.scrollTop -= view.top - item.top + 8
+    else if (item.bottom > view.bottom - 48) list.current.scrollTop += item.bottom - view.bottom + 52
+  }, [open, selectedId])
+
+  return (
+    <aside
+      id="building-panel-sheet"
+      className={open ? 'building-panel building-panel--open' : 'building-panel'}
+      aria-label="Buildings"
+      inert={!open}
+      data-testid="building-panel-content"
+      onKeyDown={(event) => {
+        if (event.key === 'Escape') onClose()
+      }}
+    >
+      <div className="building-panel__top">
+        <h2 className="building-panel__heading">Buildings</h2>
+        <button
+          ref={close}
+          type="button"
+          className="building-panel__close"
+          data-testid="building-panel-close-button"
+          onClick={onClose}
+        >
+          <IconX className="building-panel__close-icon" stroke={1.9} aria-hidden="true" />
+          Close
+        </button>
+      </div>
+      <label className="building-panel__setting">
+        <input
+          type="checkbox"
+          className="building-panel__checkbox"
+          checked={showCodes}
+          data-testid="building-panel-codes-switch"
+          onChange={(event) => onShowCodesChange(event.target.checked)}
+        />
+        <span className={showCodes ? 'building-panel__box building-panel__box--checked' : 'building-panel__box'} aria-hidden="true">
+          <IconCheck className="building-panel__check" stroke={3} />
+        </span>
+        Show codes on the map
+      </label>
+      <div ref={list} className="building-panel__list" data-testid="building-panel-list">
+        {SECTIONS.map((section) => (
+          <section key={section.id} className="building-panel__section">
+            {section.title && <h3 className="building-panel__section-title">{section.title}</h3>}
+            <ul className="building-panel__items">
+              {section.items.map((building) => {
+                const selected = building.id === selectedId
+                const saved = savedIds.includes(building.id)
+                const Icon = LANDMARK_ICONS[building.use]
+                return (
+                  <li
+                    key={building.id}
+                    ref={selected ? selectedItem : undefined}
+                    className={selected ? 'building-panel__item building-panel__item--selected' : 'building-panel__item'}
+                  >
+                    <button
+                      type="button"
+                      className="building-panel__button"
+                      aria-pressed={selected}
+                      data-testid={`building-panel-item-${building.id}`}
+                      onClick={() => onSelect(building.id)}
+                    >
+                      <span className="building-panel__badge" style={{ borderColor: building.roofColor }}>
+                        {building.code ?? <Icon className="building-panel__badge-icon" stroke={1.75} aria-hidden="true" />}
+                      </span>
+                      <span className="building-panel__names">
+                        <span className="building-panel__name">{building.name}</span>
+                        <span className="building-panel__detail">{building.detail}</span>
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      className={saved ? 'building-panel__save building-panel__save--saved' : 'building-panel__save'}
+                      aria-pressed={saved}
+                      aria-label={`Save ${building.name}, ${building.detail}`}
+                      data-testid={`building-panel-save-button-${building.id}`}
+                      onClick={() => onToggleSaved(building)}
+                    >
+                      <IconHeart className="building-panel__heart" stroke={1.75} aria-hidden="true" />
+                      <IconHeartFilled className="building-panel__heart building-panel__heart--full" aria-hidden="true" />
+                    </button>
+                  </li>
+                )
+              })}
+            </ul>
+          </section>
+        ))}
+      </div>
+    </aside>
+  )
+}

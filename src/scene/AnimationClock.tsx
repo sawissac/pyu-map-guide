@@ -1,0 +1,73 @@
+import { useThree } from '@react-three/fiber'
+import { useEffect } from 'react'
+import { clayUniforms } from '../lib/clayMaterial'
+import { MAX_FPS } from '../lib/frameRate'
+
+const STEP = 1000 / MAX_FPS
+/** Longest jump the set makes at once, in seconds. After a pause it carries on instead of leaping ahead. */
+const LONGEST = 0.1
+/** The map is redrawn this many times for each time its shadows are. They creep, so nobody sees the difference. */
+const SHADOW_EVERY = 3
+/** How long the set keeps moving in a window that is not in use, after the last touch, in milliseconds. */
+const REST_AFTER = 3000
+/** Frames drawn before the set may rest. Counted in frames, so a slow start still gets past the loading screen. */
+const SETTLED = 8 * MAX_FPS
+/** Signs that someone is at the map, even in a window without focus. */
+const TOUCHES = ['pointermove', 'pointerdown', 'wheel', 'keydown', 'resize', 'focus'] as const
+
+/**
+ * Draws every frame, never more than MAX_FPS a second. In a window that is not in use the set stands still, so a second
+ * copy of the map costs nothing. With `still` nothing moves by itself, so the canvas draws on
+ * demand instead.
+ */
+export function AnimationClock({ still }: { still: boolean }) {
+  const advance = useThree((state) => state.advance)
+  const invalidate = useThree((state) => state.invalidate)
+  const clock = useThree((state) => state.clock)
+  const gl = useThree((state) => state.gl)
+
+  useEffect(() => {
+    gl.shadowMap.autoUpdate = false
+    gl.shadowMap.needsUpdate = true
+    if (still) {
+      invalidate()
+      return
+    }
+
+    let request = 0
+    let due = 0
+    let drawn = 0
+    let last = performance.now()
+    let awakeUntil = last
+    const wake = () => {
+      awakeUntil = Math.max(awakeUntil, performance.now() + REST_AFTER)
+    }
+    // The theme can change from outside, with the device's own.
+    const themeWatch = new MutationObserver(wake)
+    themeWatch.observe(document.documentElement, { attributeFilter: ['data-theme'] })
+    for (const touch of TOUCHES) window.addEventListener(touch, wake, { capture: true, passive: true })
+
+    const tick = (now: number) => {
+      request = requestAnimationFrame(tick)
+      // The screen's own ticks are not quite even, so one may come a little early.
+      if (now < due - 1) return
+      if (document.hasFocus()) wake()
+      else if (drawn > SETTLED && now > awakeUntil) return
+      due = Math.max(due + STEP, now)
+      const passed = Math.min(Math.max(0, now - last) / 1000, LONGEST)
+      last = now
+      clayUniforms.uStepTime.value += passed
+      if (drawn % SHADOW_EVERY === 0) gl.shadowMap.needsUpdate = true
+      drawn += 1
+      advance(clock.elapsedTime + passed)
+    }
+    request = requestAnimationFrame(tick)
+    return () => {
+      cancelAnimationFrame(request)
+      themeWatch.disconnect()
+      for (const touch of TOUCHES) window.removeEventListener(touch, wake, { capture: true })
+    }
+  }, [advance, clock, gl, invalidate, still])
+
+  return null
+}
