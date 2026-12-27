@@ -11,7 +11,7 @@ type BuildingMarkerProps = {
   active: boolean
   /** Under the pointer, here or on the model. */
   hovered: boolean
-  /** Shows the building's code in place of its icon. */
+  /** Shows the building's code, or its icon if it has none. Otherwise the marker is hidden until the building is hovered. */
   showCode: boolean
   /** Among the saved places. Marked with a heart. */
   saved: boolean
@@ -34,6 +34,7 @@ export function BuildingMarker({ building, active, hovered, showCode, saved, nam
     !nameless && hovered && !active && 'building-marker--open',
     active && 'building-marker--active',
     showCode && code && 'building-marker--coded',
+    !showCode && (!hovered || active) && 'building-marker--hidden',
   ]
     .filter(Boolean)
     .join(' ')

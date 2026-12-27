@@ -22,6 +22,9 @@ type BuildingPanelProps = {
   onToggleSaved: (building: Landmark) => void
   open: boolean
   onClose: () => void
+  /** On a phone, leaves only the picked building, so the map can be seen and pressed. No effect on wider screens. */
+  folded: boolean
+  onFold: (folded: boolean) => void
   /** Whether every building code is shown on the map. */
   showCodes: boolean
   onShowCodesChange: (show: boolean) => void
@@ -35,6 +38,8 @@ export function BuildingPanel({
   onToggleSaved,
   open,
   onClose,
+  folded,
+  onFold,
   showCodes,
   onShowCodesChange,
 }: BuildingPanelProps) {
@@ -53,12 +58,14 @@ export function BuildingPanel({
     const item = selectedItem.current.getBoundingClientRect()
     if (item.top < view.top) list.current.scrollTop -= view.top - item.top + 8
     else if (item.bottom > view.bottom - 48) list.current.scrollTop += item.bottom - view.bottom + 52
-  }, [open, selectedId])
+  }, [open, folded, selectedId])
+
+  const panelClass = ['building-panel', open && 'building-panel--open', folded && 'building-panel--folded'].filter(Boolean).join(' ')
 
   return (
     <aside
       id="building-panel-sheet"
-      className={open ? 'building-panel building-panel--open' : 'building-panel'}
+      className={panelClass}
       aria-label="Buildings"
       inert={!open}
       data-testid="building-panel-content"
@@ -69,6 +76,16 @@ export function BuildingPanel({
       <div className="building-panel__top">
         <h2 className="building-panel__heading">Buildings</h2>
         <button
+          type="button"
+          className="building-panel__fold"
+          aria-expanded={!folded}
+          aria-controls="building-panel-list"
+          data-testid="building-panel-fold-button"
+          onClick={() => onFold(!folded)}
+        >
+          {folded ? 'Show list' : 'Use map'}
+        </button>
+        <button
           ref={close}
           type="button"
           className="building-panel__close"
@@ -76,7 +93,7 @@ export function BuildingPanel({
           onClick={onClose}
         >
           <IconX className="building-panel__close-icon" stroke={1.9} aria-hidden="true" />
-          Close
+          <span className="building-panel__close-label">Close</span>
         </button>
       </div>
       <label className="building-panel__setting">
@@ -92,7 +109,7 @@ export function BuildingPanel({
         </span>
         Show codes on the map
       </label>
-      <div ref={list} className="building-panel__list" data-testid="building-panel-list">
+      <div ref={list} id="building-panel-list" className="building-panel__list" data-testid="building-panel-list">
         {SECTIONS.map((section) => (
           <section key={section.id} className="building-panel__section">
             {section.title && <h3 className="building-panel__section-title">{section.title}</h3>}

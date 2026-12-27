@@ -31,6 +31,8 @@
   transition:
     background-color 0.25s,
     color 0.25s,
+    opacity 0.2s,
+    visibility 0.2s,
     transform 0.35s var(--spring);
 }
 
@@ -147,12 +149,22 @@
   height: 0.625rem;
   border-radius: 0 0 0.125rem 0.125rem;
   background: var(--marker);
-  transition: height 0.35s var(--spring);
+  transition:
+    height 0.35s var(--spring),
+    opacity 0.2s,
+    visibility 0.2s;
 }
 
 .building-marker--active .building-marker__stem {
   height: 1.375rem;
   background: var(--ink);
+}
+
+/* Hidden from the keyboard and screen readers too. The sidebar lists every building. */
+.building-marker--hidden .building-marker__tag,
+.building-marker--hidden .building-marker__stem {
+  opacity: 0;
+  visibility: hidden;
 }
 
 @media (max-width: 720px) {

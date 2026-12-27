@@ -216,6 +216,8 @@
   left: 0;
   z-index: 2;
   display: grid;
+  /* A long message wraps instead of running past the edges. */
+  grid-template-columns: minmax(0, max-content);
   justify-content: center;
   padding: 0 1rem;
   pointer-events: none;
@@ -262,36 +264,41 @@
     font-size: 0.8125rem;
   }
 
-  /* Comes up from below, over the credit but clear of the views and the buttons. */
+  /* Comes up from below, across the full width and in the place of the buttons. Two fingers turn the map meanwhile. */
   .app__sheet {
     top: auto;
-    right: calc(var(--edge) + var(--tools) + 0.5rem);
-    bottom: calc(var(--edge) + 3.625rem);
-    left: var(--edge);
-    width: auto;
-    height: 50%;
-  }
-
-  /* Directions take the full width, and the place of the buttons. Two fingers turn the map meanwhile. */
-  .app__sheet--directions {
     right: var(--edge);
     bottom: var(--edge);
+    left: var(--edge);
     z-index: 3;
     display: flex;
     flex-direction: column;
     justify-content: flex-end;
+    width: auto;
     height: 66%;
   }
 
-  .app--routing .app__views,
-  .app--routing .app__credits,
-  .app--routing .app__tools {
+  /* Leaves half of the screen to the map. */
+  .app__sheet--buildings {
+    height: 50%;
+  }
+
+  .app--sheet-open .app__views,
+  .app--sheet-open .app__credits,
+  .app--sheet-open .app__tools {
     visibility: hidden;
   }
 
   .app__toast {
     right: calc(var(--tools) + var(--edge));
     bottom: calc(var(--edge) + 6rem);
+  }
+
+  /* The sheet would cover it at the bottom. */
+  .app--sheet-open .app__toast {
+    top: calc(var(--edge) + 6.25rem);
+    right: 0;
+    bottom: auto;
   }
 }
 

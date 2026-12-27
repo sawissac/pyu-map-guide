@@ -57,7 +57,7 @@ const DRAG_MODES: { id: DragMode; label: string; icon: TablerIcon }[] = [
   { id: 'move', label: 'Move', icon: IconArrowsMove },
 ]
 
-/** Below this the sidebar covers the model, so it gives way once a building is picked. */
+/** Below this the sidebar comes up over the model, so it folds once a building is picked. */
 const narrowQuery = window.matchMedia('(max-width: 720px)')
 
 /** The frame counter is for checking speed while developing. The built site leaves it out. */
@@ -94,6 +94,8 @@ export default function App() {
   /** Whether the picture is none of the views on the buttons. The opening one is closer than the whole campus. */
   const [reframed, setReframed] = useState(true)
   const [showCodes, setShowCodes] = useState(true)
+  /** On a phone, the building sidebar folds down to the picked building. */
+  const [listFolded, setListFolded] = useState(false)
   const [panel, setPanel] = useState<Panel | null>(null)
   const [ends, setEnds] = useState<Record<RouteEnd, string | null>>({ from: null, to: null })
   const [choosing, setChoosing] = useState<RouteEnd | null>('from')
@@ -161,13 +163,14 @@ export default function App() {
         frame(shotId)
         return
       }
-      // Whole campus is always shown without the sidebar.
-      if (panel === 'buildings' && (origin.current.shotId === 'campus' || !origin.current.listed)) closePanel()
+      // Whole campus is always shown without the sidebar. On a phone, it was only there for the building.
+      if (panel === 'buildings' && (origin.current.shotId === 'campus' || !origin.current.listed || narrowQuery.matches)) closePanel()
       frame(origin.current.shotId)
     } else {
       rememberView()
       setBuildingId(id)
-      setPanel(narrowQuery.matches ? null : 'buildings')
+      setPanel('buildings')
+      setListFolded(true)
       frame('closeup')
     }
   }
@@ -223,6 +226,7 @@ export default function App() {
       return
     }
     setPanel(next)
+    setListFolded(false)
     // A route is only there while its panel is.
     if (routing) {
       forgetRoute()
@@ -282,7 +286,7 @@ export default function App() {
     .join(' ')
 
   return (
-    <div className={routing ? 'app app--routing' : 'app'}>
+    <div className={panel ? 'app app--sheet-open' : 'app'}>
       <main className={stageClass} aria-label="3D model of the campus">
         <StageBoundary>
           <Suspense fallback={null}>
@@ -402,7 +406,7 @@ export default function App() {
                   </a>
                 </div>
 
-                <div className="app__sheet">
+                <div className="app__sheet app__sheet--buildings">
                   <BuildingPanel
                     selectedId={buildingId}
                     onSelect={toggleBuilding}
@@ -410,11 +414,13 @@ export default function App() {
                     onToggleSaved={saveBuilding}
                     open={panel === 'buildings'}
                     onClose={closePanel}
+                    folded={listFolded}
+                    onFold={setListFolded}
                     showCodes={showCodes}
                     onShowCodesChange={setShowCodes}
                   />
                 </div>
-                <div className="app__sheet app__sheet--directions">
+                <div className="app__sheet">
                   <RoutePanel
                     open={routing}
                     onClose={closePanel}

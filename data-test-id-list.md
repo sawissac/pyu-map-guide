@@ -14,6 +14,7 @@ One line per id: `<testid>` — Component / element.
 - `building-panel-open-button` — App / button that opens and closes the sidebar
 - `building-panel-content` — BuildingPanel / sidebar root
 - `building-panel-close-button` — BuildingPanel / close button
+- `building-panel-fold-button` — BuildingPanel / phone button that folds the list down to the picked building
 - `building-panel-codes-switch` — BuildingPanel / checkbox for codes on the map
 - `building-panel-list` — BuildingPanel / list container
 - `building-panel-item-<building id>` — BuildingPanel / building button

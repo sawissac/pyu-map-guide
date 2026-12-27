@@ -38,6 +38,11 @@
   padding: 0.75rem 0.75rem 0.25rem 1.25rem;
 }
 
+/* For phones only, see the end of this file. */
+.building-panel__fold {
+  display: none;
+}
+
 .building-panel__heading {
   margin: 0;
   font-family: 'Mitr', 'Anuphan Variable', sans-serif;
@@ -326,14 +331,112 @@
   }
 }
 
-/* On a phone the sheet comes up from below. */
+/* On a phone the sheet comes up from below, in the same style as the directions. */
 @media (max-width: 720px) {
+  /* As tall as what is in it, up to the height of the sheet. */
   .building-panel {
+    height: auto;
+    max-height: 100%;
     transform: translateY(2rem);
   }
 
   .building-panel--open {
     transform: none;
+  }
+
+  .building-panel__top {
+    gap: 0.5rem;
+    padding: 0.5rem 0.5rem 0.375rem 1rem;
+  }
+
+  .building-panel__heading {
+    flex: 1 1 auto;
+    min-width: 0;
+    font-size: 1rem;
+  }
+
+  .building-panel__fold {
+    display: block;
+    flex: none;
+    min-height: 2.75rem;
+    margin: 0;
+    padding: 0.25rem 1rem;
+    border: 0;
+    border-radius: 1.375rem;
+    background: var(--mist);
+    color: inherit;
+    font: inherit;
+    font-size: 0.875rem;
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+
+  .building-panel__fold:focus-visible {
+    outline: 2px solid var(--amber);
+    outline-offset: 2px;
+  }
+
+  .building-panel__close {
+    justify-content: center;
+    width: 2.75rem;
+    min-height: 2.75rem;
+    padding: 0;
+    border-radius: 50%;
+  }
+
+  .building-panel__close-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  /* The button beside the map does the same. */
+  .building-panel__setting {
+    display: none;
+  }
+
+  .building-panel__list {
+    touch-action: pan-y;
+  }
+
+  .building-panel__button {
+    min-height: 3.25rem;
+    padding: 0.375rem 0 0.375rem 0.625rem;
+  }
+
+  .building-panel__badge {
+    width: 2.25rem;
+    height: 2.25rem;
+    border-width: 0;
+    border-radius: 0.8125rem;
+    background: var(--mist);
+    font-size: 0.875rem;
+  }
+
+  /* Folded, only the picked building is left of the list. */
+  .building-panel--folded .building-panel__list {
+    flex: none;
+    padding-bottom: 0.625rem;
+    mask-image: none;
+  }
+
+  .building-panel--folded .building-panel__section-title,
+  .building-panel--folded .building-panel__item {
+    display: none;
+  }
+
+  .building-panel--folded .building-panel__item--selected,
+  .building-panel--folded .building-panel__item--selected:hover {
+    display: flex;
+    background: var(--mist);
+    color: var(--ink);
+  }
+
+  .building-panel--folded .building-panel__badge {
+    background: var(--paper);
   }
 }
 
