@@ -77,7 +77,6 @@ export const CAMPUS_BUILDINGS: Landmark[] = [
 export const PLACES: Landmark[] = [
   { id: 'sport-field', name: 'Sport field', detail: 'Track, football pitch and courts', use: 'sport', footprints: [], roofColor: '#d97c4f' },
   { id: 'seven-ptt', name: '7-Eleven', detail: 'PTT station, by the highway', use: 'store', footprints: ['b120'], roofColor: '#2f8a57' },
-  { id: 'seven-west', name: '7-Eleven', detail: 'West of the campus', use: 'store', footprints: ['b111'], roofColor: '#2f8a57' },
 ]
 
 export const LANDMARKS: Landmark[] = [...CAMPUS_BUILDINGS, ...PLACES]

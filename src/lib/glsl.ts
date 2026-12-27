@@ -48,8 +48,9 @@ float shaftMask(vec3 p, float time) {
   vec3 side = normalize(cross(vec3(0.0, 1.0, 0.0), uShaftDir));
   vec3 up = cross(uShaftDir, side);
   vec2 q = vec2(dot(p, side), dot(p, up));
-  float n = clayNoise(vec3(q.x * 0.052 + time * 0.006, q.y * 0.045, 3.7)).x * 0.68
-          + clayNoise(vec3(q.x * 0.15, q.y * 0.03, 9.1 + time * 0.01)).x * 0.32;
+  // Hardly any change with height, so each ray stays whole when looked at through the air.
+  float n = clayNoise(vec3(q.x * 0.052 + time * 0.006, q.y * 0.012, 3.7)).x * 0.68
+          + clayNoise(vec3(q.x * 0.15, q.y * 0.008, 9.1 + time * 0.01)).x * 0.32;
   return smoothstep(0.40, 0.66, n);
 }
 `

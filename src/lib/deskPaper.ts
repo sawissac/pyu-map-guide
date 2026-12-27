@@ -151,9 +151,9 @@ function prototype(ctx: Ctx, random: () => number) {
 }
 
 const SHEETS: Record<PaperKind, { paper: string; draw: (ctx: Ctx, random: () => number) => void }> = {
-  notes: { paper: '#fbf8ee', draw: notes },
-  survey: { paper: '#f7faf4', draw: survey },
-  prototype: { paper: '#ffffff', draw: prototype },
+  notes: { paper: '#e6e0cf', draw: notes },
+  survey: { paper: '#dfe3da', draw: survey },
+  prototype: { paper: '#e2e4e2', draw: prototype },
 }
 
 export function createPaperTexture(kind: PaperKind): THREE.CanvasTexture {

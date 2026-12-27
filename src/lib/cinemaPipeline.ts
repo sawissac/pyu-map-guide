@@ -62,7 +62,7 @@ void main() {
   float hit = length(ray);
   vec3 dir = ray / hit;
 
-  float top = 52.0;
+  float top = 95.0;
   float t0 = 0.0;
   float t1 = hit;
   if (uCamPos.y > top) t0 = dir.y < -0.001 ? (top - uCamPos.y) / dir.y : hit;
@@ -74,18 +74,20 @@ void main() {
   float veil = 0.0;
   for (int i = 0; i < STEPS; i++) {
     vec3 p = uCamPos + dir * (t0 + (float(i) + jitter) * dt);
-    float density = exp(-max(p.y, 0.0) * 0.040) * exp(-dot(p.xz, p.xz) / 26000.0);
-    veil += density * dt;
-    lit += density * shaftMask(p, 0.0) * dt;
+    float around = exp(-dot(p.xz, p.xz) / 34000.0);
+    veil += exp(-max(p.y, 0.0) * 0.040) * around * dt;
+    // The rays reach higher than the haze itself, up to where they come in.
+    lit += exp(-max(p.y, 0.0) * 0.016) * around * shaftMask(p, 0.0) * dt;
   }
   float toSun = dot(dir, uSunDir);
-  float g = 0.42;
+  // Low, so rays show from above too and do not flare when looking into the sun.
+  float g = 0.22;
   float phase = (1.0 - g * g) / pow(1.0 + g * g - 2.0 * g * toSun, 1.5);
-  vec3 amber = mix(vec3(1.0, 0.56, 0.22), vec3(0.16, 0.24, 0.46), uNight) * lit * 0.00034 * phase;
-  // Bright air: what the haze takes from the set it gives back as daylight.
+  vec3 rays = mix(vec3(3.00, 1.75, 0.74), vec3(1.15, 1.55, 2.15), uNight) * lit * 0.00034 * phase;
+  // What the haze takes from the set it gives back as the light of the sky.
   float clear = exp(-veil * 0.00026);
-  vec3 daylight = mix(vec3(0.58, 0.72, 0.84), vec3(0.030, 0.052, 0.080), uNight) * (1.0 - clear);
-  gl_FragColor = vec4(amber + daylight, clear);
+  vec3 daylight = mix(vec3(0.24, 0.27, 0.27), vec3(0.030, 0.052, 0.080), uNight) * (1.0 - clear);
+  gl_FragColor = vec4(rays + daylight, clear);
 }
 `
 
@@ -226,6 +228,7 @@ uniform vec2 uResolution;
 uniform float uDiffusion;
 uniform float uExposure;
 uniform float uGrain;
+uniform float uNight;
 float hash(vec2 p) {
   vec3 p3 = fract(vec3(p.xyx) * 0.1031);
   p3 += dot(p3, p3.yzx + 33.33);
@@ -245,9 +248,10 @@ void main() {
   color = filmic(color * uExposure);
 
   float luma = dot(color, vec3(0.2126, 0.7152, 0.0722));
-  color = mix(vec3(luma), color, 0.96);
-  vec3 cool = vec3(0.88, 1.00, 1.07);
-  vec3 warm = vec3(1.04, 1.00, 0.94);
+  // The colours are held back, with teal in the shadows against amber in the light: the sun by day, windows by night.
+  color = mix(vec3(luma), color, mix(0.84, 0.88, uNight));
+  vec3 cool = mix(vec3(0.80, 1.00, 1.06), vec3(0.84, 1.00, 1.07), uNight);
+  vec3 warm = vec3(1.07, 1.00, 0.86);
   color *= mix(cool, warm, smoothstep(0.03, 0.62, luma));
   color = mix(color, color * color * (3.0 - 2.0 * color), 0.34);
 
@@ -437,6 +441,7 @@ export class CinemaPipeline {
       uResolution: s.uResolution,
       uDiffusion: { value: 0 },
       uExposure: { value: 1 },
+      uNight: clayUniforms.uNight,
       uGrain: { value: 0 },
     })
 

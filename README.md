@@ -38,7 +38,7 @@ To publish on every push instead, connect the repository in the Cloudflare dashb
 - **Change what can be pressed on the model:** every entry in `LANDMARKS` with a footprint is pressable, through `src/scene/BuildingPressAreas.tsx`.
 - **Add a place that is not a campus building:** add it to `PLACES` in `src/data/campus.ts`. The sidebar, the map and the directions all pick it up.
 - **Change where people can walk:** directions follow the lines in `src/data/roads.ts`, except the highways. While someone chooses a start or destination, pressing a path picks the nearest point along it (`junctionNear`). Point names (A1, B4 and so on) are given out by `src/lib/routes.ts`, so they can shift when a road is added.
-- **Change the frame rate:** `MAX_FPS` in `src/lib/frameRate.ts`, 30 now. On a device that cannot keep up, `src/scene/SpeedGuard.tsx` lowers the picture's resolution step by step. `MAX_DPR` beside it sets the sharpest picture. A window that is not in use stops drawing after a few seconds (`src/scene/AnimationClock.tsx`).
+- **Change the frame rate:** `MAX_FPS` in `src/lib/frameRate.ts`, 30 now. Add `?fps` to the address to see the frames drawn each second. On a device that cannot keep up, `src/scene/SpeedGuard.tsx` lowers the picture's resolution step by step. `MAX_DPR` beside it sets the sharpest picture. A window that is not in use stops drawing after a few seconds (`src/scene/AnimationClock.tsx`).
 - **Change the sticker below the map:** `STICKER_LINES` in `src/lib/loveSticker.ts`.
 - **Change a view:** lens, brightness and angle for each view are in `src/lib/shots.ts`. The close-up stops its lens down for deep buildings, by `WALL_BLUR` in `src/lib/lens.ts`.
 
@@ -46,7 +46,7 @@ Trees, cars and clouds are set dressing and are not on the maps. Trees keep clea
 
 ## OpenStreetMap
 
-Everything east of x = 2000 and north of y = 0, the running track, the fuel station and both 7-Eleven shops come from OpenStreetMap data, © OpenStreetMap contributors, available under the [Open Database License](https://www.openstreetmap.org/copyright). Keep the credit on the map (`.app__credit` in `src/App.tsx`) for as long as the data is used.
+Everything east of x = 2000 and north of y = 0, the running track, the fuel station and the 7-Eleven come from OpenStreetMap data, © OpenStreetMap contributors, available under the [Open Database License](https://www.openstreetmap.org/copyright). Keep the credit on the map (`.app__credit` in `src/App.tsx`) for as long as the data is used.
 
 OpenStreetMap has almost no heights here, and gives sports areas as outlines only. These are guesses and worth correcting:
 

@@ -67,7 +67,7 @@ function createPencil(color: string, length: number) {
 export function Desk() {
   const invalidate = useThree((state) => state.invalidate)
   const desk = useMemo(() => new RoundedBoxGeometry(DESK.width, DESK.thickness, DESK.depth, 3, 5), [])
-  const wood = useMemo(() => createClayMaterial({ variant: 'wood', roughness: 0.62, dent: 0.16 }), [])
+  const wood = useMemo(() => createClayMaterial({ variant: 'wood', roughness: 0.8, dent: 0.16 }), [])
   const paint = useMemo(() => createClayMaterial({ vertexColors: true, roughness: 0.46, dent: 0.12 }), [])
   const sheets = useMemo(
     () =>

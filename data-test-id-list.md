@@ -40,7 +40,7 @@ One line per id: `<testid>` — Component / element.
 - `building-marker-item-<building id>` — BuildingMarker / icon over a building
 
 ## FpsCounter
-- `fps-counter-message` — FpsCounter / frames a second, or that the map is resting
+- `fps-counter-message` — FpsCounter / frames a second, or that the map is resting (only with `?fps` in the address)
 
 ## PointMarker
 - `point-marker-item-<junction id>` — PointMarker / point to start from or go to

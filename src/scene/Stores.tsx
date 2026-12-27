@@ -6,11 +6,8 @@ import { clayUniforms, createClayMaterial } from '../lib/clayMaterial'
 import { bar, block, merged } from '../lib/parts'
 import { toWorld } from '../lib/space'
 
-/** Signs on poles, where they face the road beside each shop. `turn` is in radians, 0 facing south. */
-const SIGNS: { id: string; at: MapPoint; turn: number }[] = [
-  { id: 'ptt', at: [1966, 978], turn: -0.45 },
-  { id: 'west', at: [98, 1352], turn: -0.45 },
-]
+/** Sign on a pole, where it faces the road beside the shop. `turn` is in radians, 0 facing south. */
+const SIGN: { at: MapPoint; turn: number } = { at: [1966, 978], turn: -0.45 }
 const SIGN_TOP = 4.7
 
 /** Roof over the pumps of the PTT station. Shape from OpenStreetMap. */
@@ -41,10 +38,7 @@ function drawSign() {
 }
 
 function createFrames() {
-  const poles = SIGNS.flatMap(({ at }) => {
-    const [x, z] = toWorld(at)
-    return [bar([x, 0, z], [x, SIGN_TOP - 1, z], 0.13, '#c9cfd1', 8), block([x, 0, z], [0.7, 0.16, 0.7], '#a9a394')]
-  })
+  const [x, z] = toWorld(SIGN.at)
   const corners = CANOPY.map(toWorld)
   const [cx, cz] = [0, 1].map((k) => corners.reduce((sum, p) => sum + p[k], 0) / 4)
   const side = (i: number, j: number) => Math.hypot(corners[i][0] - corners[j][0], corners[i][1] - corners[j][1])
@@ -57,14 +51,15 @@ function createFrames() {
     }),
   )
   return merged([
-    ...poles,
+    bar([x, 0, z], [x, SIGN_TOP - 1, z], 0.13, '#c9cfd1', 8),
+    block([x, 0, z], [0.7, 0.16, 0.7], '#a9a394'),
     ...posts,
     block([cx, CANOPY_HEIGHT, cz], [size[0], 0.42, size[1]], '#f2f4f2', turn),
     block([cx, CANOPY_HEIGHT + 0.12, cz], [size[0] + 0.08, 0.16, size[1] + 0.08], '#2f6fb0', turn),
   ])
 }
 
-/** What marks out the two 7-Eleven shops, and the fuel station one of them belongs to. */
+/** What marks out the 7-Eleven, and the fuel station it belongs to. */
 export function Stores() {
   const frames = useMemo(() => createFrames(), [])
   const clay = useMemo(() => createClayMaterial({ vertexColors: true, roughness: 0.6, dent: 0.4 }), [])
@@ -89,13 +84,12 @@ export function Stores() {
     [frames, clay, board, sign],
   )
 
+  const [x, z] = toWorld(SIGN.at)
+
   return (
     <>
       <mesh geometry={frames} material={clay} castShadow receiveShadow />
-      {SIGNS.map(({ id, at, turn }) => {
-        const [x, z] = toWorld(at)
-        return <mesh key={id} geometry={board} material={sign} position={[x, SIGN_TOP - 0.2, z]} rotation-y={turn} castShadow />
-      })}
+      <mesh geometry={board} material={sign} position={[x, SIGN_TOP - 0.2, z]} rotation-y={SIGN.turn} castShadow />
     </>
   )
 }

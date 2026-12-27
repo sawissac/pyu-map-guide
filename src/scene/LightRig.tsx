@@ -26,21 +26,24 @@ const SHADOW_REACH = 186
 const SUN_LAP = 260
 const SUN_MIDDLE = RIG_AZIMUTH + 180 - 14
 const SUN_SWING = 46
-const SUN_LOW = 17
-const SUN_CLIMB = 17
+/** Golden hour: the sun never climbs far. */
+const SUN_LOW = 15
+const SUN_CLIMB = 8
+/** How much higher the moon stands, in degrees. */
+const MOON_LIFT = 16
 /** Seconds the light takes to change with the theme. */
 const DUSK = 1.4
 
-const KEY_DAY = new THREE.Color('#fff1de')
-/** The desk lamp, which takes over from the window at night. */
-const KEY_NIGHT = new THREE.Color('#ffc188')
-const SUN_WARM = new THREE.Color('#ffa95c')
-const SUN_HIGH = new THREE.Color('#ffd7a2')
-const MOON = new THREE.Color('#8fb0ff')
-const SKY_DAY = new THREE.Color('#cfe8f2')
-const SKY_NIGHT = new THREE.Color('#6d8fc4')
-const FLOOR_DAY = new THREE.Color('#b9ab86')
-const FLOOR_NIGHT = new THREE.Color('#33343c')
+const KEY_DAY = new THREE.Color('#ffe2c0')
+/** Moonlight through the same window. The lit windows are the warm colour against it. */
+const KEY_NIGHT = new THREE.Color('#dbe4f2')
+const SUN_WARM = new THREE.Color('#ff9440')
+const SUN_HIGH = new THREE.Color('#ffb066')
+const MOON = new THREE.Color('#aec6ea')
+const SKY_DAY = new THREE.Color('#93bfc8')
+const SKY_NIGHT = new THREE.Color('#5f7f96')
+const FLOOR_DAY = new THREE.Color('#7d6f55')
+const FLOOR_NIGHT = new THREE.Color('#2f3a44')
 
 /** The shadows' pattern of light and shade stays where it was built, however the sun moves. */
 onDome(SUN_MIDDLE, SUN_LOW, 1, clayUniforms.uShaftDir.value)
@@ -51,9 +54,10 @@ type LightRigProps = { theme: Theme; /** No moving sun, and themes that change a
 
 /**
  * Three lights, placed relative to the opening camera:
- * - key: 45 degrees to the side and 45 up. Window light by day, the desk lamp by night
- * - sun: low and behind the set, so shadows fall towards the lens. It moves, and turns into the moon at night
- * - fill: a bright sky with light bounced off the lawn, so shadows stay open and keep a cool tint
+ * - key: 45 degrees to the side and 45 up, as in a Rembrandt portrait. Window light by day, moonlight by night
+ * - sun: low and behind the set, so it draws a warm rim and shadows fall towards the lens. It moves, and turns
+ *   into a second, colder side of the moon at night, higher up so it lands on the roofs
+ * - fill: a weak teal sky, so shadows are cool against the amber sun but never black
  */
 export function LightRig({ theme, still }: LightRigProps) {
   const key = useRef<THREE.DirectionalLight>(null)
@@ -93,19 +97,19 @@ export function LightRig({ theme, still }: LightRigProps) {
     const lap = (clayUniforms.uStepTime.value / SUN_LAP) * Math.PI * 2
     const climb = 0.5 - 0.5 * Math.cos(lap * 2)
     if (sun.current) {
-      onDome(SUN_MIDDLE + SUN_SWING * Math.sin(lap), SUN_LOW + SUN_CLIMB * climb, DISTANCE, sun.current.position)
+      onDome(SUN_MIDDLE + SUN_SWING * Math.sin(lap), SUN_LOW + SUN_CLIMB * climb + MOON_LIFT * n, DISTANCE, sun.current.position)
       clayUniforms.uSunDir.value.copy(sun.current.position).normalize()
       sun.current.color.copy(SUN_WARM).lerp(SUN_HIGH, climb).lerp(MOON, n)
-      sun.current.intensity = lerp(3.4, 0.75, n)
+      sun.current.intensity = lerp(2.5, 1.35, n)
     }
     if (key.current) {
       key.current.color.copy(KEY_DAY).lerp(KEY_NIGHT, n)
-      key.current.intensity = lerp(2.1, 0.62, n)
+      key.current.intensity = lerp(1.25, 0.7, n)
     }
     if (fill.current) {
       fill.current.color.copy(SKY_DAY).lerp(SKY_NIGHT, n)
       fill.current.groundColor.copy(FLOOR_DAY).lerp(FLOOR_NIGHT, n)
-      fill.current.intensity = lerp(1.5, 0.62, n)
+      fill.current.intensity = lerp(0.85, 0.32, n)
     }
   }, -1)
 

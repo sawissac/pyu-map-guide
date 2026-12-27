@@ -59,6 +59,9 @@ const DRAG_MODES: { id: DragMode; label: string; icon: TablerIcon }[] = [
 /** Below this the sidebar covers the model, so it gives way once a building is picked. */
 const narrowQuery = window.matchMedia('(max-width: 720px)')
 
+/** The frame counter is for checking speed, so it only shows with ?fps in the address. */
+const SHOWS_FPS = new URLSearchParams(window.location.search).has('fps')
+
 /** Where the app's code is kept. */
 const SOURCE_URL = 'https://github.com/sawissac/pyu-map-guide'
 
@@ -313,7 +316,7 @@ export default function App() {
                     </span>
                     <span className="app__tagline">{CAMPUS_NAME.tagline}</span>
                   </h1>
-                  <FpsCounter />
+                  {SHOWS_FPS && <FpsCounter />}
                 </div>
 
                 <div className="app__views">

@@ -4,13 +4,13 @@ import * as THREE from 'three'
 import { clayUniforms } from '../lib/clayMaterial'
 
 /**
- * Soft wall behind the desk, bottom to top. Linear light values, worked back
- * through the film grade: by day they print as #f3f6f2, #e9f3f5 and #d9ebf4.
+ * Soft wall behind the desk, bottom to top. Linear light values, before the film grade. By day the last warm light
+ * sits low and turns to dusky teal, dark enough for the rim light to stand out against.
  */
 const DAY = [
-  [1.1517, 1.7322, 1.9898],
-  [0.7866, 1.4201, 2.7579],
-  [0.5337, 0.9781, 2.533],
+  [0.46, 0.34, 0.21],
+  [0.22, 0.24, 0.22],
+  [0.09, 0.15, 0.17],
 ]
 const NIGHT = [
   [0.05, 0.078, 0.092],

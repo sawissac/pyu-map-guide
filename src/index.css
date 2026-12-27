@@ -1,11 +1,11 @@
 /* Typed, so a change of theme fades from one colour to the other everywhere at once. */
-@property --page { syntax: '<color>'; inherits: true; initial-value: #ffffff; }
-@property --paper { syntax: '<color>'; inherits: true; initial-value: #ffffff; }
+@property --page { syntax: '<color>'; inherits: true; initial-value: #dfe8ea; }
+@property --paper { syntax: '<color>'; inherits: true; initial-value: #f6f9fa; }
 @property --ink { syntax: '<color>'; inherits: true; initial-value: #1d3a42; }
 @property --ink-soft { syntax: '<color>'; inherits: true; initial-value: #4b6670; }
 @property --mist { syntax: '<color>'; inherits: true; initial-value: #e4eef0; }
 @property --mist-deep { syntax: '<color>'; inherits: true; initial-value: #c9dade; }
-@property --marker { syntax: '<color>'; inherits: true; initial-value: #ffffff; }
+@property --marker { syntax: '<color>'; inherits: true; initial-value: #f6f9fa; }
 @property --amber { syntax: '<color>'; inherits: true; initial-value: #b9530d; }
 @property --on-amber { syntax: '<color>'; inherits: true; initial-value: #ffffff; }
 @property --alert { syntax: '<color>'; inherits: true; initial-value: #a8321f; }
@@ -13,14 +13,15 @@
 
 /* Every neutral is the same blue-green hue, from the page to the shadows. */
 :root {
-  --page: #ffffff;
-  --paper: #ffffff;
+  /* Off-white, so large areas do not dazzle. */
+  --page: #dfe8ea;
+  --paper: #f6f9fa;
   --ink: #1d3a42;
   --ink-soft: #4b6670;
   --mist: #e4eef0;
   --mist-deep: #c9dade;
   /* Icons lying on the map itself. */
-  --marker: #ffffff;
+  --marker: #f6f9fa;
   --amber: #b9530d;
   --on-amber: #ffffff;
   --alert: #a8321f;

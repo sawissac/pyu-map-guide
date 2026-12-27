@@ -319,9 +319,10 @@ const LIGHTS_WITH_SHAFTS = THREE.ShaderChunk.lights_fragment_begin.replace(
   `getDirectionalLightInfo( directionalLight, directLight );
   if (dot(directLight.direction, normalize((viewMatrix * vec4(uSunDir, 0.0)).xyz)) > 0.98) {
     #ifdef CLAY_WOOD
-    directLight.color *= mix(0.30, 0.86, shaftMask(vClayPos, 0.0));
+    directLight.color *= mix(mix(0.30, 0.86, shaftMask(vClayPos, 0.0)), 0.42, uNight * 0.5);
     #else
-    directLight.color *= mix(0.16, 1.25, shaftMask(vClayPos, 0.0));
+    // The moon reaches everywhere, so the rays are only a hint on the model at night.
+    directLight.color *= mix(mix(0.16, 1.25, shaftMask(vClayPos, 0.0)), 0.9, uNight * 0.75);
     #endif
   }`,
 )
