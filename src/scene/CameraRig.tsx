@@ -7,6 +7,7 @@ import { frameCount } from '../lib/frameCount'
 import { stopDownFor, verticalFov, type Lens } from '../lib/lens'
 import { getShot, type DragMode, type ShotId } from '../lib/shots'
 import { HANDHELD } from '../lib/frameRate'
+import { pushOf, watchMoveKeys } from '../lib/moveKeys'
 import { PHONE_WIDTH, WORLD_D, WORLD_W } from '../lib/space'
 import { subjectFor, type Subject } from '../lib/subjects'
 import type { View } from './view'
@@ -92,18 +93,18 @@ function poseFor(shotId: ShotId, subject: Subject | null, area: RouteArea | null
     if (width <= PHONE_WIDTH) h /= PHONE_FREE
   }
   // From above, fit the map into what the panel leaves free.
-  if (shotId === 'above' && subject && !portrait) w /= 1 - panelShare
+  if (shotId === 'above' && !portrait) w /= 1 - panelShare
   const distance = Math.min(MAX_DISTANCE, Math.max(w / (2 * halfV * aspect), h / (2 * halfV)))
   const target = new THREE.Vector3(0, 0, 0)
   let lens = shot.lens
 
   if (shotId === 'campus') target.set(portrait ? -MAIN_CAMPUS - 4 : -4, 0, 12)
-  if (shotId === 'above' && !subject && portrait) target.x = -MAIN_CAMPUS
-  if (shotId === 'above' && subject) {
+  if (shotId === 'above') {
     // Slide towards the picked building, but not far past the edge of the map.
     const halfWidth = distance * halfV * aspect
     const limit = Math.max(0, WORLD_W / 2 + (portrait ? EDGE_ROOM : 0) - halfWidth * (1 - panelShare))
-    const x = THREE.MathUtils.clamp(subject.centre.x, -limit, limit) + panelShare * halfWidth
+    const wanted = subject ? THREE.MathUtils.clamp(subject.centre.x, -limit, limit) : portrait ? -MAIN_CAMPUS : 0
+    const x = wanted + panelShare * halfWidth
     // Past the edge, the limit on the controls' target would twist the view.
     target.x = Math.min(x, WORLD_W / 2)
   }
@@ -184,6 +185,10 @@ const TWIST_START = 0.1
 const UP = new THREE.Vector3(0, 1, 0)
 /** How quickly the lens settles after a camera move is cut short. Higher is quicker. */
 const SETTLE_SPEED = 4
+/** How far a held key slides the map in a second, in heights of the picture, so it feels the same at any zoom. */
+const KEY_SPEED = 0.7
+/** How quickly that slide starts and stops. */
+const KEY_GRIP = 9
 /** How quickly the sharp zone comes and goes. */
 const ZONE_SPEED = 6
 
@@ -208,6 +213,9 @@ export function CameraRig({ view, shotId, buildingId, area, dragMode, take, stil
   const invalidate = useThree((state) => state.invalidate)
   const canvas = useThree((state) => state.gl.domElement)
   const held = useRef(false)
+  const keys = useRef(new Set<string>())
+  /** Speed the keys give the map now, from 0 to 1, to the right and away from the viewer. */
+  const glide = useRef(new THREE.Vector2())
   const controls = useRef<ComponentRef<typeof OrbitControls>>(null)
   const move = useRef<Move | null>(null)
   /** Lens of the shot asked for last. */
@@ -279,6 +287,15 @@ export function CameraRig({ view, shotId, buildingId, area, dragMode, take, stil
     invalidate()
   }, [apply, area, aspect, buildingId, camera, invalidate, revealed, shotId, size.width, still, take, view])
 
+  useEffect(() => {
+    if (!revealed) return
+    return watchMoveKeys(keys.current, () => {
+      move.current = null
+      onReframe()
+      invalidate()
+    })
+  }, [invalidate, onReframe, revealed])
+
   // Two fingers turn the map as they would a sheet of paper. The controls only follow the point between them.
   useEffect(() => {
     const fingers = new Map<number, { x: number; y: number }>()
@@ -349,6 +366,24 @@ export function CameraRig({ view, shotId, buildingId, area, dragMode, take, stil
       invalidate()
     } else if (controls.current) {
       const { target } = controls.current
+      const [right, ahead] = pushOf(keys.current)
+      const step = Math.min(delta, 1 / 24)
+      const speed = glide.current
+      speed.x = THREE.MathUtils.damp(speed.x, right, KEY_GRIP, step)
+      speed.y = THREE.MathUtils.damp(speed.y, ahead, KEY_GRIP, step)
+      if (right || ahead || speed.length() > 0.01) {
+        const reach = step * KEY_SPEED * spanOf(camera.position.distanceTo(target), camera.fov)
+        const azimuth = THREE.MathUtils.radToDeg(controls.current.getAzimuthalAngle())
+        const slide = cameraRight(azimuth).multiplyScalar(speed.x * reach).addScaledVector(cameraRight(azimuth + 90), speed.y * reach)
+        // Stop at the edge of the map, or the camera would go on without its target.
+        slide.x = THREE.MathUtils.clamp(target.x + slide.x, -WORLD_W / 2, WORLD_W / 2) - target.x
+        slide.z = THREE.MathUtils.clamp(target.z + slide.z, -WORLD_D / 2, WORLD_D / 2) - target.z
+        target.add(slide)
+        camera.position.add(slide)
+        invalidate()
+      } else {
+        speed.set(0, 0)
+      }
       target.x = THREE.MathUtils.clamp(target.x, -WORLD_W / 2, WORLD_W / 2)
       // On a phone, panels cover the lower half, so the map's near edge may come up from behind them.
       const spare = size.width > PHONE_WIDTH ? 0 : camera.position.distanceTo(target) * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2) * 0.6
@@ -386,10 +421,10 @@ export function CameraRig({ view, shotId, buildingId, area, dragMode, take, stil
       invalidate()
     }
 
-    // A long house has a wide close-up, which counts as near for as long as its zone does.
     const span = spanOf(camera.position.distanceTo(view.focus), fov)
     frameCount.span = span
-    view.near = Math.max(nearness(span), nearness(span, zoneSpan.current) * view.zoneStrength)
+    // With no house picked, the whole map is tilt-shifted, from any distance.
+    view.lensBlur = THREE.MathUtils.lerp(1, nearness(span, zoneSpan.current), view.zoneStrength)
   })
 
   return (

@@ -1,3 +1,4 @@
+import { IconHeartFilled } from '@tabler/icons-react'
 import type { RefObject } from 'react'
 import type { Landmark } from '../data/campus'
 import { LANDMARK_ICONS } from '../lib/landmarkIcons'
@@ -12,6 +13,8 @@ type BuildingMarkerProps = {
   hovered: boolean
   /** Shows the building's code in place of its icon. */
   showCode: boolean
+  /** Among the saved places. Marked with a heart. */
+  saved: boolean
   /** Keeps the name away, for when the map has other things to show. */
   nameless: boolean
   onPick: (id: string) => void
@@ -21,7 +24,7 @@ type BuildingMarkerProps = {
 }
 
 /** Code or icon over a building. It opens into a tag with the name while a building that is not picked is hovered. */
-export function BuildingMarker({ building, active, hovered, showCode, nameless, onPick, onHover, nodes }: BuildingMarkerProps) {
+export function BuildingMarker({ building, active, hovered, showCode, saved, nameless, onPick, onHover, nodes }: BuildingMarkerProps) {
   const { id, name, code } = building
   const register = useMarkerNode(id, nodes)
   const Icon = LANDMARK_ICONS[building.use]
@@ -40,7 +43,7 @@ export function BuildingMarker({ building, active, hovered, showCode, nameless, 
       <button
         type="button"
         className="building-marker__tag"
-        aria-label={code ? `${name}, ${code}` : name}
+        aria-label={[name, code, saved && 'saved'].filter(Boolean).join(', ')}
         aria-pressed={active}
         data-testid={`building-marker-item-${id}`}
         onClick={() => onPick(id)}
@@ -60,6 +63,7 @@ export function BuildingMarker({ building, active, hovered, showCode, nameless, 
         <span className="building-marker__label">
           <span className="building-marker__name">{name}</span>
         </span>
+        {saved && <IconHeartFilled className="building-marker__heart" aria-hidden="true" />}
       </button>
       <span className="building-marker__stem" aria-hidden="true" />
     </div>

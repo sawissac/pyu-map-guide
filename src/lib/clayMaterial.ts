@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { NOISE_GLSL, SHAFT_GLSL } from './glsl'
-import { groundFieldTexture, parkingFieldTexture } from './groundField'
+import { groundFieldTexture } from './groundField'
 import { TILE_COURSE, TILE_PITCH } from './roofGeometry'
 import { WORLD_D, WORLD_W } from './space'
 
@@ -31,7 +31,7 @@ type ClayOptions = {
 }
 
 /** How grainy cast shadows are. 0 is smooth. */
-const SHADOW_GRAIN = 0.18
+const SHADOW_GRAIN = 0.65
 
 const VERTEX_HEAD = /* glsl */ `
 varying vec3 vClayPos;
@@ -78,7 +78,7 @@ float clayGrain = 0.5;
 // Grain that sticks to the surface but stays about one pixel large, however far away it is. A pixel's fwidth is 1.4 to 2
 // pixels long, or more on a slanted surface, and the size goes in powers of two so that the grain holds still.
 float surfaceGrain(vec3 p) {
-  float size = exp2(floor(log2(max(length(fwidth(p)), 0.0001)) - 0.5));
+  float size = exp2(floor(log2(max(length(fwidth(p)), 0.0001))));
   return clayHash(floor(p / size + 0.37));
 }
 // Lets faint specks of light into a shadow, and frays its edge a little.
@@ -113,7 +113,6 @@ float woodGrain(vec2 p) {
 #endif
 #ifdef CLAY_GROUND
 uniform sampler2D uField;
-uniform sampler2D uParking;
 vec4 readField(vec2 p) { return texture(uField, p / uWorldSize + 0.5); }
 // A soft-edged press into the clay: 0 on top, 1 at the bottom of the groove.
 float press(float d, float soft) { return 1.0 - smoothstep(-soft, soft * 0.35, d); }
@@ -145,11 +144,6 @@ const FRAGMENT_COLOR = /* glsl */ `
     vec3 lane = vec3(0.560, 0.590, 0.620);
     // Pale at the bank, deeper blue towards the middle.
     vec3 water = mix(vec3(0.150, 0.560, 0.760), vec3(0.040, 0.330, 0.640), smoothstep(0.0, 5.0, -fd.z));
-
-    float lot = texture(uParking, gp / uWorldSize + 0.5).r;
-    float inLot = 1.0 - smoothstep(-aa, aa, lot);
-    float hatch = smoothstep(0.30, 0.42, abs(fract((gp.x + gp.y) * 0.72) - 0.5) * 2.0 - 0.28);
-    base = mix(base, mix(vec3(0.66, 0.66, 0.64), vec3(0.46, 0.49, 0.51), hatch), inLot);
 
     // A pale squeezed-up lip along every road, so routes read from across the set.
     float lip = 1.0 - smoothstep(0.10, 0.34, min(fd.x, fd.y + 0.10));
@@ -380,10 +374,7 @@ export function createClayMaterial({
       uDent: { value: dent },
     })
     if (variant === 'ground') {
-      Object.assign(shader.uniforms, {
-        uField: { value: groundFieldTexture },
-        uParking: { value: parkingFieldTexture },
-      })
+      shader.uniforms.uField = { value: groundFieldTexture }
     }
 
     shader.vertexShader = shader.vertexShader

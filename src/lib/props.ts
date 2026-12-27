@@ -68,8 +68,8 @@ export function scatterTrees(): TreeSpot[] {
       const x = gx + (random() - 0.5) * step * 0.9
       const y = gy + (random() - 0.5) * step * 0.9
       const roll = random()
-      const { road, water, building, parking, paved } = sampleGround(x, y)
-      if (road < 0.75 || water < 0.9 || building < 1.15 || parking < 0.6 || paved < 0.8) continue
+      const { road, water, building, paved } = sampleGround(x, y)
+      if (road < 0.75 || water < 0.9 || building < 1.15 || paved < 0.8) continue
       if (!pointInPolygon(x, y, edge)) continue
       const grove = 0.5 + 0.5 * Math.sin(x * 0.0123 + 1.3) * Math.cos(y * 0.0147 - 0.6) + 0.22 * Math.sin(x * 0.041 + y * 0.033)
       const verge = road < 1.7 ? 0.15 : 0

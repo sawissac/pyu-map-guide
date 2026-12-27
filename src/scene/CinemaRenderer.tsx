@@ -28,7 +28,7 @@ export function CinemaRenderer({ view }: { view: View }) {
       focus: view.focus,
       zone: view.zone,
       zoneStrength: view.zoneStrength,
-      near: view.near,
+      lensBlur: view.lensBlur,
       delta,
       time: clayUniforms.uStepTime.value,
       light: view.dragging && (HANDHELD || size.width <= PHONE_WIDTH),

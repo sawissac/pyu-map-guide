@@ -19,6 +19,11 @@ void main() {
 const ZONE_EDGE = [1, 11]
 /** How soft things around the picked house are, as a share of the picture's width the blur is measured by. */
 const ZONE_BLUR = 0.016
+/**
+ * Least blur of a tilted lens while no house is picked, as a share of the same width, for something infinitely far
+ * away. The edge of the picture gets about a third. A real lens would blur less and less as the camera backs off.
+ */
+const TILT_BLUR = 0.04
 /** Most blur anything gets, as a share of the same width. */
 const MAX_BLUR = 0.02
 
@@ -173,14 +178,11 @@ uniform sampler2D tHaze;
 uniform vec2 uTexel;
 uniform mat4 uPrevViewProj;
 uniform float uShutter;
-uniform bool uBlurred;
 ${WORLD_GLSL}
 ${FOCUS_GLSL}
 vec3 frame(vec2 uv, float blur) {
-  vec3 sharp = texture(tColor, uv).rgb;
-  // The blurred picture is an old one then.
-  if (!uBlurred) return sharp;
   vec4 soft = texture(tBokeh, uv);
+  vec3 sharp = texture(tColor, uv).rgb;
   return mix(sharp, soft.rgb, smoothstep(0.7, 2.6, max(blur, soft.a)));
 }
 void main() {
@@ -345,8 +347,8 @@ export type FrameSettings = {
   /** Ground that stays sharp while the rest goes soft, and how much that counts, from 0 to 1. */
   zone: Zone | null
   zoneStrength: number
-  /** How close the camera is, from 0 to 1. Scales the blur of the lens. */
-  near: number
+  /** Scales the blur of the lens, from 0 to 1. */
+  lensBlur: number
   /** Leaves out the motion blur and most of the lens blur's samples, for a handheld that is being dragged. */
   light: boolean
   /** Seconds since the last rendered frame. */
@@ -465,7 +467,6 @@ export class CinemaPipeline {
       uTexel: s.uTexel,
       uPrevViewProj: { value: this.prevViewProj },
       uShutter: { value: 0 },
-      uBlurred: { value: false },
     })
     this.downPass = pass(DOWN_FRAGMENT, {
       tInput: { value: null },
@@ -542,7 +543,7 @@ export class CinemaPipeline {
   }
 
   render(scene: THREE.Scene, camera: THREE.PerspectiveCamera, settings: FrameSettings) {
-    const { lens, focus, zone, zoneStrength, near, delta, time, light } = settings
+    const { lens, focus, zone, zoneStrength, lensBlur, delta, time, light } = settings
     const { renderer, shared } = this
 
     camera.updateMatrixWorld()
@@ -561,7 +562,8 @@ export class CinemaPipeline {
 
     const distance = shared.uCamPos.value.distanceTo(sharp)
     const across = blurWidth(this.width, this.height)
-    shared.uBlurScale.value = blurScale(lens, distance, across) * near
+    const tiltBlur = across * TILT_BLUR * lens.tilt * (1 - zoneStrength)
+    shared.uBlurScale.value = Math.max(blurScale(lens, distance, across) * lensBlur, tiltBlur)
     shared.uMaxBlur.value = Math.min(17 * this.pixelRatio, across * MAX_BLUR)
     shared.uZoneBlur.value = zone ? across * ZONE_BLUR * zoneStrength : 0
     if (zone) {
@@ -569,9 +571,6 @@ export class CinemaPipeline {
       shared.uZoneAxis.value.copy(zone.axis)
       shared.uZoneHalf.value.copy(zone.half)
     }
-    // From afar nothing is blurred, so the blur passes can be left out.
-    const blurred = shared.uBlurScale.value > 0 || shared.uZoneBlur.value > 0
-    this.composePass.uniforms.uBlurred.value = blurred
     // Ring spacing that spends the whole sample budget on the current disc size.
     const reach = shared.uMaxBlur.value * 0.5
     this.bokehPass.uniforms.uRing.value = Math.max(0.6, (reach * reach) / (2 * (light ? 30 : 78)))
@@ -591,10 +590,8 @@ export class CinemaPipeline {
     renderer.render(scene, camera)
 
     this.draw(this.hazePass, this.haze)
-    if (blurred) {
-      this.draw(this.preparePass, this.prepared)
-      this.draw(this.bokehPass, this.bokeh)
-    }
+    this.draw(this.preparePass, this.prepared)
+    this.draw(this.bokehPass, this.bokeh)
     this.draw(this.composePass, this.composed)
 
     this.drift(time)

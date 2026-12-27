@@ -27,7 +27,6 @@ import { Meadow } from './Meadow'
 import { ParkedCars } from './ParkedCars'
 import { PathPressArea } from './PathPressArea'
 import { Readiness } from './Readiness'
-import { RoadArrows } from './RoadArrows'
 import { RouteLine } from './RouteLine'
 import { FrameTally } from './FrameTally'
 import { SpeedGuard } from './SpeedGuard'
@@ -145,7 +144,6 @@ export default function CampusStage({
       <Cars />
       <ParkedCars culler={culler} />
       <Clouds />
-      <RoadArrows />
       <AnimationClock view={view} still={still} />
       <CameraRig
         view={view}

@@ -57,16 +57,16 @@ export function zoneHold(zone: Zone, camera: THREE.PerspectiveCamera, focus: THR
   return 1 - THREE.MathUtils.smoothstep(Math.max(Math.abs(spot.x), Math.abs(spot.y)), LET_GO[0], LET_GO[1])
 }
 
-/** Picture heights up to which the lens blurs fully, and from which it does not blur at all, in world units. */
+/** Picture heights up to which the lens blurs fully around a picked house, and from which it does not, in world units. */
 const NEAR = [60, 110]
-/** The same for a picked house, as shares of the picture height of its close-up. A long house has a tall one. */
+/** The same as shares of the picture height of its close-up. A long house has a tall one. */
 const NEAR_PICKED = [1.25, 2]
 
 /**
- * How close the camera is, from 0 to 1. The blur of the lens is scaled by it, so a view from afar is sharp all over.
- * `span` is the height of the picture now, and `closeSpan` its height in the close-up of the picked house, if any.
+ * How close the camera is to a picked house, from 0 to 1. From afar, only the zone blurs, as the lens would soften the
+ * house too. `span` is the height of the picture now, and `closeSpan` its height in the close-up of the house.
  */
-export function nearness(span: number, closeSpan = 0) {
+export function nearness(span: number, closeSpan: number) {
   const full = Math.max(NEAR[0], closeSpan * NEAR_PICKED[0])
   const none = Math.max(NEAR[1], closeSpan * NEAR_PICKED[1])
   return 1 - THREE.MathUtils.smoothstep(span, full, none)

@@ -88,7 +88,7 @@ export default function App() {
   const [shotId, setShotId] = useState<ShotId>('campus')
   const [buildingId, setBuildingId] = useState<string | null>(null)
   const [hoveredId, setHoveredId] = useState<string | null>(null)
-  const [dragMode, setDragMode] = useState<DragMode>('rotate')
+  const [dragMode, setDragMode] = useState<DragMode>('move')
   /** Bumped on every request, so asking for the current shot again re-frames it. */
   const [take, setTake] = useState(0)
   /** Whether the picture is none of the views on the buttons. The opening one is closer than the whole campus. */
@@ -102,6 +102,8 @@ export default function App() {
   const [problem, setProblem] = useState<{ id: number; text: string } | null>(null)
   const [toast, setToast] = useState<ToastMessage | null>(null)
   const markers = useRef<MarkerNodes>(new Map())
+  /** The view a building was picked from, and whether the sidebar was open there. Letting the building go leads back. */
+  const origin = useRef<{ shotId: ShotId; listed: boolean }>({ shotId: 'campus', listed: false })
   const panelButtons = useRef<Partial<Record<Panel, HTMLButtonElement | null>>>({})
   const still = useSyncExternalStore(subscribeToMotion, () => motionQuery.matches)
   const dragThrough = useDragThrough()
@@ -128,22 +130,42 @@ export default function App() {
 
   const say = (text: string) => setToast({ id: (messages += 1), text })
 
+  /** Call before moving to a close-up. Going from one close-up to the next keeps the view they all started from. */
+  const rememberView = useCallback(() => {
+    if (shotId !== 'closeup') origin.current = { shotId: shotId === 'above' ? 'above' : 'campus', listed: panel === 'buildings' }
+  }, [panel, shotId])
+
   const pickShot = useCallback(
     (id: ShotId) => {
       // Whole campus starts over. From above keeps the picked building, to show where it is.
-      if (id === 'campus') setBuildingId(null)
-      if (id === 'closeup') setBuildingId((current) => current ?? CLOSE_UP_DEFAULT)
+      if (id === 'campus') {
+        setBuildingId(null)
+        setPanel((current) => (current === 'buildings' ? null : current))
+      }
+      if (id === 'closeup') {
+        rememberView()
+        setBuildingId((current) => current ?? CLOSE_UP_DEFAULT)
+      }
+      // The list helps to go to the next building. On a phone it would cover the map.
+      if (id !== 'campus' && !narrowQuery.matches) setPanel((current) => current ?? 'buildings')
       frame(id)
     },
-    [frame],
+    [frame, rememberView],
   )
 
-  /** Picks a building, from the sidebar or the model. Picking the same one again lets it go. */
+  /** Picks a building, from the sidebar or the model, and shows it in the sidebar. Picking the same one again goes back to how it was. */
   const toggleBuilding = (id: string) => {
     if (id === buildingId) {
       setBuildingId(null)
-      frame(shotId === 'closeup' ? 'campus' : shotId)
+      if (shotId !== 'closeup') {
+        frame(shotId)
+        return
+      }
+      // Whole campus is always shown without the sidebar.
+      if (panel === 'buildings' && (origin.current.shotId === 'campus' || !origin.current.listed)) closePanel()
+      frame(origin.current.shotId)
     } else {
+      rememberView()
       setBuildingId(id)
       setPanel(narrowQuery.matches ? null : 'buildings')
       frame('closeup')
@@ -209,13 +231,15 @@ export default function App() {
     if (next === 'route') {
       // Looking for a place means sliding along the map, not turning it.
       setDragMode('move')
-      // Going somewhere from the building in view is the likeliest walk.
-      if (buildingId) {
+      if (buildingId && !narrowQuery.matches) {
+        // Going somewhere from the building in view is the likeliest walk.
         setEnds({ from: buildingId, to: null })
         setChoosing('to')
-      } else if (hasRoom()) {
+      } else {
+        // A phone has no room for a close-up beside the panel, so the building is let go and both ends are open to choose.
+        setBuildingId(null)
         // This fits the map clear of the panel, so its points can be pressed.
-        frame('route')
+        if (hasRoom()) frame('route')
       }
     }
   }
@@ -317,6 +341,7 @@ export default function App() {
                       active={active}
                       hovered={hovered}
                       showCode={showCodes || routing}
+                      saved={savedIds.includes(building.id)}
                       nameless={routing}
                       onPick={press}
                       onHover={setHoveredId}
