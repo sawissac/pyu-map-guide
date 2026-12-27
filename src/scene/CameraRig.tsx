@@ -81,7 +81,7 @@ function poseFor(shotId: ShotId, subject: Subject | null, area: RouteArea | null
     h = width > PHONE_WIDTH ? WORLD_D : 0
   }
   if (shotId === 'route' && area) {
-    // Room around the line for its pin and labels, and beside it for the panel.
+    // Room around the line for its labels, and beside it for the panel.
     w = Math.max(w, area.size.x * 1.24 + 30) / (1 - panelShare)
     h = Math.max(h, area.size.z * Math.sin(THREE.MathUtils.degToRad(shot.elevation)) * 1.25 + 22)
     if (width <= PHONE_WIDTH) h /= PHONE_FREE

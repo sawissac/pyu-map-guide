@@ -61,16 +61,6 @@ function createDots(walks: Route['walks']) {
   return dots.length > 0 ? merged(dots) : null
 }
 
-/** A clay map pin with its tip on the ground. */
-function createPin() {
-  return merged([
-    tinted(new THREE.SphereGeometry(1.25, 24, 16).translate(0, 3.5, 0), '#e4572e'),
-    tinted(new THREE.ConeGeometry(1.06, 2.9, 24, 1, true).rotateX(Math.PI).translate(0, 1.45, 0), '#e4572e'),
-    tinted(new THREE.SphereGeometry(0.56, 18, 12).translate(0, 3.7, 0.92), '#fffaf0'),
-    tinted(new THREE.SphereGeometry(0.56, 18, 12).translate(0, 3.7, -0.92), '#fffaf0'),
-  ])
-}
-
 function createStart() {
   return merged([
     tinted(new THREE.CylinderGeometry(1.25, 1.35, 0.3, 32).translate(0, 0.15, 0), '#ffffff'),
@@ -103,11 +93,10 @@ function createLineMaterial(reach: { value: number }) {
 
 const easeOut = (t: number) => 1 - (1 - t) ** 3
 
-/** The blue line to follow, with a disc where it starts and a pin where it ends. */
+/** The blue line to follow, with a disc where it starts. */
 export function RouteLine({ route, still }: { route: Route; still: boolean }) {
   const invalidate = useThree((state) => state.invalidate)
   const gl = useThree((state) => state.gl)
-  const pin = useRef<THREE.Mesh>(null)
   const drawn = useRef(0)
   const reach = useMemo(() => ({ value: 0 }), [])
 
@@ -122,7 +111,6 @@ export function RouteLine({ route, still }: { route: Route; still: boolean }) {
     const edge = createRibbon(points, halfWidth * 1.42, 0.1, 0.05)
     return { ...body, halfWidth, edge: edge.geometry, dots: createDots(route.walks) }
   }, [route])
-  const pinShape = useMemo(() => createPin(), [])
   const startShape = useMemo(() => createStart(), [])
   const blue = useMemo(() => createLineMaterial(reach), [reach])
   const clay = useMemo(
@@ -144,14 +132,6 @@ export function RouteLine({ route, still }: { route: Route; still: boolean }) {
       invalidate()
     }
     reach.value = easeOut(drawn.current) * (line.length + 0.1)
-    if (pin.current) {
-      // Drops in as the line arrives, and squashes a little on landing.
-      const t = THREE.MathUtils.clamp((drawn.current - 0.62) / 0.38, 0, 1)
-      const squash = Math.sin(t * Math.PI) * 0.16
-      pin.current.visible = t > 0
-      pin.current.position.y = (1 - t) ** 2 * 14
-      pin.current.scale.set(1 + squash, 1 - squash, 1 + squash)
-    }
   }, -1)
 
   useEffect(
@@ -164,20 +144,18 @@ export function RouteLine({ route, still }: { route: Route; still: boolean }) {
   )
   useEffect(
     () => () => {
-      for (const thing of [pinShape, startShape, blue, clay, dotPaint, casing]) thing.dispose()
+      for (const thing of [startShape, blue, clay, dotPaint, casing]) thing.dispose()
     },
-    [pinShape, startShape, blue, clay, dotPaint, casing],
+    [startShape, blue, clay, dotPaint, casing],
   )
 
   const [sx, sz] = toWorld(route.start)
-  const [ex, ez] = toWorld(route.end)
   return (
     <>
       <mesh geometry={line.edge} material={casing} />
       <mesh geometry={line.geometry} material={blue} castShadow />
       {line.dots && <mesh geometry={line.dots} material={dotPaint} />}
       <mesh geometry={startShape} material={clay} position={[sx, 0, sz]} scale={[line.halfWidth * 1.6, line.halfWidth * 2.9, line.halfWidth * 1.6]} castShadow />
-      <mesh ref={pin} geometry={pinShape} material={clay} position={[ex, 0, ez]} castShadow />
     </>
   )
 }
