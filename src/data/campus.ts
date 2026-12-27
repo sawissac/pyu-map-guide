@@ -52,17 +52,17 @@ export type Landmark = {
 
 export const CAMPUS_BUILDINGS: Landmark[] = [
   { id: 'arena', name: 'Saithantham Arena', detail: 'Sports and events hall', localName: 'อาคารสายธารธรรม', use: 'arena', footprints: ['b94'], roofColor: '#ecc06a' },
-  { id: 'student-development', name: 'Student Development', detail: 'Pantagorn Building', localName: 'อาคารพันธกร', use: 'students', footprints: ['b72', 'b75'], roofColor: '#b8743f' },
+  { id: 'student-development', name: 'Student Development', detail: 'Pantagorn Building', localName: 'อาคารพันธกร', use: 'students', footprints: ['b72'], roofColor: '#b8743f' },
   { id: 'ec', code: 'EC', name: 'Religious Affairs', detail: 'Eksampan Building', localName: 'อาคารเอกสัมพันธ์', use: 'faith', footprints: ['b76'], roofColor: '#64824f' },
   { id: 'pc', code: 'PC', name: 'Graduate and International Studies', detail: 'Pentecost Building', localName: 'อาคารเพ็นเทคอสต์', use: 'graduate', footprints: ['b87'], roofColor: '#e8745f' },
   { id: 'chapel', name: 'Henry R. Luce Chapel', detail: 'University chapel', localName: 'โบสถ์เฮนรี่ ลูซ', use: 'chapel', footprints: ['b68', 'b69'], roofColor: '#7f8d5b' },
-  { id: 'sr', code: 'SR', name: 'Sirindhorn Learning Resource Center', detail: 'University library', localName: 'อาคารศูนย์ทรัพยากรการเรียนรู้สิรินธร', use: 'library', footprints: ['b123', 'b73', 'b74'], roofColor: '#8465b8' },
-  { id: 'vv', code: 'VV', name: 'Information Technology', detail: 'Vivorn Building', localName: 'อาคารวิวรณ์', use: 'computing', footprints: ['b66', 'b62', 'b67'], roofColor: '#a08142' },
+  { id: 'sr', code: 'SR', name: 'Sirindhorn Learning Resource Center', detail: 'University library', localName: 'อาคารศูนย์ทรัพยากรการเรียนรู้สิรินธร', use: 'library', footprints: ['b123', 'b73'], roofColor: '#8465b8' },
+  { id: 'vv', code: 'VV', name: 'Information Technology', detail: 'Vivorn Building', localName: 'อาคารวิวรณ์', use: 'computing', footprints: ['b66', 'b67'], roofColor: '#a08142' },
   { id: 'boonnak-shop', name: 'Boonnak Shop', detail: 'Campus shop', localName: 'บุนนาคช็อป', use: 'shop', footprints: ['b56'], roofColor: '#b0763c' },
-  { id: 'panyajarn', name: 'Panyajarn', detail: 'Panyajarn Building', localName: 'อาคารปัญญาจารย์', use: 'academic', footprints: ['b49', 'b52'], roofColor: '#a58a45' },
+  { id: 'panyajarn', name: 'Panyajarn', detail: 'Panyajarn Building', localName: 'อาคารปัญญาจารย์', use: 'academic', footprints: ['b49'], roofColor: '#a58a45' },
   { id: 'pg', code: 'PG', name: 'Office of the President', detail: 'Patomgarn Building', localName: 'อาคารปฐมกาล', use: 'president', footprints: ['b58'], roofColor: '#93884a' },
-  { id: 'ch', code: 'CH', name: 'Chaloem Prakiat', detail: 'Chaloem Prakiat Building', localName: 'อาคารเฉลิมพระเกียรติ', use: 'hall', footprints: ['b59', 'b61'], roofColor: '#b9673c' },
-  { id: 'cp', code: 'CP', name: 'Science and Technology', detail: 'Chumpon Building', localName: 'อาคารชุมพล', use: 'science', footprints: ['b122', 'b51'], roofColor: '#b9673c' },
+  { id: 'ch', code: 'CH', name: 'Chaloem Prakiat', detail: 'Chaloem Prakiat Building', localName: 'อาคารเฉลิมพระเกียรติ', use: 'hall', footprints: ['b59'], roofColor: '#b9673c' },
+  { id: 'cp', code: 'CP', name: 'Science and Technology', detail: 'Chumpon Building', localName: 'อาคารชุมพล', use: 'science', footprints: ['b122'], roofColor: '#b9673c' },
   { id: 'nehemiah', name: 'Nehemiah', detail: 'Nehemiah Building', localName: 'อาคารเนหะมีห์', use: 'hall', footprints: ['b46'], roofColor: '#a98438' },
   { id: 'pt', code: 'PT', name: 'Social Science', detail: 'Pantasanya Building', localName: 'อาคารพันธสัญญา', use: 'society', footprints: ['b45'], roofColor: '#d4453a' },
   { id: 'bb', code: 'BB', name: 'Humanities', detail: 'Benjaban Building', localName: 'อาคารเบญจบรรณ', use: 'humanities', footprints: ['b117'], roofColor: '#d4453a' },
@@ -70,7 +70,7 @@ export const CAMPUS_BUILDINGS: Landmark[] = [
   // Neither campus map shows this roof, so its colour is a guess.
   { id: 'pv', code: 'PV', name: 'Faculty of Law', detail: 'Puvinichchai (Judges) Building', localName: 'อาคารวินิจฉัย', use: 'law', footprints: ['e1'], roofColor: '#b8743f' },
   { id: 'ps', code: 'PS', name: 'Communication Arts', detail: 'Pragasoke Building', localName: 'อาคารประกาศก', use: 'media', footprints: ['b25'], roofColor: '#ea7250' },
-  { id: 'gk', code: 'GK', name: 'Classrooms', detail: 'Gittikoon Building', localName: 'อาคารกิตติคุณ', use: 'classrooms', footprints: ['b18', 'b19'], roofColor: '#ea7250' },
+  { id: 'gk', code: 'GK', name: 'Classrooms', detail: 'Gittikoon Building', localName: 'อาคารกิตติคุณ', use: 'classrooms', footprints: ['b18'], roofColor: '#ea7250' },
 ]
 
 /** Places people walk to that are not campus buildings. Positions from OpenStreetMap. */

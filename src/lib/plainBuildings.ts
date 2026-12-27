@@ -63,12 +63,13 @@ function anticlockwise(points: MapPoint[]) {
   return area < 0 ? [...points].reverse() : points
 }
 
-/** Outline of a building's walls. Those with a tile roof get a plain one, so the roof is one calm shape. */
+/** Outline of a building's walls. Traced ones with a tile roof get a plain one, so the roof is one calm shape. */
 function outlineOf(building: Building) {
-  const outline = isTiled(building) ? straighten(building.points, around(building)) : building.points
+  const plain = isTiled(building) && !building.drawn
+  const outline = plain ? straighten(building.points, around(building)) : building.points
   const onMap = clipToMap(outline)
   const kept = anticlockwise(onMap.length < 3 ? outline : onMap)
-  return isTiled(building) ? simplify(kept) : kept
+  return plain ? simplify(kept) : kept
 }
 
 const FITTED = fitRoofs(

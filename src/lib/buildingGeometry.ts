@@ -4,7 +4,7 @@ import { LANDMARKS } from '../data/campus'
 import type { MapPoint } from '../data/types'
 import { joinParts, type Parts } from './culling'
 import { BUILDINGS, isTiled, type PlainBuilding } from './plainBuildings'
-import { SURFACE, createChimney, createRoof, roofPlan, roofRise } from './roofGeometry'
+import { SURFACE, createChimney, createCross, createRoof, roofPlan, roofRise } from './roofGeometry'
 import { SCALE, clipToMap, mulberry32, toWorld } from './space'
 
 const STOREY = 1.12
@@ -23,8 +23,11 @@ const NOT_CAMPUS = 999
 const SLATE = new THREE.Color('#5b6164')
 /** Boards under the eaves. */
 const TIMBER = new THREE.Color('#a8663a')
+const NO_CHIMNEY = ['store', 'chapel', 'arena']
 /** One chimney per landmark, on its main wing. */
-const CHIMNEYS = new Set(LANDMARKS.filter((b) => b.use !== 'store').map((b) => b.footprints[0]))
+const CHIMNEYS = new Set(LANDMARKS.filter((b) => !NO_CHIMNEY.includes(b.use)).map((b) => b.footprints[0]))
+/** Buildings with a cross on the peak of the roof. */
+const CROSSES = new Set(LANDMARKS.filter((b) => b.use === 'chapel').map((b) => b.footprints[0]))
 
 /** Softens every corner of a footprint, the way clay slumps at an edge. */
 function roundCorners(points: THREE.Vector2[], radius: number, steps = 3): THREE.Vector2[] {
@@ -224,6 +227,11 @@ function buildOne(building: PlainBuilding, order: number): Built {
     const at = spots.reduce((best, p) => (roofRise(plan, p) > roofRise(plan, best) + 0.05 ? p : best))
     const rise = roofRise(plan, at)
     if (rise > 0.5) crisp.push(createChimney(at, eaves + rise - 0.9, eaves + rise + 1.35, along.angle(), id))
+  }
+  if (CROSSES.has(building.id)) {
+    const peak = roof.reduce((sum, p) => sum.add(p), new THREE.Vector2()).divideScalar(roof.length)
+    const top = eaves + roofRise(plan, peak)
+    crisp.push(createCross(peak, top - 0.6, top, 0, id))
   }
   return { soft, crisp }
 }

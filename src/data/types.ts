@@ -5,6 +5,8 @@ export type Building = {
   tone: 'stone' | 'cream'
   height: number
   roof: 'flat' | 'hip' | 'tiered'
+  /** The outline is drawn by hand and modelled exactly as it is. Traced ones are straightened first. */
+  drawn?: boolean
   points: MapPoint[]
 }
 

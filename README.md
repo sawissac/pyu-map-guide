@@ -23,7 +23,7 @@ To publish on every push instead, connect the repository in the Cloudflare dashb
 
 | Path | What it holds |
 | --- | --- |
-| `src/data/` | The map itself, in reference-map pixels (north up). The reference map is 2000 x 1509. The model carries on east to x = 2980 and north to y = -320, set in `src/lib/space.ts`. `buildings.ts` and `roads.ts` are traced from the street map, and from OpenStreetMap beyond its edges. `campus.ts` holds what the university's own maps add: building names and codes, roof colours, ponds, running track, courts, car parks. |
+| `src/data/` | The map itself, in reference-map pixels (north up). The reference map is 2000 x 1509. The model carries on east to x = 2980 and north to y = -320, set in `src/lib/space.ts`. `buildings.ts` and `roads.ts` are traced from the street map, and from OpenStreetMap beyond its edges. Campus buildings are then drawn over with right angles only (`square` in `src/lib/outlines.ts`), except the six-sided arena and the five-sided chapel. `campus.ts` holds what the university's own maps add: building names and codes, roof colours, ponds, running track, courts, car parks. |
 | `src/lib/` | Geometry builders, the clay material, lens maths, the film pipeline, camera shots, route finding (`routes.ts`), roofs (`roofGeometry.ts`), theme. |
 | `src/scene/` | React Three Fiber components that make up the set. |
 | `src/components/` | HTML interface: labels over buildings, building sidebar, directions, round buttons, loading screen. Colours are tokens in `src/index.css`, with a dark set beside the light one. Icons are [Tabler Icons](https://tabler.io/icons) (MIT). |
