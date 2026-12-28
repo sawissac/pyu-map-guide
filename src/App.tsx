@@ -2,6 +2,7 @@ import {
   IconArrowsMove,
   IconBallFootball,
   IconBuildings,
+  IconCalendarEvent,
   IconCamera,
   IconHelp,
   IconMap2,
@@ -21,10 +22,11 @@ import { invalidate } from '@react-three/fiber'
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import type { Rider } from './lib/character'
 import './App.css'
+import { ActivityPanel } from './components/ActivityPanel'
+import { BuildingDetails } from './components/BuildingDetails'
 import { TitleCard } from './components/TitleCard'
 import { BuildingMarker } from './components/BuildingMarker'
 import { BuildingPanel } from './components/BuildingPanel'
-import type { FlatMapHandle } from './components/FlatMap'
 import { FpsCounter } from './components/FpsCounter'
 import { PillGroup } from './components/PillGroup'
 import { PointMarker } from './components/PointMarker'
@@ -38,16 +40,17 @@ import { StageLoading } from './components/StageLoading'
 import { StopMarker } from './components/StopMarker'
 import { Toast, type ToastMessage } from './components/Toast'
 import { ToolButton } from './components/ToolButton'
-import { CAMPUS_NAME, LANDMARKS, type Landmark } from './data/campus'
+import { ACTIVITIES, type Activity } from './data/activities'
+import { CAMPUS_BUILDINGS, CAMPUS_NAME, LANDMARKS, type Landmark } from './data/campus'
 import type { MarkerNodes } from './lib/markerNodes'
 import { JUNCTIONS, findRoute, junctionsAlong } from './lib/routes'
 import { toggleSaved, useSavedPlaces } from './lib/savedPlaces'
 import { mapUnder, useDragThrough } from './lib/dragThrough'
 import { SHOTS, type DragMode, type ShotId } from './lib/shots'
+import type { CameraHandle } from './scene/view'
 import { setTheme, useTheme } from './lib/theme'
 
 const CampusStage = lazy(() => import('./scene/CampusStage'))
-const FlatMap = lazy(() => import('./components/FlatMap'))
 
 /** How much one press of a zoom button brings the flat map nearer. */
 const ZOOM_STEP = 1.5
@@ -83,6 +86,11 @@ const roomyQuery = window.matchMedia('(min-width: 1080px) and (orientation: land
 
 /** Whether the map can be shown clear of the open route panel: beside it, or on a phone above it. */
 const hasRoom = () => roomyQuery.matches || narrowQuery.matches
+function subscribeToWidth(onChange: () => void) {
+  narrowQuery.addEventListener('change', onChange)
+  return () => narrowQuery.removeEventListener('change', onChange)
+}
+const isNarrow = () => narrowQuery.matches
 
 const motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)')
 
@@ -91,7 +99,7 @@ function subscribeToMotion(onChange: () => void) {
   return () => motionQuery.removeEventListener('change', onChange)
 }
 
-type Panel = 'buildings' | 'route'
+type Panel = 'buildings' | 'route' | 'activity'
 
 let messages = 0
 
@@ -120,7 +128,11 @@ export default function App() {
   const [choosing, setChoosing] = useState<RouteEnd | null>('from')
   /** Which map walks are shown on. It stays as picked while the page is open. */
   const [mapType, setMapType] = useState<MapType>('3d')
-  const flatMap = useRef<FlatMapHandle>(null)
+  const camera = useRef<CameraHandle>(null)
+  /** The building whose details are popped up. */
+  const [detailsId, setDetailsId] = useState<string | null>(null)
+  /** The activity last pressed in the list, or on the map. */
+  const [activityId, setActivityId] = useState<string | null>(null)
   /** On a phone, the directions fold down to a small bar, which leaves the map free. */
   const [folded, setFolded] = useState(false)
   const [problem, setProblem] = useState<{ id: number; text: string } | null>(null)
@@ -130,16 +142,23 @@ export default function App() {
   const origin = useRef<{ shotId: ShotId; listed: boolean }>({ shotId: 'campus', listed: false })
   const panelButtons = useRef<Partial<Record<Panel, HTMLButtonElement | null>>>({})
   const still = useSyncExternalStore(subscribeToMotion, () => motionQuery.matches)
-  const dragThrough = useDragThrough(flatMap)
+  const dragThrough = useDragThrough()
   const theme = useTheme()
   const savedIds = useSavedPlaces()
 
   const route = useMemo(() => (ends.from && ends.to ? findRoute(ends.from, ends.to) : null), [ends])
   const routing = panel === 'route'
-  /** The flat map is only there for directions. */
+  /** The flat map, a drawn map laid on the board and seen from straight above, is only there for directions. */
   const flat = routing && mapType === '2d'
+  const narrow = useSyncExternalStore(subscribeToWidth, isNarrow)
+  /** On a phone the sidebar buttons ride in the pill of camera views, wherever that pill is showing. */
+  const docked = narrow && !flat && !roaming
+  /** Shows over its building, while the list is open and the camera is still on it. */
+  const shownActivity = ACTIVITIES.find((a) => panel === 'activity' && a.id === activityId && a.landmarkId === buildingId)
+  /** While an activity shows, its building has the only marker on the map. */
+  const onlyId = shownActivity ? buildingId : null
   /** Beside directions, buildings show no more than their codes. Any building can still be pressed on the model. */
-  const markedIds = useMemo(() => LANDMARKS.filter((l) => !routing || l.code).map((l) => l.id), [routing])
+  const markedIds = useMemo(() => (onlyId ? [onlyId] : LANDMARKS.filter((l) => !routing || l.code).map((l) => l.id)), [onlyId, routing])
   /** Every point is on the map while an end is being chosen. After that, only the chosen ones are. */
   const choosingOnMap = routing && choosing !== null
   const pointIds = useMemo(
@@ -201,6 +220,17 @@ export default function App() {
     }
   }
 
+  /** Flies to where an activity is, with the list of activities beside it. */
+  const pickActivity = (activity: Activity) => {
+    // As with a building, a tap while rolling would throw the camera off the ball.
+    if (roaming) return
+    rememberView()
+    setActivityId(activity.id)
+    setBuildingId(activity.landmarkId)
+    setPanel('activity')
+    frame('closeup')
+  }
+
   /** Fills in the end being chosen, then moves on to the other one if it is still open. */
   const pickEnd = (id: string) => {
     const end = choosing ?? 'to'
@@ -254,6 +284,7 @@ export default function App() {
     }
     setPanel(next)
     setListFolded(false)
+    setActivityId(null)
     // A route is only there while its panel is.
     if (routing) {
       forgetRoute()
@@ -280,6 +311,7 @@ export default function App() {
     // On a phone the buttons are only back once the panel has gone.
     requestAnimationFrame(() => button?.focus({ preventScroll: true }))
     setPanel(null)
+    setActivityId(null)
     if (!routing) return
     forgetRoute()
     // A phone also looks from above while places are pressed on the map.
@@ -348,13 +380,46 @@ export default function App() {
     .filter(Boolean)
     .join(' ')
 
+  const activityButton = (
+    <ToolButton
+      ref={(node) => {
+        panelButtons.current.activity = node
+      }}
+      label="Activity"
+      icon={IconCalendarEvent}
+      activeIcon={IconX}
+      active={panel === 'activity'}
+      aria-expanded={panel === 'activity'}
+      aria-controls="activity-panel-sheet"
+      data-testid="activity-panel-open-button"
+      onClick={() => openPanel('activity')}
+    />
+  )
+  const buildingsButton = (
+    <ToolButton
+      ref={(node) => {
+        panelButtons.current.buildings = node
+      }}
+      label="Buildings"
+      icon={IconBuildings}
+      activeIcon={IconX}
+      active={panel === 'buildings'}
+      prominent
+      aria-expanded={panel === 'buildings'}
+      aria-controls="building-panel-sheet"
+      data-testid="building-panel-open-button"
+      onClick={() => openPanel('buildings')}
+    />
+  )
+
   return (
     <div className={panel ? 'app app--sheet-open' : 'app'}>
       <main className={stageClass} aria-label="3D model of the campus">
         <StageBoundary>
           <Suspense fallback={null}>
             <CampusStage
-              shotId={shotId}
+              camera={camera}
+              shotId={flat ? 'flat' : shotId}
               // The camera stays with the picked building while directions open. Only its colour stops standing out.
               buildingId={buildingId}
               highlighted={!routing}
@@ -377,33 +442,14 @@ export default function App() {
                 setFolded(true)
               }}
               revealed={ready}
-              paused={flat}
               onReady={() => setReady(true)}
             />
-            {flat && (
-              <Suspense fallback={null}>
-                <FlatMap
-                  ref={flatMap}
-                  route={route}
-                  markers={markers}
-                  markedIds={markedIds}
-                  pointIds={pointIds}
-                  showStops={!choosingOnMap}
-                  pathsPressable={choosingOnMap}
-                  outlinedIds={[hoveredId, ...activeIds]}
-                  still={still}
-                  onPress={press}
-                  onHover={setHoveredId}
-                  onDrag={() => setFolded(true)}
-                />
-              </Suspense>
-            )}
             <div
               className="app__markers"
               {...dragThrough}
               // The map sits beside these in the page, so hand it the wheel for zooming.
               onWheel={(event) => {
-                mapUnder(flatMap)?.dispatchEvent(new WheelEvent('wheel', event.nativeEvent))
+                mapUnder()?.dispatchEvent(new WheelEvent('wheel', event.nativeEvent))
               }}
             >
               {pointIds.map((id) => {
@@ -430,6 +476,12 @@ export default function App() {
                       showCode={showCodes || routing}
                       saved={savedIds.includes(building.id)}
                       nameless={routing}
+                      onShowActivity={shownActivity?.landmarkId === building.id ? () => pickActivity(shownActivity) : undefined}
+                      onShowDetails={
+                        building.id === buildingId && !routing && !roaming && panel !== 'activity' && CAMPUS_BUILDINGS.includes(building)
+                          ? () => setDetailsId(building.id)
+                          : undefined
+                      }
                       onPick={press}
                       onHover={setHoveredId}
                       nodes={markers}
@@ -447,13 +499,13 @@ export default function App() {
             {ready && (
               <>
                 <div className="app__heading">
-                  <TitleCard name={CAMPUS_NAME.name} tagline={CAMPUS_NAME.tagline} />
+                  <TitleCard name={CAMPUS_NAME.name} />
                   {SHOWS_FPS && <FpsCounter />}
                 </div>
 
-                {/* The camera views are the model's. The flat map has none. */}
+                {/* The camera views are for the model. The flat map has its one. */}
                 {!flat && (
-                  <div className={roaming ? 'app__views app__views--roaming' : 'app__views'}>
+                  <div className={['app__views', roaming && 'app__views--roaming', docked && 'app__views--docked'].filter(Boolean).join(' ')}>
                     {roaming ? (
                       <RoamControls rider={rider} onRider={setRider} />
                     ) : (
@@ -463,7 +515,14 @@ export default function App() {
                         activeId={reframed ? null : shotId}
                         onPick={pickShot}
                         testId="shot-picker"
-                      />
+                      >
+                        {docked && (
+                          <>
+                            {activityButton}
+                            {buildingsButton}
+                          </>
+                        )}
+                      </PillGroup>
                     )}
                   </div>
                 )}
@@ -481,6 +540,9 @@ export default function App() {
                     showCodes={showCodes}
                     onShowCodesChange={setShowCodes}
                   />
+                </div>
+                <div className="app__sheet app__sheet--activity">
+                  <ActivityPanel selectedId={shownActivity?.id ?? null} onSelect={pickActivity} open={panel === 'activity'} onClose={closePanel} />
                 </div>
                 <div className="app__sheet">
                   <RoutePanel
@@ -521,8 +583,7 @@ export default function App() {
                 {picture && <ScreenshotPreview picture={picture} onClose={() => setPicture(null)} />}
 
                 <div className="app__theme">
-                  {/* Takes what the model's canvas shows, so there is none of the flat map. */}
-                  {!flat && <ToolButton label="Screenshot" icon={IconCamera} data-testid="app-screenshot-button" onClick={takeScreenshot} />}
+                  <ToolButton label="Screenshot" icon={IconCamera} data-testid="app-screenshot-button" onClick={takeScreenshot} />
                   <ToolButton
                     label="Help"
                     icon={IconHelp}
@@ -540,7 +601,7 @@ export default function App() {
                   />
                 </div>
 
-                <div className="app__tools">
+                <div className={docked ? 'app__tools app__tools--middle' : 'app__tools'}>
                   <div className="app__tool">
                     <ToolButton
                       label="Explore"
@@ -592,27 +653,21 @@ export default function App() {
                   )}
                   {flat && (
                     <div className="app__tool">
-                      <ToolButton label="Zoom in" icon={IconPlus} data-testid="flat-map-zoom-in-button" onClick={() => flatMap.current?.zoomBy(ZOOM_STEP)} />
-                      <ToolButton label="Zoom out" icon={IconMinus} data-testid="flat-map-zoom-out-button" onClick={() => flatMap.current?.zoomBy(1 / ZOOM_STEP)} />
+                      <ToolButton label="Zoom in" icon={IconPlus} data-testid="flat-map-zoom-in-button" onClick={() => camera.current?.zoomBy(ZOOM_STEP)} />
+                      <ToolButton label="Zoom out" icon={IconMinus} data-testid="flat-map-zoom-out-button" onClick={() => camera.current?.zoomBy(1 / ZOOM_STEP)} />
                     </div>
                   )}
-                  <div className="app__tool">
-                    <ToolButton
-                      ref={(node) => {
-                        panelButtons.current.buildings = node
-                      }}
-                      label="Buildings"
-                      icon={IconBuildings}
-                      activeIcon={IconX}
-                      active={panel === 'buildings'}
-                      prominent
-                      aria-expanded={panel === 'buildings'}
-                      aria-controls="building-panel-sheet"
-                      data-testid="building-panel-open-button"
-                      onClick={() => openPanel('buildings')}
-                    />
-                  </div>
+                  {!docked && (
+                    <>
+                      <div className="app__tool">{activityButton}</div>
+                      <div className="app__tool">{buildingsButton}</div>
+                    </>
+                  )}
                 </div>
+
+                {LANDMARKS.filter((l) => l.id === detailsId).map((building) => (
+                  <BuildingDetails key={building.id} building={building} onClose={() => setDetailsId(null)} />
+                ))}
 
                 <div className="app__toast">
                   <Toast message={toast} onDone={() => setToast(null)} />

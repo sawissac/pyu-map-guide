@@ -21,3 +21,6 @@ export type View = {
 export function createView(): View {
   return { lens: { ...getShot('campus').lens }, focus: new THREE.Vector3(), zone: null, zoneStrength: 0, lensBlur: 1, dragging: false, idle: false }
 }
+
+/** What the page can ask of the camera. */
+export type CameraHandle = { zoomBy: (factor: number) => void }

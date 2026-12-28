@@ -1,16 +1,14 @@
-import { useMemo, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type RefObject } from 'react'
+import { useMemo, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from 'react'
 import { DRAG_LIMIT } from './space'
 
-type Flat = RefObject<{ surface: () => HTMLElement | null } | null>
-
-/** What lies under the markers and takes drags and wheel turns: the flat map while it shows, and the model otherwise. */
-export const mapUnder = (flat: Flat) => flat.current?.surface() ?? document.querySelector('canvas')
+/** What lies under the markers and takes drags and wheel turns. */
+export const mapUnder = () => document.querySelector('canvas')
 
 /**
  * Lets a drag that starts on a marker move the map under it. A press that stays put is still the marker's own; once it
  * travels, the map gets it from where it began.
  */
-export function useDragThrough(flat: Flat) {
+export function useDragThrough() {
   return useMemo(() => {
     let dragged = false
     return {
@@ -28,7 +26,7 @@ export function useDragThrough(flat: Flat) {
           watch.abort()
           dragged = true
           // From here on the map follows the pointer itself.
-          mapUnder(flat)?.dispatchEvent(new PointerEvent('pointerdown', start))
+          mapUnder()?.dispatchEvent(new PointerEvent('pointerdown', start))
         }
         window.addEventListener('pointermove', follow, options)
         window.addEventListener('pointerup', finish, options)
@@ -40,5 +38,5 @@ export function useDragThrough(flat: Flat) {
         dragged = false
       },
     }
-  }, [flat])
+  }, [])
 }

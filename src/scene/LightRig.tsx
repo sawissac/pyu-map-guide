@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect, useRef } from 'react'
 import * as THREE from 'three'
 import { HANDHELD } from '../lib/frameRate'
 import type { Theme } from '../lib/theme'
+import { buildingLightsOut } from '../lib/buildingLights'
 import { clayUniforms } from '../lib/clayMaterial'
 import { RIG_AZIMUTH } from '../lib/shots'
 
@@ -96,6 +97,8 @@ export function LightRig({ theme, still }: LightRigProps) {
     }
     const n = smooth(night.current)
     clayUniforms.uNight.value = n
+    // Asked every frame, so a map left open goes dark when the hour comes.
+    clayUniforms.uLightsOut.value = buildingLightsOut() ? 1 : 0
 
     const lap = (clayUniforms.uStepTime.value / SUN_LAP) * Math.PI * 2
     const climb = 0.5 - 0.5 * Math.cos(lap * 2)

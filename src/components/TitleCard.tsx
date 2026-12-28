@@ -3,16 +3,14 @@ import './TitleCard.css'
 
 type TitleCardProps = {
   name: string
-  tagline: string
 }
 
 /** The map's heading: a small, plain label, with the credit for the map data in it. */
-export function TitleCard({ name, tagline }: TitleCardProps) {
+export function TitleCard({ name }: TitleCardProps) {
   return (
     <div className="title-card" data-testid="title-card-content">
       <h1 className="title-card__heading">
         <span className="title-card__name">{name}</span>
-        <span className="title-card__tagline">{tagline}</span>
       </h1>
       <a
         className="title-card__credit"

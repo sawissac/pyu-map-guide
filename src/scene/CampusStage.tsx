@@ -1,10 +1,13 @@
 import { Canvas } from '@react-three/fiber'
-import { useMemo, useState, type RefObject } from 'react'
+import { useMemo, useState, type Ref, type RefObject } from 'react'
 import * as THREE from 'three'
+import { LANDMARKS } from '../data/campus'
+import type { MapPoint } from '../data/types'
 import type { Rider } from '../lib/character'
 import { Culler } from '../lib/culling'
 import { markerAnchors } from '../lib/markerLayout'
 import type { MarkerNodes } from '../lib/markerNodes'
+import { BUILDINGS } from '../lib/plainBuildings'
 import { EXPLORE_DPR, MAX_DPR } from '../lib/frameRate'
 import type { Route } from '../lib/routes'
 import type { DragMode, ShotId } from '../lib/shots'
@@ -20,6 +23,7 @@ import { CameraRig } from './CameraRig'
 import { Character } from './Character'
 import { Cars } from './Cars'
 import { CinemaRenderer } from './CinemaRenderer'
+import { Scenery } from './Scenery'
 import { Screenshot } from './Screenshot'
 import { Clouds } from './Clouds'
 import { Culling } from './Culling'
@@ -34,6 +38,7 @@ import { GroundPaint } from './GroundPaint'
 import { LightRig } from './LightRig'
 import { MarkerProjector } from './MarkerProjector'
 import { Meadow } from './Meadow'
+import { PaperMap } from './PaperMap'
 import { ParkedCars } from './ParkedCars'
 import { PathPressArea } from './PathPressArea'
 import { Readiness } from './Readiness'
@@ -43,9 +48,19 @@ import { SpeedGuard } from './SpeedGuard'
 import { SportField } from './SportField'
 import { Stores } from './Stores'
 import { Trees } from './Trees'
-import { createView } from './view'
+import { createView, type CameraHandle } from './view'
+
+/**
+ * Corners of every building with a code, which the flat map opens on. Without the faculty east of the highway, which
+ * would leave the rest too small to read.
+ */
+const MAIN_CAMPUS: MapPoint[] = LANDMARKS.filter((l) => l.code)
+  .flatMap((l) => BUILDINGS.filter((b) => l.footprints.includes(b.id)).flatMap((b) => b.points))
+  .filter(([x]) => x < 1900)
 
 type CampusStageProps = {
+  /** Takes the zoom buttons' presses. */
+  camera: Ref<CameraHandle>
   shotId: ShotId
   /** The building the camera is on. */
   buildingId: string | null
@@ -74,13 +89,12 @@ type CampusStageProps = {
   onReframe: () => void
   /** Whether the loading screen has lifted. */
   revealed: boolean
-  /** Whether the flat map covers the model, which then stops drawing. */
-  paused: boolean
   /** Called once everything is loaded and runs smoothly. */
   onReady: () => void
 }
 
 export default function CampusStage({
+  camera,
   shotId,
   buildingId,
   highlighted,
@@ -100,10 +114,10 @@ export default function CampusStage({
   onHoverBuilding,
   onReframe,
   revealed,
-  paused,
   onReady,
 }: CampusStageProps) {
   const [view] = useState(createView)
+  const flat = shotId === 'flat'
   const [culler] = useState(() => new Culler())
   // Kept here, because the Canvas goes back to the sharpness it is given each time this renders.
   const [sharpness, setSharpness] = useState(() => Math.min(MAX_DPR, window.devicePixelRatio))
@@ -112,28 +126,32 @@ export default function CampusStage({
     () =>
       markerAnchors(
         { markedIds, pointIds, route, showStops },
-        (id) => subjectFor(id)?.roof,
+        (id) => {
+          const roof = subjectFor(id)?.roof
+          // With the buildings left out, a marker stands on the ground.
+          return roof && flat ? new THREE.Vector3(roof.x, 0.8, roof.z) : roof
+        },
         (at) => {
           const [x, z] = toWorld(at)
           return new THREE.Vector3(x, 0.8, z)
         },
       ),
-    [markedIds, pointIds, route, showStops],
+    [flat, markedIds, pointIds, route, showStops],
   )
 
+  // What a view from above is framed on: the walk, or on the flat map without one, the main campus.
   const area = useMemo(() => {
-    if (!route) return null
-    const box = new THREE.Box3().setFromPoints(
-      [route.start, ...route.line, route.end].map((p) => new THREE.Vector3(toWorld(p)[0], 0, toWorld(p)[1])),
-    )
+    const points = route ? [route.start, ...route.line, route.end] : flat ? MAIN_CAMPUS : null
+    if (!points) return null
+    const box = new THREE.Box3().setFromPoints(points.map((p) => new THREE.Vector3(toWorld(p)[0], 0, toWorld(p)[1])))
     return { centre: box.getCenter(new THREE.Vector3()), size: box.getSize(new THREE.Vector3()) }
-  }, [route])
+  }, [flat, route])
 
   return (
     <Canvas
       data-testid="campus-stage-canvas"
       // AnimationClock drives the frames, unless nothing moves by itself.
-      frameloop={still && !paused ? 'demand' : 'never'}
+      frameloop={still ? 'demand' : 'never'}
       shadows="percentage"
       flat
       dpr={roaming ? Math.min(sharpness, EXPLORE_DPR) : sharpness}
@@ -144,26 +162,31 @@ export default function CampusStage({
       <Backdrop />
       <Desk />
       <Ground />
-      <GroundPaint />
-      <SportField />
-      <Stores />
-      <Meadow culler={culler} />
-      <Buildings culler={culler} selectedId={highlighted ? buildingId : null} />
+      {flat && <PaperMap theme={theme} />}
+      {/* Never drawn, so they answer presses on the flat map too. */}
       <BuildingPressAreas onPress={onPressBuilding} onHover={onHoverBuilding} />
       {pathsPressable && <PathPressArea onPress={onPressBuilding} onHover={onHoverBuilding} />}
-      <Trees culler={culler} />
-      <Garden culler={culler} />
-      <Fences culler={culler} />
-      <Flagpole />
-      <Bridges />
-      <BuildingSigns />
-      <Cars />
-      <ParkedCars culler={culler} />
-      <Clouds />
-      <Birds />
+      <Scenery hidden={flat}>
+        <GroundPaint />
+        <SportField />
+        <Stores />
+        <Meadow culler={culler} />
+        <Buildings culler={culler} selectedId={highlighted ? buildingId : null} />
+        <BuildingSigns />
+        <Trees culler={culler} />
+        <Garden culler={culler} />
+        <Fences culler={culler} />
+        <Flagpole />
+        <Bridges />
+        <Cars />
+        <ParkedCars culler={culler} />
+        <Clouds />
+        <Birds />
+      </Scenery>
       <Character rider={rider} roaming={roaming} view={view} />
-      <AnimationClock view={view} still={still} paused={paused} />
+      <AnimationClock view={view} still={still} />
       <CameraRig
+        ref={camera}
         view={view}
         shotId={shotId}
         buildingId={buildingId}
@@ -176,10 +199,9 @@ export default function CampusStage({
         onReframe={onReframe}
       />
       <Culling view={view} culler={culler} revealed={revealed} />
-      <CinemaRenderer view={view} />
+      <CinemaRenderer view={view} plain={flat} />
       <Screenshot />
-      {/* The flat map places the markers itself. */}
-      {!paused && <MarkerProjector nodes={markers} anchors={anchors} />}
+      <MarkerProjector nodes={markers} anchors={anchors} />
       {!revealed && <RouteWarmUp />}
       {route && <RouteLine route={route} still={still} />}
       {!still && <SpeedGuard view={view} onSharpness={setSharpness} />}

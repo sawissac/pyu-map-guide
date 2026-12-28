@@ -14,6 +14,8 @@ export const clayUniforms = {
   uShaftDir: { value: new THREE.Vector3(0, 0.3, -1) },
   /** 0 by day, 1 at night, anything between while the theme changes. */
   uNight: { value: 0 },
+  /** 1 once the campus has switched the building lights off for the evening, see buildingLights.ts. */
+  uLightsOut: { value: 0 },
   uSelected: { value: -1 },
 }
 
@@ -66,6 +68,7 @@ uniform float uStepTime;
 uniform float uSelected;
 uniform float uDent;
 uniform float uNight;
+uniform float uLightsOut;
 uniform vec3 uSunDir;
 uniform vec2 uWorldSize;
 ${NOISE_GLSL}
@@ -278,6 +281,7 @@ const FRAGMENT_COLOR = /* glsl */ `
     // Sill shade, so each window reads as pushed in with a tool.
     clayOcclusion *= 1.0 - 0.35 * inside.x * smoothstep(0.20, 0.30, q.y) * (1.0 - smoothstep(0.30, 0.42, q.y));
   }
+  clayGlow *= 1.0 - uLightsOut;
   // With one building picked, the rest go pale so it stands out by its roof.
   float isOther = step(-0.5, uSelected) * (1.0 - isChosen);
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.64, 0.63, 0.58), isOther * mix(0.68, 0.45, uNight));
@@ -396,6 +400,7 @@ export function createClayMaterial({
       uSunDir: clayUniforms.uSunDir,
       uShaftDir: clayUniforms.uShaftDir,
       uNight: clayUniforms.uNight,
+      uLightsOut: clayUniforms.uLightsOut,
       uWorldSize: { value: new THREE.Vector2(WORLD_W, WORLD_D) },
       uDent: { value: dent },
     })

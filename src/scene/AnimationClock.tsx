@@ -25,9 +25,9 @@ const TOUCHES = ['pointermove', 'pointerdown', 'wheel', 'keydown', 'resize', 'fo
 /**
  * Draws every frame, never more than MAX_FPS a second. In a window that is not in use the set stands still, so a second
  * copy of the map costs nothing. With `still` nothing moves by itself, so the canvas draws on
- * demand instead. With `paused` the set is out of sight and not drawn at all.
+ * demand instead.
  */
-export function AnimationClock({ view, still, paused }: { view: View; still: boolean; paused: boolean }) {
+export function AnimationClock({ view, still }: { view: View; still: boolean }) {
   const advance = useThree((state) => state.advance)
   const invalidate = useThree((state) => state.invalidate)
   const clock = useThree((state) => state.clock)
@@ -36,7 +36,6 @@ export function AnimationClock({ view, still, paused }: { view: View; still: boo
   useEffect(() => {
     gl.shadowMap.autoUpdate = false
     gl.shadowMap.needsUpdate = true
-    if (paused) return
     if (still) {
       invalidate()
       return
@@ -84,7 +83,7 @@ export function AnimationClock({ view, still, paused }: { view: View; still: boo
       themeWatch.disconnect()
       for (const sign of TOUCHES) window.removeEventListener(sign, touch, { capture: true })
     }
-  }, [advance, clock, gl, invalidate, paused, still, view])
+  }, [advance, clock, gl, invalidate, still, view])
 
   return null
 }

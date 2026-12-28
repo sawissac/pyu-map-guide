@@ -175,6 +175,7 @@ varying vec2 vUv;
 uniform sampler2D tColor;
 uniform sampler2D tBokeh;
 uniform sampler2D tHaze;
+uniform float uAir;
 uniform vec2 uTexel;
 uniform mat4 uPrevViewProj;
 uniform float uShutter;
@@ -206,7 +207,7 @@ void main() {
     vec2 o = (vec2(float(i & 1), float(i >> 1)) * 2.0 - 1.0) * uTexel * 2.6;
     haze += texture(tHaze, vUv + o) * 0.25;
   }
-  gl_FragColor = vec4(color * haze.a + haze.rgb, 1.0);
+  gl_FragColor = vec4(mix(color, color * haze.a + haze.rgb, uAir), 1.0);
 }
 `
 
@@ -252,6 +253,7 @@ uniform float uDiffusion;
 uniform float uExposure;
 uniform float uGrain;
 uniform float uNight;
+uniform float uPlain;
 float hash(vec2 p) {
   vec3 p3 = fract(vec3(p.xyx) * 0.1031);
   p3 += dot(p3, p3.yzx + 33.33);
@@ -277,6 +279,7 @@ void main() {
   vec3 warm = vec3(1.07, 1.00, 0.86);
   color *= mix(cool, warm, smoothstep(0.03, 0.62, luma));
   color = mix(color, color * color * (3.0 - 2.0 * color), 0.34);
+  color = mix(color, clamp(texture(tFrame, vUv).rgb, 0.0, 1.0), uPlain);
 
   vec3 srgb = mix(1.055 * pow(max(color, 0.0), vec3(1.0 / 2.4)) - 0.055, color * 12.92, step(color, vec3(0.0031308)));
   // Held still, so surfaces do not seem to crawl.
@@ -355,6 +358,11 @@ export type FrameSettings = {
   delta: number
   /** Animation clock, in steps. */
   time: number
+  /**
+   * Prints the picture as it is: no dust floating over the set, no haze or sun's rays, and no film grade, so that the
+   * colours of a drawing come through true.
+   */
+  plain: boolean
 }
 
 /** Renders the set through a simulated tilt lens, haze and film grade. */
@@ -464,6 +472,7 @@ export class CinemaPipeline {
       tColor: { value: this.scene.texture },
       tBokeh: { value: this.bokeh.texture },
       tHaze: { value: this.haze.texture },
+      uAir: { value: 1 },
       uTexel: s.uTexel,
       uPrevViewProj: { value: this.prevViewProj },
       uShutter: { value: 0 },
@@ -485,6 +494,7 @@ export class CinemaPipeline {
       uExposure: { value: 1 },
       uNight: clayUniforms.uNight,
       uGrain: { value: 0 },
+      uPlain: { value: 0 },
     })
 
     const random = mulberry32(4242)
@@ -543,7 +553,7 @@ export class CinemaPipeline {
   }
 
   render(scene: THREE.Scene, camera: THREE.PerspectiveCamera, settings: FrameSettings) {
-    const { lens, focus, zone, zoneStrength, lensBlur, delta, time, light } = settings
+    const { lens, focus, zone, zoneStrength, lensBlur, delta, time, light, plain } = settings
     const { renderer, shared } = this
 
     camera.updateMatrixWorld()
@@ -589,16 +599,20 @@ export class CinemaPipeline {
     renderer.clear()
     renderer.render(scene, camera)
 
-    this.draw(this.hazePass, this.haze)
+    this.composePass.uniforms.uAir.value = plain ? 0 : 1
+    this.gradePass.uniforms.uPlain.value = plain ? 1 : 0
+    if (!plain) this.draw(this.hazePass, this.haze)
     this.draw(this.preparePass, this.prepared)
     this.draw(this.bokehPass, this.bokeh)
     this.draw(this.composePass, this.composed)
 
-    this.drift(time)
     const autoClear = renderer.autoClear
     renderer.autoClear = false
-    renderer.setRenderTarget(this.composed)
-    renderer.render(this.dustScene, camera)
+    if (!plain) {
+      this.drift(time)
+      renderer.setRenderTarget(this.composed)
+      renderer.render(this.dustScene, camera)
+    }
 
     let source: THREE.WebGLRenderTarget = this.composed
     for (const target of this.glow) {

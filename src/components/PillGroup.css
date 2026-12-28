@@ -7,6 +7,20 @@
   box-shadow: var(--float);
 }
 
+.pill-group__options {
+  display: flex;
+  gap: 0.125rem;
+}
+
+/* A hairline between the options and what only rides along with them. */
+.pill-group__extra {
+  display: flex;
+  gap: 0.125rem;
+  margin-left: 0.125rem;
+  padding-left: 0.25rem;
+  border-left: 1px solid var(--mist-deep);
+}
+
 .pill-group__option {
   position: relative;
   display: flex;
@@ -111,6 +125,13 @@
 .pill-group__option:focus-visible .pill-group__tip {
   opacity: 1;
   transform: none;
+}
+
+/* On the narrowest phones there is no room for a name beside the extras. */
+@media (max-width: 370px) {
+  .pill-group--joined .pill-group__label {
+    display: none;
+  }
 }
 
 /* A finger cannot hover, and a tap would leave the tip hanging. */

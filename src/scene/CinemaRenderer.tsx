@@ -8,7 +8,7 @@ import { PHONE_WIDTH } from '../lib/space'
 import type { View } from './view'
 
 /** Takes over drawing from the Canvas and puts every frame through the lens and grade. */
-export function CinemaRenderer({ view }: { view: View }) {
+export function CinemaRenderer({ view, plain }: { view: View; plain: boolean }) {
   const gl = useThree((state) => state.gl)
   const size = useThree((state) => state.size)
   const dpr = useThree((state) => state.viewport.dpr)
@@ -31,6 +31,7 @@ export function CinemaRenderer({ view }: { view: View }) {
       lensBlur: view.lensBlur,
       delta,
       time: clayUniforms.uStepTime.value,
+      plain,
       light: view.dragging && (HANDHELD || size.width <= PHONE_WIDTH),
     })
   }, 1)

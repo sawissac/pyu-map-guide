@@ -1,0 +1,222 @@
+.building-details {
+  box-sizing: border-box;
+  width: min(44rem, calc(100% - 1.5rem));
+  max-width: none;
+  max-height: calc(100dvh - 1.5rem);
+  padding: 0;
+  overflow-y: auto;
+  border: 0;
+  border-radius: 1.75rem;
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: var(--raise);
+  overscroll-behavior: contain;
+}
+
+.building-details--plain {
+  width: min(26rem, calc(100% - 1.5rem));
+}
+
+.building-details[open] {
+  animation: building-details-in 0.35s var(--settle);
+}
+
+.building-details::backdrop {
+  background: rgb(0 0 0 / 0.5);
+}
+
+/* One column, read from the top: which building, what it is, then its floors. */
+.building-details__body {
+  display: flex;
+  flex-direction: column;
+  padding-bottom: 1.25rem;
+}
+
+/* The name and the way out stay put while the rest scrolls under them. */
+.building-details__top {
+  position: sticky;
+  z-index: 2;
+  top: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.875rem;
+  padding: 1.25rem 1.25rem 0.75rem;
+  background: var(--paper);
+}
+
+/* Ringed in the roof's own colour, as in the list of buildings. */
+.building-details__badge {
+  display: grid;
+  flex: none;
+  place-items: center;
+  box-sizing: border-box;
+  width: 3.25rem;
+  height: 3.25rem;
+  border: 0.25rem solid;
+  border-radius: 1rem;
+  font-family: 'Mitr', 'Anuphan Variable', sans-serif;
+  font-size: 1.125rem;
+}
+
+.building-details__badge-icon {
+  width: 1.5rem;
+  height: 1.5rem;
+}
+
+.building-details__titles {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.building-details__name {
+  margin: 0;
+  font-family: 'Mitr', 'Anuphan Variable', sans-serif;
+  font-size: 1.25rem;
+  font-weight: 400;
+  line-height: 1.3;
+  text-wrap: balance;
+}
+
+.building-details__alias {
+  display: inline-block;
+  margin-right: 0.625rem;
+}
+
+.building-details__subtitle {
+  margin: 0.25rem 0 0;
+  color: var(--ink-soft);
+  font-size: 0.8125rem;
+}
+
+.building-details__close {
+  display: grid;
+  flex: none;
+  align-self: flex-start;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--mist);
+  color: inherit;
+  cursor: pointer;
+}
+
+.building-details__close:hover {
+  background: var(--mist-deep);
+}
+
+.building-details__close:focus-visible {
+  outline: 2px solid var(--amber);
+  outline-offset: 2px;
+}
+
+.building-details__close-icon {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+.building-details__info {
+  padding: 0 1.25rem;
+}
+
+.building-details__about {
+  margin: 0;
+  font-size: 0.9375rem;
+  line-height: 1.55;
+}
+
+.building-details__facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+  margin: 0.625rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.building-details__fact {
+  padding: 0.3125rem 0.75rem;
+  border-radius: 999px;
+  background: var(--mist);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.building-details__plan {
+  margin-top: 1.125rem;
+}
+
+.building-details__floors {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0 1.25rem 0.75rem;
+}
+
+.building-details__floors-label {
+  margin-right: 0.25rem;
+  color: var(--ink-soft);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.building-details__floor {
+  width: 2.75rem;
+  height: 2.75rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0.875rem;
+  background: var(--mist);
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.building-details__floor--selected {
+  background: var(--amber);
+  color: var(--on-amber);
+}
+
+.building-details__floor:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+.building-details__empty {
+  margin: 0;
+  padding: 2rem 1.25rem;
+  background: var(--mist);
+  color: var(--ink-soft);
+  font-size: 0.8125rem;
+  text-align: center;
+}
+
+@keyframes building-details-in {
+  from {
+    opacity: 0;
+    translate: 0 1rem;
+  }
+}
+
+/* On a phone it is a sheet up from the bottom, as wide as the screen. */
+@media (max-width: 720px) {
+  .building-details,
+  .building-details--plain {
+    width: 100%;
+    max-height: calc(100dvh - 0.75rem);
+    margin: auto 0 0;
+    border-radius: 1.5rem 1.5rem 0 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .building-details[open] {
+    animation: none;
+  }
+}

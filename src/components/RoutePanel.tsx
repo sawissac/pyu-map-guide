@@ -9,7 +9,7 @@ import './RoutePanel.css'
 /** One end of the route. */
 export type RouteEnd = 'from' | 'to'
 
-/** The campus as a model, or drawn flat. */
+/** The campus as a model, or flat from above. */
 export type MapType = '3d' | '2d'
 
 const MAP_TYPES = [

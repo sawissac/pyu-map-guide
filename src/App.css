@@ -205,13 +205,29 @@
   }
 
   /* Leaves half of the screen to the map. */
-  .app__sheet--buildings {
+  .app__sheet--buildings,
+  .app__sheet--activity {
     height: 50%;
   }
 
   .app--sheet-open .app__views,
   .app--sheet-open .app__tools {
     visibility: hidden;
+  }
+
+  /* One bar along the bottom, in the middle, only as wide as its buttons. */
+  .app__views--docked {
+    right: 0;
+    left: 0;
+    width: max-content;
+    margin-inline: auto;
+  }
+
+  /* With that bar holding the sidebar buttons, the rest sit half way up, under a thumb. */
+  .app__tools--middle {
+    top: 50%;
+    bottom: auto;
+    translate: 0 -50%;
   }
 
   .app__toast {

@@ -1,0 +1,308 @@
+/* The same sheet as the buildings', sliding in from the side. */
+.activity-panel {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow: hidden;
+  border-radius: 1.375rem;
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: var(--raise);
+  opacity: 0;
+  pointer-events: none;
+  visibility: hidden;
+  transform: translateX(1.75rem) scale(0.985);
+  transform-origin: bottom right;
+  transition:
+    opacity 0.22s,
+    transform 0.42s var(--settle),
+    visibility 0s 0.42s;
+}
+
+.activity-panel--open {
+  opacity: 1;
+  pointer-events: auto;
+  visibility: visible;
+  transform: none;
+  transition:
+    opacity 0.22s,
+    transform 0.42s var(--settle),
+    visibility 0s;
+}
+
+.activity-panel__top {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.75rem 0.75rem 0.25rem 1.25rem;
+}
+
+.activity-panel__heading {
+  margin: 0;
+  font-family: 'Mitr', 'Anuphan Variable', sans-serif;
+  font-size: 1.125rem;
+  font-weight: 400;
+}
+
+.activity-panel__close {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  min-height: 2.75rem;
+  margin: 0;
+  padding: 0.25rem 0.875rem;
+  border: 0;
+  border-radius: 1.375rem;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.2s;
+}
+
+.activity-panel__close:hover {
+  background: var(--mist);
+}
+
+.activity-panel__close:focus-visible {
+  outline: 2px solid var(--amber);
+  outline-offset: 2px;
+}
+
+.activity-panel__close-icon {
+  width: 1.125rem;
+  height: 1.125rem;
+}
+
+.activity-panel__search {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: center;
+  padding: 0.25rem 0.625rem;
+}
+
+.activity-panel__search-icon {
+  position: absolute;
+  left: 1.375rem;
+  width: 1.125rem;
+  height: 1.125rem;
+  color: var(--ink-soft);
+  pointer-events: none;
+}
+
+.activity-panel__input {
+  box-sizing: border-box;
+  width: 100%;
+  height: 2.75rem;
+  margin: 0;
+  padding: 0 1rem 0 2.375rem;
+  border: 2px solid var(--mist-deep);
+  border-radius: 1.375rem;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  /* Any smaller, and phones zoom the page in on focus. */
+  font-size: 1rem;
+}
+
+.activity-panel__input::placeholder {
+  color: var(--ink-soft);
+  opacity: 1;
+}
+
+.activity-panel__input:focus-visible {
+  border-color: transparent;
+  outline: 2px solid var(--amber);
+  outline-offset: -2px;
+}
+
+.activity-panel__empty {
+  margin: 1rem 0 0;
+  padding: 0 0.625rem;
+  color: var(--ink-soft);
+  font-size: 0.875rem;
+}
+
+.activity-panel__list {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 0 0.625rem 1rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.activity-panel__section-title {
+  margin: 0.875rem 0 0.375rem;
+  padding: 0 0.625rem;
+  color: var(--ink-soft);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.activity-panel__items {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.activity-panel__item {
+  border-radius: 1rem;
+  transition: background-color 0.2s;
+}
+
+.activity-panel__item:hover {
+  background: var(--mist);
+}
+
+.activity-panel__item--selected,
+.activity-panel__item--selected:hover {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.activity-panel__button {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  min-height: 3.5rem;
+  margin: 0;
+  padding: 0.5rem 0.625rem;
+  border: 0;
+  border-radius: 1rem;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.activity-panel__button:focus-visible {
+  outline: 2px solid var(--amber);
+  outline-offset: -2px;
+}
+
+.activity-panel__badge {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 0.875rem;
+  background: var(--amber);
+  color: var(--on-amber);
+}
+
+.activity-panel__badge-icon {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+.activity-panel__names {
+  display: block;
+  min-width: 0;
+}
+
+.activity-panel__name {
+  display: block;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.activity-panel__detail {
+  display: block;
+  color: var(--ink-soft);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: 1.5;
+}
+
+.activity-panel__when {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1.6;
+}
+
+.activity-panel__when-icon {
+  flex: none;
+  width: 0.9375rem;
+  height: 0.9375rem;
+  color: var(--amber);
+}
+
+.activity-panel__item--selected .activity-panel__detail {
+  color: inherit;
+  opacity: 0.82;
+}
+
+/* On a phone the sheet comes up from below, as tall as what is in it. */
+@media (max-width: 720px) {
+  .activity-panel {
+    height: auto;
+    max-height: 100%;
+    transform: translateY(2rem);
+  }
+
+  .activity-panel--open {
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .activity-panel,
+  .activity-panel--open {
+    transition: none;
+  }
+}
+
+/* The activities hop in one after another, and the chosen one's badge gives a wave. */
+.activity-panel--open .activity-panel__item {
+  animation: activity-panel-arrive 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) backwards;
+  animation-delay: calc(0.12s + var(--order) * 0.09s);
+}
+
+.activity-panel__item--selected .activity-panel__badge {
+  animation: activity-panel-wave 0.7s ease-in-out;
+}
+
+@keyframes activity-panel-arrive {
+  from {
+    opacity: 0;
+    translate: 1.5rem 0;
+    scale: 0.92;
+  }
+}
+
+@keyframes activity-panel-wave {
+  20% {
+    rotate: -14deg;
+    scale: 1.15;
+  }
+
+  45% {
+    rotate: 11deg;
+    scale: 1.15;
+  }
+
+  70% {
+    rotate: -6deg;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .activity-panel--open .activity-panel__item,
+  .activity-panel__item--selected .activity-panel__badge {
+    animation: none;
+  }
+}

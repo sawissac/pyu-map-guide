@@ -12,7 +12,7 @@ export function SportField() {
   const glass = useMemo(() => new THREE.MeshStandardMaterial({ color: '#e8eef0', emissive: '#dcebff', roughness: 0.4 }), [])
 
   useFrame(() => {
-    glass.emissiveIntensity = clayUniforms.uNight.value * 7
+    glass.emissiveIntensity = clayUniforms.uNight.value * (1 - clayUniforms.uLightsOut.value) * 7
   })
 
   useEffect(

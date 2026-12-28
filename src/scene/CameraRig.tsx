@@ -1,6 +1,6 @@
 import { OrbitControls } from '@react-three/drei'
 import { useFrame, useThree } from '@react-three/fiber'
-import { useEffect, useMemo, useRef, type ComponentRef } from 'react'
+import { useEffect, useImperativeHandle, useMemo, useRef, type ComponentRef, type Ref } from 'react'
 import * as THREE from 'three'
 import { clayUniforms } from '../lib/clayMaterial'
 import { character } from '../lib/character'
@@ -13,7 +13,7 @@ import { wallTop } from '../lib/obstacles'
 import { pushOf, watchMoveKeys } from '../lib/moveKeys'
 import { PANEL_ROOM, PHONE_WIDTH, WORLD_D, WORLD_W } from '../lib/space'
 import { subjectFor, type Subject } from '../lib/subjects'
-import type { View } from './view'
+import type { CameraHandle, View } from './view'
 
 type Pose = {
   target: THREE.Vector3
@@ -32,6 +32,7 @@ const FRAMING: Record<ShotId, [number, number]> = {
   // Leaves a margin for the floating title and buttons.
   above: [322, 226],
   route: [64, 44],
+  flat: [64, 44],
 }
 
 /** On a tall screen, crop into the sides and look down more, so the set fills the frame. */
@@ -40,14 +41,18 @@ const PORTRAIT_FRAMING: Record<ShotId, [number, number]> = {
   closeup: [40, 60],
   above: [208, 190],
   route: [44, 60],
+  flat: [44, 60],
 }
 /** How far west of the middle the main campus lies, in world units. A tall screen has no room for the east side too. */
 const MAIN_CAMPUS = 49
 const PORTRAIT_LIFT = 16
 /** Where the opening move ends: the height of the picture, in world units. The counter beside the FPS shows it. */
 const OPENING_SPAN = 88
-/** Farthest the camera may back off. */
+/** Farthest and nearest the camera may stand. */
 const MAX_DISTANCE = 720
+const MIN_DISTANCE = 48
+/** How long one press of a zoom button takes, in seconds. */
+const ZOOM_SECONDS = 0.4
 /** Sky a tall screen may show beside the map's edge, so the tag of a building near it fits. In world units. */
 const EDGE_ROOM = 24
 
@@ -70,6 +75,8 @@ export type RouteArea = { centre: THREE.Vector3; size: THREE.Vector3 }
 
 function poseFor(shotId: ShotId, subject: Subject | null, area: RouteArea | null, width: number, aspect: number): Pose {
   const shot = getShot(shotId)
+  // The flat map is framed as a route is, only from straight above.
+  const routed = shotId === 'route' || shotId === 'flat'
   const azimuth = (shotId === 'closeup' ? subject?.azimuth : undefined) ?? shot.azimuth
   const halfV = Math.tan(THREE.MathUtils.degToRad(verticalFov(shot.lens.focalLength, aspect)) / 2)
   const portrait = aspect < 1
@@ -82,13 +89,13 @@ function poseFor(shotId: ShotId, subject: Subject | null, area: RouteArea | null
     w *= portrait ? room / (1 - panelShare) : room
     h *= room
   }
-  if (shotId === 'route' && !area) {
+  if (routed && !area) {
     // Nothing to follow yet: the whole map beside the panel, or the main campus above a phone's sheet.
     // The near edge looks wider than the far one.
     w = width > PHONE_WIDTH ? (WORLD_W * 1.2) / (1 - panelShare) : PHONE_CAMPUS
     h = width > PHONE_WIDTH ? WORLD_D : 0
   }
-  if (shotId === 'route' && area) {
+  if (routed && area) {
     // Room around the line for its labels, and beside it for the panel.
     w = Math.max(w, area.size.x * 1.24 + 30) / (1 - panelShare)
     h = Math.max(h, area.size.z * Math.sin(THREE.MathUtils.degToRad(shot.elevation)) * 1.25 + 22)
@@ -110,11 +117,11 @@ function poseFor(shotId: ShotId, subject: Subject | null, area: RouteArea | null
     // Past the edge, the limit on the controls' target would twist the view.
     target.x = Math.min(x, WORLD_W / 2)
   }
-  if (shotId === 'route' && !area) {
+  if (routed && !area) {
     target.x = panelShare * distance * halfV * aspect
     if (width <= PHONE_WIDTH) target.set(-MAIN_CAMPUS - 24, 0, 14 + (PHONE_LIST_RISE * distance * halfV) / Math.sin(THREE.MathUtils.degToRad(shot.elevation)))
   }
-  if (shotId === 'route' && area) {
+  if (routed && area) {
     target.copy(area.centre)
     target.x += panelShare * distance * halfV * aspect
     if (width <= PHONE_WIDTH) target.z += (PHONE_ROUTE_RISE * distance * halfV) / Math.sin(THREE.MathUtils.degToRad(shot.elevation))
@@ -176,6 +183,9 @@ const DRAG_TOUCHES = {
   rotate: { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN },
   move: { ONE: THREE.TOUCH.PAN, TWO: THREE.TOUCH.DOLLY_ROTATE },
 }
+/** The flat map only slides and zooms, so that north stays up. */
+const FLAT_BUTTONS = { LEFT: THREE.MOUSE.PAN, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.PAN }
+const FLAT_TOUCHES = { ONE: THREE.TOUCH.PAN, TWO: THREE.TOUCH.DOLLY_PAN }
 
 /** How the map answers a drag. A finger's is short and quick, so it turns further and trails the hand less. */
 const HANDLING = {
@@ -255,6 +265,7 @@ function clearSpot(from: THREE.Vector3, azimuth: number, pitch: number, distance
 }
 
 type CameraRigProps = {
+  ref: Ref<CameraHandle>
   view: View
   shotId: ShotId
   buildingId: string | null
@@ -271,7 +282,7 @@ type CameraRigProps = {
   onReframe: () => void
 }
 
-export function CameraRig({ view, shotId, buildingId, area, dragMode, take, still, roaming, revealed, onReframe }: CameraRigProps) {
+export function CameraRig({ ref, view, shotId, buildingId, area, dragMode, take, still, roaming, revealed, onReframe }: CameraRigProps) {
   const camera = useThree((state) => state.camera) as THREE.PerspectiveCamera
   const size = useThree((state) => state.size)
   const invalidate = useThree((state) => state.invalidate)
@@ -295,7 +306,8 @@ export function CameraRig({ view, shotId, buildingId, area, dragMode, take, stil
   /** The camera on its way to its place behind the ball. */
   const follow = useRef<(Pose & { age: number }) | null>(null)
   /** What the camera answered last: the request, the size of the window, and whether the set could be seen. */
-  const answered = useRef({ take: -1, width: 0, height: 0, revealed: false })
+  const answered = useRef({ take: -1, shotId, width: 0, height: 0, revealed: false })
+  const flat = shotId === 'flat'
   const aspect = size.width / Math.max(1, size.height)
 
   const apply = useMemo(
@@ -315,6 +327,20 @@ export function CameraRig({ view, shotId, buildingId, area, dragMode, take, stil
     [camera, view],
   )
 
+  useImperativeHandle(
+    ref,
+    () => ({
+      zoomBy: (factor) => {
+        const from = readPose(camera, controls.current?.target ?? view.focus, view.lens)
+        const distance = THREE.MathUtils.clamp(from.distance / factor, MIN_DISTANCE, MAX_DISTANCE)
+        move.current = { from, to: { ...from, distance }, elapsed: 0, duration: still ? 1 / 1000 : ZOOM_SECONDS }
+        onReframe()
+        invalidate()
+      },
+    }),
+    [camera, invalidate, onReframe, still, view],
+  )
+
   useEffect(() => {
     scene.fog = new THREE.Fog(0, NO_HAZE, NO_HAZE * 2)
     return () => {
@@ -327,7 +353,8 @@ export function CameraRig({ view, shotId, buildingId, area, dragMode, take, stil
     const subject = subjectFor(buildingId)
     const asked = poseFor(shotId, subject, area, size.width, aspect)
     // Until a view is asked for. Not behind the loading screen, which needs the whole set in the picture.
-    const goal = take === 0 && revealed ? openingPose(asked, aspect) : asked
+    // The flat map always opens fitted, as it is there to be read as a whole.
+    const goal = take === 0 && revealed && shotId !== 'flat' ? openingPose(asked, aspect) : asked
     lens.current = goal.lens
     zone.current =
       shotId === 'closeup' && subject
@@ -335,9 +362,9 @@ export function CameraRig({ view, shotId, buildingId, area, dragMode, take, stil
         : null
     const last = answered.current
     // The loading screen lifting counts too, since the opening view is another than the one behind it.
-    const called = last.take !== take || last.revealed !== revealed
+    const called = last.take !== take || last.shotId !== shotId || last.revealed !== revealed
     const resized = !called && (last.width !== size.width || last.height !== size.height)
-    answered.current = { take, width: size.width, height: size.height, revealed }
+    answered.current = { take, shotId, width: size.width, height: size.height, revealed }
 
     if (!still && !opened.current && !revealed) {
       // Behind the loading screen, look at the whole set, so that all of it is loaded before anyone sees it.
@@ -447,7 +474,7 @@ export function CameraRig({ view, shotId, buildingId, area, dragMode, take, stil
 
   // Two fingers turn the map as they would a sheet of paper. The controls only follow the point between them.
   useEffect(() => {
-    if (roaming) return
+    if (roaming || flat) return
     const fingers = new Map<number, { x: number; y: number }>()
     let last = 0
     let twisted = 0
@@ -497,7 +524,7 @@ export function CameraRig({ view, shotId, buildingId, area, dragMode, take, stil
       window.removeEventListener('pointerup', lift)
       window.removeEventListener('pointercancel', lift)
     }
-  }, [camera, canvas, invalidate, roaming])
+  }, [camera, canvas, flat, invalidate, roaming])
 
   /** Keeps the camera behind the ball and a little above it. */
   const chase = (delta: number) => {
@@ -639,13 +666,14 @@ export function CameraRig({ view, shotId, buildingId, area, dragMode, take, stil
       ref={controls}
       makeDefault
       enabled={!roaming}
-      mouseButtons={DRAG_BUTTONS[dragMode]}
-      touches={DRAG_TOUCHES[dragMode]}
+      mouseButtons={flat ? FLAT_BUTTONS : DRAG_BUTTONS[dragMode]}
+      touches={flat ? FLAT_TOUCHES : DRAG_TOUCHES[dragMode]}
+      enableRotate={!flat}
       enableDamping
       {...HANDLING[HANDHELD || size.width <= PHONE_WIDTH ? 'finger' : 'mouse']}
       zoomSpeed={0.6}
       screenSpacePanning={false}
-      minDistance={48}
+      minDistance={MIN_DISTANCE}
       maxDistance={MAX_DISTANCE}
       minPolarAngle={0.005}
       maxPolarAngle={1.42}

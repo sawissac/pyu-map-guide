@@ -27,7 +27,7 @@ The character is drawn by `src/scene/Character.tsx` and moved by `src/lib/ballPh
 
 ## Directions
 
-The directions panel switches between the model and a flat 2D map. The flat map (`src/components/FlatMap.tsx`) draws the same data as SVG, north up, with the same labels, and the model stops drawing while it is covered. Its colours are the `--map-*` tokens in `src/index.css`.
+The directions panel switches between the model and a 2D map. The 2D map is the same desk seen from straight above, north up, with a flat drawing of the campus (`src/lib/paperMap.ts`) on the board in place of the model (`src/scene/Scenery.tsx`). The drawing is in the manner of a phone's street map, with flat building shapes and their names, and its colours for both themes are in `paperMap.ts`. It slides and zooms, but does not turn.
 
 ## Where things are
 
@@ -50,10 +50,13 @@ The directions panel switches between the model and a flat 2D map. The flat map 
 - **Change where people can walk:** directions follow the lines in `src/data/roads.ts`, except the highways. While someone chooses a start or destination, pressing a path picks the nearest point along it (`junctionNear`). Point names (A1, B4 and so on) are given out by `src/lib/routes.ts`, so they can shift when a road is added.
 - **Move with the keyboard:** the arrow keys or W, A, S and D slide the map. `src/lib/moveKeys.ts` lists the keys, and `KEY_SPEED` in `src/scene/CameraRig.tsx` sets how fast.
 - **Change the opening zoom:** `OPENING_SPAN` in `src/scene/CameraRig.tsx`, 88 now. It is where the zoom-out ends when the page opens, in the same measure as the zoom beside the frame counter.
+- **Change when the building lights go out:** the windows and court floodlights are dark from 7 p.m. to 6 a.m. Chiang Mai time, in both themes (`src/lib/buildingLights.ts`). Street lamps stay on.
 - **Change the frame rate:** `MAX_FPS` in `src/lib/frameRate.ts`, 30 now. In development, a counter under the title shows the frames drawn each second. Beside it is the zoom: the height of the picture in world units, smaller when closer, the same measure as `GONE_AT` below. The built site leaves both out. On a device that cannot keep up, `src/scene/SpeedGuard.tsx` lowers the picture's resolution step by step. Tablets and phones (`HANDHELD`) warm up, so they get fewer pixels, smaller shadow maps, and fewer frames while nobody touches the map. `MAX_DPR` beside it sets the sharpest picture. A window that is not in use stops drawing after a few seconds (`src/scene/AnimationClock.tsx`).
 - **Change the trees, bushes and props:** `src/lib/planting.ts` says what goes where. Bushes and props stay within `PROP_REACH` of a campus building, except the street lamps. The models are in `src/lib/treeModels.ts`, `src/lib/bushModels.ts` and `src/lib/propModels.ts`. Leaves only show on them up close: `LEAVES_UP_TO` in `src/lib/leafTexture.ts`, 40 now, in the same measure as the zoom.
 - **Birds:** `src/lib/birds.ts` sets the three kinds, where their flocks circle and where they stand.
 - **Gates, songthaew stops and cash machines:** `src/lib/amenities.ts`. Where the stops stand is a guess.
+- **Building details:** pick a building and press Details over it: description, floors, the rooms of each floor, with a search by room number. Add to it in `src/data/buildingDetails.ts`. The Pentecost Building's rooms there are a made-up sample.
+- **Add an activity:** add it to `ACTIVITIES` in `src/data/activities.ts`, It is listed in the Activity sidebar under its building, with its room, date and hours. Pressing it there flies to its building and leaves its marker alone on the map, with an Activity chip on top, while the sidebar is open.
 - **Search:** the Buildings sidebar finds places by name, code or description.
 - **Road curves:** `src/lib/smoothRoads.ts` rounds the bends of the traced roads.
 - **Bridges:** `src/lib/bridges.ts` puts a bridge wherever a road or footpath in `roads.ts` crosses water: stone under roads, wood under footpaths.

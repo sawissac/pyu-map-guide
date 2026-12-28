@@ -1,6 +1,6 @@
 import type { Lens } from './lens'
 
-export type ShotId = 'campus' | 'closeup' | 'above' | 'route'
+export type ShotId = 'campus' | 'closeup' | 'above' | 'route' | 'flat'
 
 /** What dragging does: turn the camera around the map, or slide along it. */
 export type DragMode = 'rotate' | 'move'
@@ -45,6 +45,15 @@ export const SHOTS: Shot[] = [
     lens: { focalLength: 50, tStop: 11, iso: 100, shutter: 1 / 48, diffusion: 0.24, exposure: 1.3, tilt: 0 },
     azimuth: 0,
     elevation: 56,
+  },
+  {
+    id: 'flat',
+    label: '2D map',
+    // Straight down and north up, sharp all over, over the drawn map.
+    // No film speed, so no grain over the drawing.
+    lens: { focalLength: 50, tStop: 16, iso: 0, shutter: 0, diffusion: 0, exposure: 1, tilt: 0 },
+    azimuth: 0,
+    elevation: 89.5,
   },
 ]
 

@@ -21,7 +21,7 @@ export type LandmarkUse =
   | 'library'
   | 'computing'
   | 'shop'
-  | 'academic'
+  | 'office'
   | 'hall'
   | 'president'
   | 'science'
@@ -66,7 +66,7 @@ export const CAMPUS_BUILDINGS: Landmark[] = [
   { id: 'pete-cafe', name: 'Pete Cafe', detail: 'Coffee shop', localName: 'Pete Cafe', use: 'shop', footprints: ['pete'], roofColor: '#9a5a48', azimuth: -25 },
   { id: 'canteen', name: 'Canteen', detail: 'University canteen', localName: 'โรงอาหาร', use: 'shop', footprints: ['b119'], roofColor: '#a8665a', azimuth: 65 },
   { id: 'boonnak-shop', name: 'Boonnak Shop', detail: 'Campus shop', localName: 'บุนนาคช็อป', use: 'shop', footprints: ['b56'], roofColor: '#b0763c' },
-  { id: 'panyajarn', name: 'Panyajarn', detail: 'Panyajarn Building', localName: 'อาคารปัญญาจารย์', use: 'academic', footprints: ['b49'], roofColor: '#a58a45', azimuth: 158 },
+  { id: 'panyajarn', name: 'Panyajarn', detail: 'Panyajarn Building', localName: 'อาคารปัญญาจารย์', use: 'office', footprints: ['b49'], roofColor: '#a58a45', azimuth: 158 },
   { id: 'pg', code: 'PG', name: 'Office of the President', detail: 'Patomgarn Building', localName: 'อาคารปฐมกาล', use: 'president', footprints: ['b58'], roofColor: '#93884a', azimuth: -112 },
   { id: 'ch', code: 'CH', name: 'Chaloem Prakiat', detail: 'Chaloem Prakiat Building', localName: 'อาคารเฉลิมพระเกียรติ', use: 'hall', footprints: ['b59'], roofColor: '#b9673c', azimuth: 158 },
   { id: 'cp', code: 'CP', name: 'Science and Technology', detail: 'Chumpon Building', localName: 'อาคารชุมพล', use: 'science', footprints: ['b122'], roofColor: '#b9673c', azimuth: 158 },

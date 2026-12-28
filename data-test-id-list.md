@@ -48,11 +48,9 @@ One line per id: `<testid>` — Component / element.
 - `route-panel-result-content` — RoutePanel / time, distance and steps
 - `route-panel-step-list` — RoutePanel / list of steps
 - `route-panel-clear-button` — RoutePanel / clears the route
-- `route-panel-map-<3d|2d>-button` — RoutePanel / shows the walk on the model or on the flat map
+- `route-panel-map-<3d|2d>-button` — RoutePanel / shows the walk on the model or on the 2D map
 
-## FlatMap
-- `flat-map-content` — FlatMap / the flat map, which takes drags and presses
-- `flat-map-route-content` — FlatMap / the drawn route
+## App, 2D map
 - `flat-map-zoom-in-button` — App / brings the flat map nearer
 - `flat-map-zoom-out-button` — App / takes the flat map farther off
 
@@ -98,3 +96,26 @@ Ids come from the caller.
 
 ## App (character)
 - `app-character-button` — App / explore button, puts the ball or bird on the map
+
+## ActivityPanel
+- `activity-panel-content` — ActivityPanel / the sidebar
+- `activity-panel-close-button` — ActivityPanel / closes the sidebar
+- `activity-panel-search-input` — ActivityPanel / searches the activities
+- `activity-panel-empty-message` — ActivityPanel / nothing matches the search
+- `activity-panel-list` — ActivityPanel / the list
+- `activity-panel-item-<id>` — ActivityPanel / one activity, flies to its building
+
+## Activity buttons elsewhere
+- `activity-panel-open-button` — App / opens the Activity sidebar
+- `building-marker-activity-button-<id>` — BuildingMarker / the Activity chip over a building
+
+## BuildingDetails
+- `building-details-content` — BuildingDetails / the pop-up
+- `building-details-close-button` — BuildingDetails / closes it
+- `building-details-floor-button-<n>` — BuildingDetails / shows floor n
+- `floor-plan-room-list` — FloorPlan / the rooms of the floor
+- `floor-plan-room-item-<name>` — FloorPlan / one room
+- `floor-plan-room-input` — FloorPlan / the room number to find
+- `floor-plan-find-button` — FloorPlan / finds that room
+- `floor-plan-result-message` — FloorPlan / what the search came to
+- `building-marker-details-button-<id>` — BuildingMarker / opens the pop-up
