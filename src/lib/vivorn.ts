@@ -2,13 +2,12 @@ import * as THREE from 'three'
 import { VIVORN, VIVORN_HALL, VIVORN_SHED } from '../data/campus'
 import { VIVORN_HALL_OUTLINE, VIVORN_OUTLINE } from '../data/outlinesVivorn'
 import type { MapPoint } from '../data/types'
-import { panels } from './arena'
 import { PAINT, Side, Site, boards, eavesAround, outlineOf, type Point, type Roof, type Sign } from './facade'
-import { Model, V } from './model'
+import { Model } from './model'
 
 /*
  * The Vivorn (VV) Building: a long wing along the road that bends at an open hall of columns into a shorter wing, both
- * of red brick between white concrete bands, under one wide roof with solar panels. After pictures from the road and
+ * of red brick between white concrete bands, under one wide roof. After pictures from the road and
  * from above on Google Maps, looked at for reference only. The backs, the round hall behind and the shed are a guess.
  *
  * x runs along the long wing and z out of its back. Positions are in reference pixels from `VIVORN.centre`, and heights
@@ -31,13 +30,11 @@ const CONCRETE = new THREE.Color('#aaa69e')
 const BLUE = new THREE.Color('#2f62b0')
 const FASCIA = new THREE.Color('#b7a074')
 
-/** Half the width of a wing, and half that of its roof in world units. */
+/** Half the width of a wing. */
 const WIDE = 19
-const SPAN = WIDE * PX + OVER
-/** Where the middle of the long wing starts, where it bends, and how far the other wing runs from there. */
+/** Where the middle of the long wing starts. */
 const START = -161
-const BEND = -11
-const RUN = 90
+/** Both parts of a step along the other wing, which runs at 45 degrees. */
 const DIAGONAL = Math.SQRT1_2
 
 const ROOF: Roof = { edge: eavesAround(VIVORN_OUTLINE.map(([x, z]): Point => [x * PX, z * PX]), OVER), eaves: EAVES, slope: SLOPE }
@@ -174,21 +171,6 @@ function porch(model: Model) {
   door.panel(-door.half, door.half, 0.74, 0.96, 0.08, BLUE)
 }
 
-/** Solar panels on both slopes of both wings. */
-function solar(model: Model) {
-  /** A spot on the roof, so far along a wing and out from its ridge. */
-  const long = (x: number, z: number) => V(x, EAVES + (SPAN - Math.abs(z)) * SLOPE, z)
-  const short = (run: number, out: number) =>
-    V(BEND * PX + (run + out) * DIAGONAL, EAVES + (SPAN - Math.abs(out)) * SLOPE, (run - out) * DIAGONAL)
-  const [start, bend, end] = [START * PX - OVER, BEND * PX, RUN * PX + OVER]
-  /** How much farther the eaves of the outer side reach at the bend, and how much shorter those of the inner side. */
-  const mitre = SPAN * Math.tan(Math.PI / 8)
-  for (const s of [-1, 1]) {
-    panels(model, [long(start + SPAN, 0), long(start, s * SPAN), long(bend - s * mitre, s * SPAN), long(bend, 0)])
-    panels(model, [short(0, 0), short(-s * mitre, -s * SPAN), short(end, -s * SPAN), short(end - SPAN, 0)])
-  }
-}
-
 /** The whole building. `id` is what the shader highlights it by. */
 export function createVivorn(tiles: THREE.Color, id: number): THREE.BufferGeometry {
   const model = new Model(id)
@@ -196,7 +178,6 @@ export function createVivorn(tiles: THREE.Color, id: number): THREE.BufferGeomet
   front(model)
   backs(model)
   porch(model)
-  solar(model)
   boards(model, ROOF, PAINT.timber, 0.07)
   return SITE.finish(model, [ROOF], tiles, id)
 }

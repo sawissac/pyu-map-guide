@@ -151,6 +151,12 @@ export function gable(side: Side, u: number, { eaves, slope }: Roof, tiles: THRE
   const tip = head + half * pitch
   const outwards = side.at(0, 0, 1).sub(side.at(0, 0, 0))
   const along = side.at(1, 0, 0).sub(side.at(0, 0, 0))
+  // Where it stands on the roof, so that nothing else is put there.
+  const [wide, back] = [half + 0.12, meets(tip + rise)]
+  model.raised.push([[-wide, front], [wide, front], [wide, back], [-wide, back]].map(([across, out]) => {
+    const p = side.at(u + across, 0, out)
+    return [p.x, p.z]
+  }))
   const face = (corners: [number, number][], color: THREE.Color, before: number) =>
     model.flat(corners.map(([across, y]) => side.at(u + across, y, d + before)), outwards, color)
   face([[-half, foot], [half, foot], [half, head], [0, tip], [-half, head]], color, 0)
@@ -208,13 +214,27 @@ export class Site {
     return new Side(model, from, to, [dz / length, -dx / length], seed, [turns(before, from, to), turns(from, to, after)])
   }
 
-  private plan({ edge, slope }: Roof) {
+  /** Working out a roof takes a while, and its height is asked for many times over. */
+  private readonly plans = new Map<Roof, ReturnType<typeof roofPlan>>()
+
+  private plan(roof: Roof) {
+    const known = this.plans.get(roof)
+    if (known) return known
+    const { edge, slope } = roof
     const outline = edge.map(([x, z]) => {
       const p = this.point(x, 0, z)
       return new THREE.Vector2(p.x, -p.z)
     })
     if (THREE.ShapeUtils.isClockWise(outline)) outline.reverse()
-    return { ...roofPlan(outline), slope }
+    const plan = { ...roofPlan(outline), slope }
+    this.plans.set(roof, plan)
+    return plan
+  }
+
+  /** Height of one roof over a spot of the building. */
+  heightAt(roof: Roof, x: number, z: number) {
+    const p = this.point(x, 0, z)
+    return roof.eaves + roofRise(this.plan(roof), new THREE.Vector2(p.x, -p.z))
   }
 
   /** Height of the roofs over a point on the map. */

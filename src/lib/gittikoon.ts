@@ -3,6 +3,7 @@ import { GITTIKOON } from '../data/campus'
 import type { MapPoint } from '../data/types'
 import { PAINT, Side, Site, boards, eavesAround, outlineOf, type Point, type Roof, type Sign } from './facade'
 import { Model, V } from './model'
+import { solar } from './solar'
 
 /*
  * The Gittikoon (GK) Building: two storeys of open galleries, a ramp along the front, and wide steps up between its two
@@ -140,6 +141,8 @@ export function createGittikoon(tiles: THREE.Color, id: number): THREE.BufferGeo
   steps(model)
   // The board that the name stands on.
   slab(model, [-3, -35.1, 17, -34], 1.33, 1.91, PAINT.white)
+  // Panels at the west end of the west wing.
+  solar(model, SITE, ROOFS[1], ROOFS, [[-8.9, -1.3, -5.2, 1.5, 'north']])
   for (const roof of ROOFS) boards(model, roof, PAINT.timber, 0.07)
   return SITE.finish(model, ROOFS, tiles, id)
 }

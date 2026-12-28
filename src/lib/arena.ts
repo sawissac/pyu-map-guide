@@ -33,8 +33,8 @@ const SOFFIT = new THREE.Color('#5a524a')
 const STEEL = new THREE.Color('#5e5450')
 const DARK = new THREE.Color('#2b2a2c')
 /** A solar panel: blue glass in a silver frame, with silver strips across it. */
-const GLASS = [new THREE.Color('#1f4f8f'), new THREE.Color('#27619f')]
-const SILVER = new THREE.Color('#ccd6e0')
+export const GLASS = [new THREE.Color('#1f4f8f'), new THREE.Color('#27619f')]
+export const SILVER = new THREE.Color('#ccd6e0')
 const BOARD = new THREE.Color('#9a6346')
 const CONCRETE = new THREE.Color('#aaa69e')
 const BANNER = new THREE.Color('#d6e4ee')
@@ -97,7 +97,7 @@ function slopeThrough(a: THREE.Vector3, b: THREE.Vector3, c: THREE.Vector3) {
  * One rectangle of solar panels on a slope, the largest that fits inside its edges with room to walk around it. Its rows
  * run across `facing`, which is down the slope unless another way is given.
  */
-export function panels(model: Model, corners: THREE.Vector3[], facing?: THREE.Vector3) {
+function panels(model: Model, corners: THREE.Vector3[], facing?: THREE.Vector3) {
   const { height, down: fall } = slopeThrough(corners[0], corners[1], corners[2])
   const down = facing ?? fall
   const across = V(-down.z, 0, down.x)

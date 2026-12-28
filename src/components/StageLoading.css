@@ -20,6 +20,13 @@
   pointer-events: none;
 }
 
+/* Out of sight, it would go on animating for as long as the map is open. */
+.stage-loading--done .stage-loading__fold,
+.stage-loading--done .stage-loading__pin,
+.stage-loading--done .stage-loading__drop {
+  animation-play-state: paused;
+}
+
 .stage-loading__middle {
   display: grid;
   justify-items: center;

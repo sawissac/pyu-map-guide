@@ -14,6 +14,8 @@ export class Model {
   private readonly wall: number[] = []
   private readonly turn = new THREE.Matrix4()
   private readonly id: number
+  /** Ground under the small gables that stand up from the roofs, as outlines in the model's own x and z. */
+  readonly raised: [number, number][][] = []
 
   constructor(id: number) {
     this.id = id
