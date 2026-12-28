@@ -7,7 +7,6 @@ One line per id: `<testid>` — Component / element.
 
 ## App
 - `app-map-credit-link` — App / OpenStreetMap credit link
-- `app-github-link` — App / link to the code on GitHub
 - `app-theme-button` — App / light or dark mode
 
 ## BuildingPanel

@@ -1,7 +1,6 @@
 import {
   IconArrowsMove,
   IconArrowUpRight,
-  IconBrandGithub,
   IconBuildings,
   IconMap2,
   IconMoon,
@@ -62,9 +61,6 @@ const narrowQuery = window.matchMedia('(max-width: 720px)')
 
 /** The frame counter is for checking speed while developing. The built site leaves it out. */
 const SHOWS_FPS = import.meta.env.DEV
-
-/** Where the app's code is kept. */
-const SOURCE_URL = 'https://github.com/sawissac/pyu-map-guide'
 
 /** Wide enough for the whole map beside an open panel. */
 const roomyQuery = window.matchMedia('(min-width: 1080px) and (orientation: landscape)')
@@ -376,23 +372,16 @@ export default function App() {
                     </span>
                     <span className="app__tagline">{CAMPUS_NAME.tagline}</span>
                   </h1>
-                  <div className="app__credits">
-                    <a className="app__credit" href={SOURCE_URL} target="_blank" rel="noreferrer" data-testid="app-github-link">
-                      <IconBrandGithub className="app__credit-logo" stroke={2} aria-hidden="true" />
-                      GitHub
-                      <IconArrowUpRight className="app__credit-arrow" stroke={2} aria-hidden="true" />
-                    </a>
-                    <a
-                      className="app__credit"
-                      href="https://www.openstreetmap.org/copyright"
-                      target="_blank"
-                      rel="noreferrer"
-                      data-testid="app-map-credit-link"
-                    >
-                      © OpenStreetMap
-                      <IconArrowUpRight className="app__credit-arrow" stroke={2} aria-hidden="true" />
-                    </a>
-                  </div>
+                  <a
+                    className="app__credit"
+                    href="https://www.openstreetmap.org/copyright"
+                    target="_blank"
+                    rel="noreferrer"
+                    data-testid="app-map-credit-link"
+                  >
+                    © OpenStreetMap
+                    <IconArrowUpRight className="app__credit-arrow" stroke={2} aria-hidden="true" />
+                  </a>
                   {SHOWS_FPS && <FpsCounter />}
                 </div>
 
