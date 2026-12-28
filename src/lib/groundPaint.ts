@@ -168,8 +168,8 @@ function drawTrack(ctx: CanvasRenderingContext2D) {
 function drawCourt(ctx: CanvasRenderingContext2D, { id, corner, size, count }: Court) {
   const [x, y] = corner
   const [w, h] = size
-  const apron = { basketball: '#3f7f8c', volleyball: '#4d8f6a', petanque: '#8b6a45' }[id]
-  const inner = { basketball: '#c8604a', volleyball: '#e0a24c', petanque: '#cdb78f' }[id]
+  const apron = { basketball: '#3f7f8c', volleyball: '#4d8f6a' }[id]
+  const inner = { basketball: '#c8604a', volleyball: '#e0a24c' }[id]
   ctx.fillStyle = apron
   ctx.fillRect(x, y, w, h)
   ctx.strokeStyle = '#fff6ee'
@@ -198,7 +198,7 @@ function drawCourt(ctx: CanvasRenderingContext2D, { id, corner, size, count }: C
         ctx.arc(cx, base + into * 4, 16.5, into > 0 ? 0 : Math.PI, into > 0 ? Math.PI : Math.PI * 2)
         ctx.stroke()
       }
-    } else if (id === 'volleyball') {
+    } else {
       // Three courts of 18 by 9 metres, one below the other.
       const [cw, ch] = [48, 24]
       const cy = y + (h / count) * (i + 0.5)
@@ -210,10 +210,6 @@ function drawCourt(ctx: CanvasRenderingContext2D, { id, corner, size, count }: C
         trace(ctx, [[cx + line, cy - ch / 2], [cx + line, cy + ch / 2]])
         ctx.stroke()
       }
-    } else {
-      const lane = (w - 4) / count
-      ctx.fillStyle = inner
-      ctx.fillRect(x + 2 + lane * i + 0.8, y + 3, lane - 1.6, h - 6)
     }
   }
 }

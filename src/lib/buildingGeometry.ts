@@ -3,12 +3,12 @@ import { mergeGeometries, toCreasedNormals } from 'three/addons/utils/BufferGeom
 import { LANDMARKS } from '../data/campus'
 import type { MapPoint } from '../data/types'
 import { joinParts, type Parts } from './culling'
+import { CORNER, DOORS, WINDOW_PITCH, type Door } from './entrances'
 import { BUILDINGS, isTiled, type PlainBuilding } from './plainBuildings'
-import { SURFACE, createChimney, createCross, createRoof, roofPlan, roofRise } from './roofGeometry'
+import { SURFACE, createCross, createRoof, roofPlan, roofRise } from './roofGeometry'
 import { SCALE, clipToMap, mulberry32, toWorld } from './space'
 
 const STOREY = 1.12
-const WINDOW_PITCH = 1.55
 
 const TONES = {
   stone: new THREE.Color('#d5d9dc'),
@@ -23,9 +23,6 @@ const NOT_CAMPUS = 999
 const SLATE = new THREE.Color('#5b6164')
 /** Boards under the eaves. */
 const TIMBER = new THREE.Color('#a8663a')
-const NO_CHIMNEY = ['store', 'chapel', 'arena']
-/** One chimney per landmark, on its main wing. */
-const CHIMNEYS = new Set(LANDMARKS.filter((b) => !NO_CHIMNEY.includes(b.use)).map((b) => b.footprints[0]))
 /** Buildings with a cross on the peak of the roof. */
 const CROSSES = new Set(LANDMARKS.filter((b) => b.use === 'chapel').map((b) => b.footprints[0]))
 
@@ -125,7 +122,6 @@ function walls(outline: THREE.Vector2[], height: number, seed: number, id: numbe
 
 type Shell = {
   /** Outline in shape space, counter-clockwise. */
-  raw: THREE.Vector2[]
   outline: THREE.Vector2[]
   /** Outline of the roof, eaves included. */
   eaves: THREE.Vector2[]
@@ -147,10 +143,8 @@ function toShape(points: MapPoint[]) {
 function shellOf(building: PlainBuilding): Shell | null {
   const footprint = clipToMap(building.points)
   if (footprint.length < 3) return null
-  const raw = toShape(footprint)
   return {
-    raw,
-    outline: roundCorners(raw, 0.32),
+    outline: roundCorners(toShape(footprint), CORNER),
     eaves: toShape(building.roofPoints),
     height: building.height * SCALE,
     tiled: isTiled(building),
@@ -175,6 +169,39 @@ const STORE_BANDS = [
   { color: new THREE.Color('#d8453a'), depth: 0.13 },
 ]
 
+const FRAME = new THREE.Color('#efe4cf')
+const DOOR = new THREE.Color('#7d4a2b')
+const DOOR_SEAM = new THREE.Color('#4c2c19')
+const BRASS = new THREE.Color('#d9a94a')
+const STEP = new THREE.Color('#b9b1a2')
+
+/** A door in its frame, with a step before it and a small roof above. Campus buildings have wide ones, with two leaves. */
+function createDoor({ at, along, out }: Door, height: number, seed: number, id: number): THREE.BufferGeometry[] {
+  const wide = id !== NOT_CAMPUS
+  const high = Math.min(0.96, height * 0.66)
+  const width = wide ? 1.0 : 0.78
+  const [x, z] = toWorld(at)
+  const stand = new THREE.Matrix4().makeBasis(
+    new THREE.Vector3(along[0], 0, along[1]),
+    new THREE.Vector3(0, 1, 0),
+    new THREE.Vector3(out[0], 0, out[1]),
+  )
+  // The basis has to be right-handed, or the faces turn inside out.
+  if (stand.determinant() < 0) stand.scale(new THREE.Vector3(-1, 1, 1))
+  stand.setPosition(x, 0, z)
+  /** A block standing on `y`, from the wall out to `reach`. */
+  const part = (across: number, y: number, w: number, h: number, reach: number, color: THREE.Color) =>
+    paint(new THREE.BoxGeometry(w, h, reach + 0.1).translate(across, y + h / 2, (reach - 0.1) / 2).applyMatrix4(stand), color, seed, id)
+  return [
+    part(0, 0, width + 0.12, high + 0.08, 0.2, FRAME),
+    part(0, 0.08, width - 0.1, high - 0.08, 0.225, DOOR),
+    ...(wide ? [part(0, 0.08, 0.035, high - 0.08, 0.235, DOOR_SEAM)] : []),
+    ...(wide ? [-0.09, 0.09] : [width * 0.28]).map((across) => part(across, high * 0.44, 0.04, 0.13, 0.26, BRASS)),
+    part(0, 0, width + 0.3, 0.08, 0.52, STEP),
+    part(0, high + 0.08, width + 0.36, 0.07, 0.5, TIMBER),
+  ]
+}
+
 type Built = {
   /** Clay slabs and walls, whose edges get softened. */
   soft: THREE.BufferGeometry[]
@@ -188,12 +215,13 @@ function buildOne(building: PlainBuilding, order: number): Built {
   const id = CAMPUS_INDEX.get(building.id) ?? NOT_CAMPUS
   const shell = shellOf(building)
   if (!shell) return { soft: [], crisp: [] }
-  const { raw, outline, eaves: roof, height, tiled } = shell
+  const { outline, eaves: roof, height, tiled } = shell
   const landmark = LANDMARKS[id]
   const tone = TONES[building.tone].clone().multiplyScalar(0.9 + random() * 0.16)
   const soft = [
     paint(slab(outline, -0.05, 0.42, 0.16, 0.1), tone.clone().multiplyScalar(0.6), seed, id),
     paint(walls(outline, height - 0.2, seed, id), tone, seed, id),
+    ...DOORS.filter((door) => door.building === building.id).flatMap((door) => createDoor(door, height, seed, id)),
   ]
 
   if (!tiled) {
@@ -217,17 +245,6 @@ function buildOne(building: PlainBuilding, order: number): Built {
   soft.push(paint(slab(plan.outline, eaves - 0.4, 0.36, -0.05, 0.04), TIMBER, seed, id, SURFACE.timber))
   const crisp = [createRoof(plan, eaves, { tiles, id })]
 
-  if (CHIMNEYS.has(building.id)) {
-    // Halfway up the slope behind the longest wall.
-    const sides = raw.map((a, i) => ({ a, b: raw[(i + 1) % raw.length] }))
-    const { a, b } = sides.reduce((best, side) => (side.a.distanceTo(side.b) > best.a.distanceTo(best.b) ? side : best))
-    const along = b.clone().sub(a).normalize()
-    const inward = new THREE.Vector2(-along.y, along.x)
-    const spots = [1.6, 2.4, 3.2, 4].map((depth) => a.clone().lerp(b, 0.7).addScaledVector(inward, depth))
-    const at = spots.reduce((best, p) => (roofRise(plan, p) > roofRise(plan, best) + 0.05 ? p : best))
-    const rise = roofRise(plan, at)
-    if (rise > 0.5) crisp.push(createChimney(at, eaves + rise - 0.9, eaves + rise + 1.35, along.angle(), id))
-  }
   if (CROSSES.has(building.id)) {
     const peak = roof.reduce((sum, p) => sum.add(p), new THREE.Vector2()).divideScalar(roof.length)
     const top = eaves + roofRise(plan, peak)

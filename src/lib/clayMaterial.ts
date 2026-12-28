@@ -157,9 +157,6 @@ const FRAGMENT_COLOR = /* glsl */ `
     clayGloss = wet * 0.8;
     clayWater = wet;
     diffuseColor.rgb = base;
-    // Lamplight pooling along the roads after dark.
-    float lamps = pow(0.5 + 0.5 * sin(gp.x * 0.52 + sin(gp.y * 0.31) * 1.4) * sin(gp.y * 0.47 + 1.0), 3.0);
-    clayGlow += uNight * vec3(1.0, 0.52, 0.20) * 0.20 * lamps * (1.0 - smoothstep(-0.4, 1.5, fd.x)) * smoothstep(0.0, 0.3, fd.z);
 
     // Contact shade where buildings and banks meet the ground.
     clayOcclusion *= mix(0.55, 1.0, smoothstep(-0.1, 1.7, fd.w));
@@ -246,16 +243,7 @@ const FRAGMENT_COLOR = /* glsl */ `
     float du = (tileRelief(t + e) - tileRelief(t - e)) / (2.0 * e.x);
     float dv = (tileRelief(t + e.yx) - tileRelief(t - e.yx)) / (2.0 * e.x);
     clayRelief += (vec3(across.x, 0.0, across.y) * clamp(du, -1.6, 1.6) + vec3(down.x, 0.0, down.y) * clamp(dv, -1.4, 0.5)) * seen * 0.4;
-  } else if (vWall.x < -2.5 && vWall.x > -3.5) {
-    // Bricks. vWall.yz runs along the wall.
-    vec2 b = vec2(dot(vClayPos.xz, vWall.yz) / 0.42, vClayPos.y / 0.17);
-    b.x += mod(floor(b.y), 2.0) * 0.5;
-    vec2 f = min(fract(b), 1.0 - fract(b)) * vec2(0.42, 0.17);
-    float joint = 1.0 - smoothstep(0.012, 0.032, min(f.x, f.y));
-    float shown = 1.0 - smoothstep(0.08, 0.2, fwidth(vClayPos.y));
-    diffuseColor.rgb *= mix(1.0, mix(0.72, 1.2, clayHash(vec3(floor(b), 2.0))), shown);
-    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.50, 0.45, 0.40), joint * shown * 0.8);
-  } else if (vWall.x < -3.5) {
+  } else if (vWall.x < -2.5) {
     // Boards under the eaves, grain along their length.
     diffuseColor.rgb *= mix(0.74, 1.12, clayNoise(vClayPos * vec3(0.7, 11.0, 0.7) + 5.0).x);
   }

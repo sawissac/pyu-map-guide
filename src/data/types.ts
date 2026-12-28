@@ -17,6 +17,8 @@ export type Road = {
   kind: RoadKind
   width: number
   points: MapPoint[]
+  /** Added after the junctions got their names. Its own come last, so that the others keep theirs. */
+  late?: boolean
 }
 
 export type Waterway = {

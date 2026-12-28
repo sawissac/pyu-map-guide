@@ -376,6 +376,23 @@ export default function App() {
                     </span>
                     <span className="app__tagline">{CAMPUS_NAME.tagline}</span>
                   </h1>
+                  <div className="app__credits">
+                    <a className="app__credit" href={SOURCE_URL} target="_blank" rel="noreferrer" data-testid="app-github-link">
+                      <IconBrandGithub className="app__credit-logo" stroke={2} aria-hidden="true" />
+                      GitHub
+                      <IconArrowUpRight className="app__credit-arrow" stroke={2} aria-hidden="true" />
+                    </a>
+                    <a
+                      className="app__credit"
+                      href="https://www.openstreetmap.org/copyright"
+                      target="_blank"
+                      rel="noreferrer"
+                      data-testid="app-map-credit-link"
+                    >
+                      © OpenStreetMap
+                      <IconArrowUpRight className="app__credit-arrow" stroke={2} aria-hidden="true" />
+                    </a>
+                  </div>
                   {SHOWS_FPS && <FpsCounter />}
                 </div>
 
@@ -387,23 +404,6 @@ export default function App() {
                     onPick={pickShot}
                     testId="shot-picker"
                   />
-                </div>
-                <div className="app__credits">
-                  <a className="app__credit" href={SOURCE_URL} target="_blank" rel="noreferrer" data-testid="app-github-link">
-                    <IconBrandGithub className="app__credit-logo" stroke={2} aria-hidden="true" />
-                    GitHub
-                    <IconArrowUpRight className="app__credit-arrow" stroke={2} aria-hidden="true" />
-                  </a>
-                  <a
-                    className="app__credit"
-                    href="https://www.openstreetmap.org/copyright"
-                    target="_blank"
-                    rel="noreferrer"
-                    data-testid="app-map-credit-link"
-                  >
-                    © OpenStreetMap contributors
-                    <IconArrowUpRight className="app__credit-arrow" stroke={2} aria-hidden="true" />
-                  </a>
                 </div>
 
                 <div className="app__sheet app__sheet--buildings">

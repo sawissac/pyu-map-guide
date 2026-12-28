@@ -51,7 +51,7 @@ function segmentDistance(px: number, py: number, a: MapPoint, b: MapPoint) {
   return Math.hypot(px - a[0] - dx * t, py - a[1] - dy * t)
 }
 
-function bakeLine(points: MapPoint[], width: number, channel: number) {
+function bakeLine(points: MapPoint[], width: number, write: (index: number, distance: number) => void) {
   for (let i = 1; i < points.length; i++) {
     const a = points[i - 1]
     const b = points[i]
@@ -61,9 +61,7 @@ function bakeLine(points: MapPoint[], width: number, channel: number) {
       Math.max(a[0], b[0]) + width,
       Math.max(a[1], b[1]) + width,
       (index, x, y) => {
-        const d = (segmentDistance(x, y, a, b) - width / 2) * SCALE
-        const slot = index * CHANNELS + channel
-        if (d < field[slot]) field[slot] = d
+        write(index, (segmentDistance(x, y, a, b) - width / 2) * SCALE)
       },
     )
   }
@@ -81,21 +79,20 @@ function bakePolygon(points: MapPoint[], write: (index: number, distance: number
   })
 }
 
-for (const road of ROADS) {
-  bakeLine(road.points, road.width, road.kind === 'service' || road.kind === 'path' ? LANE : ROAD)
+const intoField = (channel: number) => (index: number, d: number) => {
+  const slot = index * CHANNELS + channel
+  if (d < field[slot]) field[slot] = d
 }
-for (const water of WATERWAYS) bakeLine(water.points, water.width, WATER)
+
+for (const road of ROADS) {
+  bakeLine(road.points, road.width, intoField(road.kind === 'service' || road.kind === 'path' ? LANE : ROAD))
+}
+for (const water of WATERWAYS) bakeLine(water.points, water.width, intoField(WATER))
 for (const pond of PONDS) {
-  bakePolygon(smoothLoop(pond.points), (index, d) => {
-    const slot = index * CHANNELS + WATER
-    if (d < field[slot]) field[slot] = d
-  })
+  bakePolygon(smoothLoop(pond.points), intoField(WATER))
 }
 for (const building of BUILDINGS) {
-  bakePolygon(building.points, (index, d) => {
-    const slot = index * CHANNELS + BUILDING
-    if (d < field[slot]) field[slot] = d
-  })
+  bakePolygon(building.points, intoField(BUILDING))
 }
 
 const box = (x: number, y: number, w: number, h: number): MapPoint[] => [

@@ -1,4 +1,4 @@
-# PAYAP University Campus Map
+# PAYAP University
 
 A 3D model map of the campus lying on a study desk, with directions between buildings. Built with Vite, React, three.js and React Three Fiber.
 
@@ -41,12 +41,14 @@ To publish on every push instead, connect the repository in the Cloudflare dashb
 - **Move with the keyboard:** the arrow keys or W, A, S and D slide the map. `src/lib/moveKeys.ts` lists the keys, and `KEY_SPEED` in `src/scene/CameraRig.tsx` sets how fast.
 - **Change the opening zoom:** `OPENING_SPAN` in `src/scene/CameraRig.tsx`, 88 now. It is where the zoom-out ends when the page opens, in the same measure as the zoom beside the frame counter.
 - **Change the frame rate:** `MAX_FPS` in `src/lib/frameRate.ts`, 30 now. In development, a counter under the title shows the frames drawn each second. Beside it is the zoom: the height of the picture in world units, smaller when closer, the same measure as `GONE_AT` below. The built site leaves both out. On a device that cannot keep up, `src/scene/SpeedGuard.tsx` lowers the picture's resolution step by step. Tablets and phones (`HANDHELD`) warm up, so they get fewer pixels, smaller shadow maps, and fewer frames while nobody touches the map. `MAX_DPR` beside it sets the sharpest picture. A window that is not in use stops drawing after a few seconds (`src/scene/AnimationClock.tsx`).
+- **Change the trees, bushes and props:** `src/lib/planting.ts` says what goes where. Bushes and props stay within `PROP_REACH` of a campus building, except the street lamps. The models are in `src/lib/treeModels.ts`, `src/lib/bushModels.ts` and `src/lib/propModels.ts`. Leaves only show on them up close: `LEAVES_UP_TO` in `src/lib/leafTexture.ts`, 40 now, in the same measure as the zoom.
+- **Change doors and fences:** `src/lib/entrances.ts` puts each door in the wall that faces the nearest road, and gives big or long buildings two (`BIG` and `LONG_WALL`). `FENCED` in `src/lib/fences.ts` lists the roads with a fence.
 - **Change the sticker below the map:** `STICKER_LINES` in `src/lib/loveSticker.ts`.
 - **Change the papers above the map:** `HUNT_LINES` and `TIP_LINES` in `src/lib/deskPaper.ts`, and `SHEETS` in `src/scene/Desk.tsx` for where they lie.
 - **Change the books above the map:** `BOOK_LINES` in `src/lib/deskBook.ts` is the top one's title, with the size and colour of both below it. `BOOKS` in `src/scene/Desk.tsx` is where they lie.
 - **Change a view:** lens, brightness and angle for each view are in `src/lib/shots.ts`. The close-up stops its lens down for deep buildings, by `WALL_BLUR` in `src/lib/lens.ts`. With no house picked, the whole map is tilt-shifted at any zoom: `TILT_BLUR` in `src/lib/cinemaPipeline.ts` sets how strongly, and a view with `tilt: 0` stays sharp. Raise `BLUR_ASPECT` in `src/lib/lens.ts` for a stronger blur on wide screens. While a house is picked, only that house is sharp, however far you zoom out, until it leaves the picture: `ZONE_BLUR` in `src/lib/cinemaPipeline.ts` sets how soft everything around it is.
 
-Trees, cars and clouds are set dressing and are not on the maps. Trees keep clear of every mapped feature. Zoomed out, all trees, grass and flowers are left out: `GONE_AT` in `src/scene/Trees.tsx` and `src/scene/Meadow.tsx` sets from where. Buildings, plants and parked cars outside the picture are not drawn (`src/lib/culling.ts`).
+Trees, bushes, benches, street lamps, the fountain, the statue, cars and clouds are set dressing and are not on the maps. Nor are the doors, or the fences beside the avenue and around the ball courts. Plants and props keep clear of every mapped feature. Zoomed out, all trees, grass and flowers are left out: `GONE_AT` in `src/scene/Trees.tsx` and `src/scene/Meadow.tsx` sets from where, and the same constant in `src/scene/Garden.tsx` and `src/scene/Fences.tsx` does so for bushes, props and fences. Buildings, plants and parked cars outside the picture are not drawn (`src/lib/culling.ts`).
 
 ## OpenStreetMap
 
@@ -54,7 +56,10 @@ Everything east of x = 2000 and north of y = 0, the running track, the fuel stat
 
 OpenStreetMap has almost no heights here, and gives sports areas as outlines only. These are guesses and worth correcting:
 
-- every building height, and the chimneys, which come from the roof picture the tiles are modelled on;
+- every building height;
 - the roof colour of PV (`src/data/campus.ts`);
-- how many courts each area holds (`COURTS` in the same file), and the floodlights (`src/lib/sportField.ts`);
+- how many courts each area holds and where their gates are (`COURTS` in the same file), and the floodlights and fences (`src/lib/sportField.ts`);
+- the footpaths to the courts (`walk-courts`, `walk-basketball` and `walk-volleyball` in `src/data/roads.ts`);
 - the course of the Mae Khao east of x = 2000 (`src/data/roads.ts`).
+
+The pétanque ground beside the courts is on OpenStreetMap, but left out here.

@@ -1,0 +1,112 @@
+import { useFrame } from '@react-three/fiber'
+import { useEffect, useMemo, useRef } from 'react'
+import * as THREE from 'three'
+import { clayUniforms } from '../lib/clayMaterial'
+import { campusPlanting } from '../lib/planting'
+
+/** Height of the glass above the foot of a lamp at size 1, in world units. */
+const GLASS_AT = 1.73
+/** Size of the light around the glass, and of the pool it throws on the ground, in world units. */
+const HALO = 1.5
+const POOL = 6.4
+
+const FRAGMENT = /* glsl */ `
+varying vec2 vAt;
+uniform float uNight;
+uniform vec3 uLight;
+uniform float uSharp;
+void main() {
+  float r = length(vAt) * 2.0;
+  gl_FragColor = vec4(uLight * uNight * pow(max(1.0 - r, 0.0), uSharp), 1.0);
+}
+`
+
+/** Lies on the ground. */
+const POOL_VERTEX = /* glsl */ `
+varying vec2 vAt;
+void main() {
+  vAt = position.xy;
+  vec4 centre = modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
+  gl_Position = projectionMatrix * viewMatrix * vec4(centre.xyz + vec3(position.x, 0.0, -position.y) * ${POOL.toFixed(1)} + vec3(0.0, 0.1, 0.0), 1.0);
+}
+`
+
+/** Always faces the camera, and stands a little before the lamp, so the lamp does not cut through it. */
+const HALO_VERTEX = /* glsl */ `
+varying vec2 vAt;
+void main() {
+  vAt = position.xy;
+  float size = length(instanceMatrix[0].xyz);
+  vec4 centre = viewMatrix * modelMatrix * instanceMatrix * vec4(0.0, ${GLASS_AT.toFixed(2)}, 0.0, 1.0);
+  centre.xy += position.xy * ${HALO.toFixed(1)} * size;
+  centre.z += 0.4;
+  gl_Position = projectionMatrix * centre;
+}
+`
+
+function lightMaterial(vertexShader: string, light: [number, number, number], sharp: number, onSurface: boolean) {
+  return new THREE.ShaderMaterial({
+    vertexShader,
+    fragmentShader: FRAGMENT,
+    uniforms: { uNight: clayUniforms.uNight, uLight: { value: new THREE.Vector3(...light) }, uSharp: { value: sharp } },
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.CustomBlending,
+    // Light on a surface brings out the surface's own colour. Light in the air is added to what is behind it.
+    blendSrc: onSurface ? THREE.DstColorFactor : THREE.OneFactor,
+    blendDst: THREE.OneFactor,
+    blendSrcAlpha: THREE.ZeroFactor,
+    blendDstAlpha: THREE.OneFactor,
+  })
+}
+
+/**
+ * The light of the street lamps at night: a glow around the glass, and a pool on the ground below. Real lights, one for
+ * each lamp, would be far too slow.
+ */
+export function LampLight() {
+  const lamps = useMemo(() => campusPlanting().props.filter(({ kind }) => kind === 'lamp'), [])
+  const group = useRef<THREE.Group>(null)
+  const { square, pools, halos } = useMemo(() => {
+    const square = new THREE.PlaneGeometry(1, 1)
+    const make = (material: THREE.Material) => {
+      const mesh = new THREE.InstancedMesh(square, material, lamps.length)
+      const dummy = new THREE.Object3D()
+      lamps.forEach(({ x, z, scale }, i) => {
+        dummy.position.set(x, 0, z)
+        dummy.scale.setScalar(scale)
+        dummy.updateMatrix()
+        mesh.setMatrixAt(i, dummy.matrix)
+      })
+      mesh.frustumCulled = false
+      return mesh
+    }
+    return {
+      square,
+      pools: make(lightMaterial(POOL_VERTEX, [5, 2.9, 1.25], 1.7, true)),
+      halos: make(lightMaterial(HALO_VERTEX, [1.1, 0.62, 0.24], 2.6, false)),
+    }
+  }, [lamps])
+
+  useFrame(() => {
+    if (group.current) group.current.visible = clayUniforms.uNight.value > 0
+  })
+
+  useEffect(
+    () => () => {
+      square.dispose()
+      for (const mesh of [pools, halos]) {
+        ;(mesh.material as THREE.Material).dispose()
+        mesh.dispose()
+      }
+    },
+    [square, pools, halos],
+  )
+
+  return (
+    <group ref={group}>
+      <primitive object={pools} />
+      <primitive object={halos} />
+    </group>
+  )
+}

@@ -7,7 +7,7 @@ import type { MapPoint } from './types'
  */
 
 export const CAMPUS_NAME = {
-  name: 'PAYAP University Campus Map',
+  name: 'PAYAP University',
   tagline: 'Caymation 3D Map',
 }
 
@@ -99,18 +99,19 @@ export const PONDS: { id: string; points: MapPoint[] }[] = [
 export const TRACK = { centre: [447, -55.5] as MapPoint, halfWidth: 99, halfStraight: 115, laneBand: 21 }
 
 export type Court = {
-  id: 'basketball' | 'volleyball' | 'petanque'
+  id: 'basketball' | 'volleyball'
   corner: MapPoint
   size: [number, number]
   /** Playing areas side by side on it. OpenStreetMap maps the outline only, so this is what fits at real size. */
   count: number
+  /** The way in through the fence. The fence and its gate are not on the maps. `at` is a y. */
+  gate: { side: 'west' | 'east'; at: number }
 }
 
 /** Courts south of the track, from OpenStreetMap. */
 export const COURTS: Court[] = [
-  { id: 'basketball', corner: [318, 223], size: [88, 96], count: 2 },
-  { id: 'volleyball', corner: [439, 220], size: [82, 106], count: 3 },
-  { id: 'petanque', corner: [451, 361], size: [89, 43], count: 6 },
+  { id: 'basketball', corner: [318, 223], size: [88, 96], count: 2, gate: { side: 'east', at: 255 } },
+  { id: 'volleyball', corner: [439, 220], size: [82, 106], count: 3, gate: { side: 'west', at: 255 } },
 ]
 
 export type CarPark = {

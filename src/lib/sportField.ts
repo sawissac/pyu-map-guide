@@ -1,7 +1,7 @@
 import * as THREE from 'three'
-import { COURTS, TRACK } from '../data/campus'
+import { COURTS, TRACK, type Court } from '../data/campus'
 import { COURT_LIFT, TRACK_LIFT } from './groundPaint'
-import { bar, block, merged, tinted } from './parts'
+import { bar, block, merged, tinted, type Point3 } from './parts'
 import { SCALE, toWorld } from './space'
 
 const POST = '#f6f4ec'
@@ -80,6 +80,45 @@ function volleyballNet(x: number, z: number) {
   return parts
 }
 
+/** Height of the fence around a court, and the width of its gate, in world units. */
+const FENCE_HEIGHT = 0.95
+const GATE = 1.3
+
+/** Posts, rails and wires around a court, open at the gate. */
+function courtFence({ corner, size, gate }: Court) {
+  const inset = 1.2
+  const [west, north] = toWorld([corner[0] + inset, corner[1] + inset])
+  const [east, south] = toWorld([corner[0] + size[0] - inset, corner[1] + size[1] - inset])
+  const gateX = gate.side === 'west' ? west : east
+  const wallX = gate.side === 'west' ? east : west
+  const [, gateZ] = toWorld([0, gate.at])
+  const [low, high] = [COURT_LIFT, COURT_LIFT + FENCE_HEIGHT]
+  const runs: [from: [number, number], to: [number, number]][] = [
+    [[west, north], [east, north]],
+    [[west, south], [east, south]],
+    [[wallX, north], [wallX, south]],
+    [[gateX, north], [gateX, gateZ - GATE / 2]],
+    [[gateX, gateZ + GATE / 2], [gateX, south]],
+  ]
+  const parts = runs.flatMap(([from, to]) => {
+    const length = Math.hypot(to[0] - from[0], to[1] - from[1])
+    const wires = Math.round(length / 0.28)
+    const at = (i: number, y: number): Point3 => [from[0] + ((to[0] - from[0]) * i) / wires, y, from[1] + ((to[1] - from[1]) * i) / wires]
+    const rails = [low + 0.1, (low + high) / 2, high].map((y) => bar(at(0, y), at(wires, y), 0.025, NET, 4))
+    const uprights = Array.from({ length: wires + 1 }, (_, i) =>
+      i % 5 === 0 || i === wires ? bar(at(i, low), at(i, high + 0.05), 0.045, MAST, 5) : bar(at(i, low + 0.1), at(i, high), 0.012, NET, 3),
+    )
+    return [...rails, ...uprights]
+  })
+  // The gate posts are higher and carry a beam, so the way in shows from afar.
+  const [one, two] = [gateZ - GATE / 2, gateZ + GATE / 2]
+  return [
+    ...parts,
+    ...[one, two].map((z) => bar([gateX, low, z], [gateX, high + 0.4, z], 0.07, POST, 6)),
+    bar([gateX, high + 0.4, one - 0.07], [gateX, high + 0.4, two + 0.07], 0.06, POST, 6),
+  ]
+}
+
 /** Everything that stands on the sport field, as one mesh. */
 export function createSportFieldGeometry(): THREE.BufferGeometry {
   const parts: THREE.BufferGeometry[] = [trackSlab()]
@@ -95,7 +134,8 @@ export function createSportFieldGeometry(): THREE.BufferGeometry {
     }
   }
 
-  for (const { id, corner, size, count } of COURTS) {
+  for (const court of COURTS) {
+    const { id, corner, size, count } = court
     const [x, z] = toWorld([corner[0] + size[0] / 2, corner[1] + size[1] / 2])
     const w = size[0] * SCALE
     const d = size[1] * SCALE
@@ -105,12 +145,7 @@ export function createSportFieldGeometry(): THREE.BufferGeometry {
       if (id === 'basketball') parts.push(...hoop(x + slot * w, z - 3.7, 1), ...hoop(x + slot * w, z + 3.7, -1))
       if (id === 'volleyball') parts.push(...volleyballNet(x, z + slot * d))
     }
-    if (id === 'petanque') {
-      // Low boards around and between the lanes.
-      const lane = (w - 0.4) / count
-      for (let i = 0; i <= count; i++) parts.push(block([x - w / 2 + 0.2 + lane * i, COURT_LIFT, z], [0.09, 0.14, d - 0.5], '#8a5f38'))
-      for (const end of [-1, 1]) parts.push(block([x, COURT_LIFT, z + end * (d / 2 - 0.25)], [w - 0.3, 0.14, 0.09], '#8a5f38'))
-    }
+    parts.push(...courtFence(court))
   }
 
   for (const mast of MASTS) {

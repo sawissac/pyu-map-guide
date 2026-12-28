@@ -63,6 +63,10 @@ export const ROADS: Road[] = [
   { id: 'walk-cross', kind: 'path', width: 6, points: [[825, 962], [602, 1087]] },
   { id: 'walk-court', kind: 'main', width: 10, points: [[932, 1085], [912, 1165]] },
   { id: 'walk-garden', kind: 'path', width: 6, points: [[1188, 697], [1155, 765], [1120, 915], [1122, 932], [1172, 1015], [1177, 1040], [1153, 1090], [1162, 1113]] },
+  // To the gates of the ball courts. Not on the maps.
+  { id: 'walk-courts', kind: 'path', width: 6, late: true, points: [[568, 345], [422, 345], [422, 255]] },
+  { id: 'walk-basketball', kind: 'path', width: 6, late: true, points: [[422, 255], [402, 255]] },
+  { id: 'walk-volleyball', kind: 'path', width: 6, late: true, points: [[422, 255], [443, 255]] },
 
   // North of the reference map, from OpenStreetMap.
   { id: 'north-cross', kind: 'main', width: 10, points: [[846, -94], [882, -95], [936, -96], [997, -99], [1069, -102]] },

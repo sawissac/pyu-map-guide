@@ -175,8 +175,10 @@ function nameJunctions(nodes: Node[], home: number): Junction[] {
     return { group, at: middle }
   })
   const count: Record<string, number> = {}
+  const late = ({ at }: { at: MapPoint }) =>
+    Number(WALKABLE.some((road) => road.late && road.points.slice(1).some((b, i) => distance(nearestOn(at, road.points[i], b), at) < 4)))
   // Reading order: rows from the north, each from the west.
-  spots.sort((p, q) => Math.round(p.at[1] / 160) - Math.round(q.at[1] / 160) || p.at[0] - q.at[0])
+  spots.sort((p, q) => late(p) - late(q) || Math.round(p.at[1] / 160) - Math.round(q.at[1] / 160) || p.at[0] - q.at[0])
   return spots.map(({ group, at }) => {
     const zone = zoneOf(at)
     count[zone] = (count[zone] ?? 0) + 1

@@ -16,7 +16,7 @@ const STEEPEST = 0.56
 const HIGHEST = 3.3
 
 /** Codes in aWall.x that tell the building shader what a surface is made of. 0 and up are window columns. */
-export const SURFACE = { plain: -1, tiles: -2, brick: -3, timber: -4 } as const
+export const SURFACE = { plain: -1, tiles: -2, timber: -3 } as const
 
 type Edge = {
   a: THREE.Vector2
@@ -359,31 +359,5 @@ export function createCross(at: THREE.Vector2, foot: number, peak: number, turn:
   beam(thick, thick, peak, peak + 3)
   // A hair deeper than the post, so their faces do not flicker through each other.
   beam(0.92, thick + 0.01, peak + 1.85, peak + 1.85 + thick * 2)
-  return sheet.build()
-}
-
-const BRICK = new THREE.Color('#9a6a52')
-
-/** Brick chimney with a wider top course, standing through the roof. `turn` lines it up with the walls. */
-export function createChimney(at: THREE.Vector2, base: number, top: number, turn: number, id: number): THREE.BufferGeometry {
-  const sheet = new Sheet(id)
-  const box = (half: number, y0: number, y1: number, color: THREE.Color) => {
-    const corner = (sx: number, sy: number, y: number) => {
-      const p = new THREE.Vector2(sx * half, sy * half).rotateAround(new THREE.Vector2(), turn).add(at)
-      return new THREE.Vector3(p.x, y, -p.y)
-    }
-    const ring = [[-1, -1], [1, -1], [1, 1], [-1, 1]] as const
-    ring.forEach(([sx, sy], i) => {
-      const [tx, ty] = ring[(i + 1) % 4]
-      const a = corner(sx, sy, y0)
-      const b = corner(tx, ty, y0)
-      const along = b.clone().sub(a).normalize()
-      sheet.quad(a, b, corner(tx, ty, y1), corner(sx, sy, y1), color, [SURFACE.brick, along.x, along.z])
-    })
-    sheet.quad(corner(-1, -1, y1), corner(1, -1, y1), corner(1, 1, y1), corner(-1, 1, y1), color, PLAIN)
-  }
-  box(0.52, base, top, BRICK)
-  box(0.64, top - 0.34, top, BRICK.clone().multiplyScalar(0.86))
-  box(0.3, top, top + 0.12, new THREE.Color('#3a3432'))
   return sheet.build()
 }

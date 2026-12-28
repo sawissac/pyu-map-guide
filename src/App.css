@@ -38,7 +38,6 @@
 /* Controls rise in one after another once the model is there. */
 .app__heading,
 .app__views,
-.app__credits,
 .app__theme,
 .app__tools {
   animation: app-rise 0.7s var(--settle) backwards;
@@ -117,13 +116,11 @@
 }
 
 .app__credits {
-  position: absolute;
-  bottom: calc(var(--edge) + 3.625rem);
-  left: var(--edge);
-  display: grid;
+  display: flex;
+  flex-wrap: wrap;
   gap: 0.375rem;
-  justify-items: start;
-  animation-delay: 0.2s;
+  /* The heading around them lets presses through to the map. */
+  pointer-events: auto;
 }
 
 .app__credit {
@@ -284,7 +281,6 @@
   }
 
   .app--sheet-open .app__views,
-  .app--sheet-open .app__credits,
   .app--sheet-open .app__tools {
     visibility: hidden;
   }
@@ -306,7 +302,6 @@
   .app__heading,
   .app__word,
   .app__views,
-  .app__credits,
   .app__theme,
   .app__tools {
     animation: none;

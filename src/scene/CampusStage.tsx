@@ -19,6 +19,8 @@ import { CinemaRenderer } from './CinemaRenderer'
 import { Clouds } from './Clouds'
 import { Culling } from './Culling'
 import { Desk } from './Desk'
+import { Fences } from './Fences'
+import { Garden } from './Garden'
 import { Ground } from './Ground'
 import { GroundPaint } from './GroundPaint'
 import { LightRig } from './LightRig'
@@ -141,6 +143,8 @@ export default function CampusStage({
       <BuildingPressAreas onPress={onPressBuilding} onHover={onHoverBuilding} />
       {pathsPressable && <PathPressArea onPress={onPressBuilding} onHover={onHoverBuilding} />}
       <Trees culler={culler} />
+      <Garden culler={culler} />
+      <Fences culler={culler} />
       <Cars />
       <ParkedCars culler={culler} />
       <Clouds />
