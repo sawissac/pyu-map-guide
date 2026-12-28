@@ -62,7 +62,7 @@ export const CAMPUS_BUILDINGS: Landmark[] = [
   { id: 'pc', code: 'PC', name: 'Graduate and International Studies', detail: 'Pentecost Building', localName: 'อาคารเพ็นเทคอสต์', use: 'graduate', footprints: ['b87'], roofColor: '#e8745f', azimuth: 50 },
   { id: 'chapel', name: 'Henry R. Luce Chapel', detail: 'University chapel', localName: 'โบสถ์เฮนรี่ ลูซ', use: 'chapel', footprints: ['b68'], roofColor: '#d8694a' },
   { id: 'sr', code: 'SR', name: 'Sirindhorn Learning Resource Center', detail: 'University library', localName: 'อาคารศูนย์ทรัพยากรการเรียนรู้สิรินธร', use: 'library', footprints: ['b123', 'b73'], roofColor: '#8465b8', azimuth: -2 },
-  { id: 'vv', code: 'VV', name: 'Information Technology', detail: 'Vivorn Building', localName: 'อาคารวิวรณ์', use: 'computing', footprints: ['b66', 'b67'], roofColor: '#a08142' },
+  { id: 'vv', code: 'VV', name: 'Information Technology', detail: 'Vivorn Building', localName: 'อาคารวิวรณ์', use: 'computing', footprints: ['b66', 'vv-hall', 'b67'], roofColor: '#a08142', azimuth: -160 },
   { id: 'pete-cafe', name: 'Pete Cafe', detail: 'Coffee shop', localName: 'Pete Cafe', use: 'shop', footprints: ['pete'], roofColor: '#9a5a48', azimuth: -25 },
   { id: 'canteen', name: 'Canteen', detail: 'University canteen', localName: 'โรงอาหาร', use: 'shop', footprints: ['b119'], roofColor: '#a8665a', azimuth: 65 },
   { id: 'boonnak-shop', name: 'Boonnak Shop', detail: 'Campus shop', localName: 'บุนนาคช็อป', use: 'shop', footprints: ['b56'], roofColor: '#b0763c' },
@@ -425,8 +425,41 @@ export const ATM_PTT: Plot = {
   clear: [[-16, -9, 16, 13]],
 }
 
+/** The Vivorn (VV) Building: a long wing along the road that bends into a shorter one. */
+export const VIVORN: Plot = {
+  footprint: 'b66',
+  centre: [1040, 690],
+  turn: -28,
+  walls: [-161, -19, 66, 77],
+  doors: [],
+  // Nothing grows around it.
+  clear: [[-172, -42, -10, 34], [-20, -42, 80, 90]],
+}
+
+/** The round hall behind the bend of the Vivorn Building. Not in the street map. */
+export const VIVORN_HALL: Plot = {
+  footprint: 'vv-hall',
+  centre: [1022, 757],
+  turn: -28,
+  walls: [-23, -23, 23, 23],
+  doors: [],
+  // Nothing grows around it.
+  clear: [[-30, -30, 30, 30]],
+}
+
+/** The low building past the east end of the Vivorn Building. */
+export const VIVORN_SHED: Plot = {
+  footprint: 'b67',
+  centre: [1153, 692],
+  turn: 16,
+  walls: [-13, -28, 13, 28],
+  doors: [],
+  // Nothing grows around it.
+  clear: [[-19, -34, 19, 34]],
+}
+
 /** Every building with a model of its own, but for the chapel. */
-export const PLOTS: Plot[] = [MAIN_GATE, WEST_GATE, STOP_MAIN, STOP_BOONNAK, ATM_BOONNAK, ATM_PTT, V_RESIDENCE_SOUTH, V_RESIDENCE_NORTH, CANTEEN, PRAGASOKE, GITTIKOON, CHALOEM_PRAKIAT, CHUMPON, PETE_CAFE, ARENA, EC, PANTASANYA, BENJABAN, TRINITY, NEHEMIAH, PANYAJARN, LAW, LIBRARY, LIBRARY_EAST, GRADUATE, PRESIDENT, STUDENTS]
+export const PLOTS: Plot[] = [MAIN_GATE, WEST_GATE, STOP_MAIN, STOP_BOONNAK, ATM_BOONNAK, ATM_PTT, V_RESIDENCE_SOUTH, V_RESIDENCE_NORTH, CANTEEN, PRAGASOKE, GITTIKOON, CHALOEM_PRAKIAT, CHUMPON, PETE_CAFE, ARENA, EC, PANTASANYA, BENJABAN, TRINITY, NEHEMIAH, PANYAJARN, LAW, LIBRARY, LIBRARY_EAST, GRADUATE, PRESIDENT, STUDENTS, VIVORN, VIVORN_HALL, VIVORN_SHED]
 
 /** The Thai flag, halfway along the bank between the west pond and the avenue. */
 export const FLAGPOLE: MapPoint = [600, 852]

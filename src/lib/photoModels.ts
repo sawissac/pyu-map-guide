@@ -20,6 +20,7 @@ import { PRAGASOKE_SIGNS, createPragasoke, pragasokeTop } from './pragasoke'
 import { PRESIDENT_SIGNS, createPresident, presidentTop } from './president'
 import { STUDENTS_SIGNS, createStudents, studentsTop } from './students'
 import { V_RESIDENCE_MODELS, V_RESIDENCE_SIGNS } from './vResidence'
+import { VIVORN_MODELS, VIVORN_SIGNS } from './vivorn'
 
 type PhotoModel = {
   /** `id` is what the shader highlights the building by. */
@@ -43,6 +44,7 @@ export const PHOTO_MODELS = new Map<string, PhotoModel>([
   [CANTEEN.footprint, { create: createCanteen, top: canteenTop }],
   ...V_RESIDENCE_MODELS.map(({ footprint, ...model }): [string, PhotoModel] => [footprint, model]),
   ...AMENITY_MODELS.map(({ footprint, ...model }): [string, PhotoModel] => [footprint, model]),
+  ...VIVORN_MODELS.map(({ footprint, ...model }): [string, PhotoModel] => [footprint, model]),
   [LAW.footprint, { create: createLaw, top: lawTop }],
   [LIBRARY.footprint, { create: createLibrary, top: libraryTop }],
   [LIBRARY_EAST.footprint, { create: createLibraryEast, top: libraryEastTop }],
@@ -52,4 +54,4 @@ export const PHOTO_MODELS = new Map<string, PhotoModel>([
 ])
 
 /** Everything written on them. */
-export const SIGNS: Sign[] = [...ARENA_SIGNS, ...LAW_SIGNS, ...LIBRARY_SIGNS, ...GRADUATE_SIGNS, ...PRESIDENT_SIGNS, ...STUDENTS_SIGNS, ...PANYAJARN_SIGNS, ...HALL_SIGNS, ...PRAGASOKE_SIGNS, ...GITTIKOON_SIGNS, ...BALCONY_SIGNS, ...PETE_CAFE_SIGNS, ...CANTEEN_SIGNS, ...V_RESIDENCE_SIGNS, ...AMENITY_SIGNS]
+export const SIGNS: Sign[] = [...ARENA_SIGNS, ...LAW_SIGNS, ...LIBRARY_SIGNS, ...GRADUATE_SIGNS, ...PRESIDENT_SIGNS, ...STUDENTS_SIGNS, ...PANYAJARN_SIGNS, ...HALL_SIGNS, ...PRAGASOKE_SIGNS, ...GITTIKOON_SIGNS, ...BALCONY_SIGNS, ...PETE_CAFE_SIGNS, ...CANTEEN_SIGNS, ...V_RESIDENCE_SIGNS, ...VIVORN_SIGNS, ...AMENITY_SIGNS]

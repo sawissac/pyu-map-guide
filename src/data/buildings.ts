@@ -1,5 +1,6 @@
 import { onPlot, fourArms, square } from '../lib/outlines'
-import { ARENA, MAIN_GATE, WEST_GATE, STOP_MAIN, STOP_BOONNAK, ATM_BOONNAK, ATM_PTT, V_RESIDENCE_NORTH, V_RESIDENCE_SOUTH, CANTEEN, CHALOEM_PRAKIAT, CHUMPON, PETE_CAFE, PRAGASOKE, BENJABAN, PANTASANYA, TRINITY, ARENA_OUTLINE, CHAPEL, EC, GRADUATE, LAW, LIBRARY, LIBRARY_EAST, NEHEMIAH, PANYAJARN, PANYAJARN_OUTLINE, PRESIDENT, STUDENTS } from './campus'
+import { ARENA, MAIN_GATE, WEST_GATE, STOP_MAIN, STOP_BOONNAK, ATM_BOONNAK, ATM_PTT, V_RESIDENCE_NORTH, V_RESIDENCE_SOUTH, CANTEEN, CHALOEM_PRAKIAT, CHUMPON, PETE_CAFE, PRAGASOKE, BENJABAN, PANTASANYA, TRINITY, ARENA_OUTLINE, CHAPEL, EC, GRADUATE, LAW, LIBRARY, LIBRARY_EAST, NEHEMIAH, PANYAJARN, PANYAJARN_OUTLINE, PRESIDENT, STUDENTS, VIVORN, VIVORN_HALL, VIVORN_SHED } from './campus'
+import { VIVORN_HALL_OUTLINE, VIVORN_OUTLINE } from './outlinesVivorn'
 import type { Building, Plot } from './types'
 
 const wallsOf = ({ centre, turn, walls }: Plot) => square(centre, turn, walls)
@@ -66,8 +67,9 @@ export const BUILDINGS: Building[] = [
   { id: 'b63', tone: 'stone', height: 11, roof: 'hip', points: [[1139, 713], [1159, 716], [1156, 732], [1136, 728]] },
   { id: 'b64', tone: 'stone', height: 12, roof: 'flat', drawn: true, points: square([1242, 731], 15, [-52, -7, 40, 7]) },
   { id: 'b65', tone: 'stone', height: 11, roof: 'hip', points: [[481, 680], [496, 679], [499, 708], [484, 710]] },
-  { id: 'b66', tone: 'stone', height: 36, roof: 'flat', drawn: true, points: square([1040, 690], -28, [-161, -19, 32, 82, -24, 18]) },
-  { id: 'b67', tone: 'stone', height: 15, roof: 'flat', drawn: true, points: square([1154, 687], 16, [-15, -18, 15, 18]) },
+  { id: VIVORN.footprint, tone: 'stone', height: 38, roof: 'hip', drawn: true, points: VIVORN_OUTLINE.map((p) => onPlot(VIVORN, p)) },
+  { id: VIVORN_HALL.footprint, tone: 'stone', height: 16, roof: 'hip', drawn: true, points: VIVORN_HALL_OUTLINE.map((p) => onPlot(VIVORN_HALL, p)) },
+  { id: VIVORN_SHED.footprint, tone: 'stone', height: 14, roof: 'hip', drawn: true, points: wallsOf(VIVORN_SHED) },
   { id: CHAPEL.footprint, tone: 'stone', height: 30, roof: 'tiered', drawn: true, points: fourArms(CHAPEL.centre, CHAPEL.reach, CHAPEL.turn) },
   { id: STUDENTS.footprint, tone: 'stone', height: 16, roof: 'hip', drawn: true, points: wallsOf(STUDENTS) },
   { id: LIBRARY_EAST.footprint, tone: 'stone', height: 44, roof: 'hip', drawn: true, points: wallsOf(LIBRARY_EAST) },

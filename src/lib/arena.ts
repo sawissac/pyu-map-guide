@@ -97,7 +97,7 @@ function slopeThrough(a: THREE.Vector3, b: THREE.Vector3, c: THREE.Vector3) {
  * One rectangle of solar panels on a slope, the largest that fits inside its edges with room to walk around it. Its rows
  * run across `facing`, which is down the slope unless another way is given.
  */
-function panels(model: Model, corners: THREE.Vector3[], facing?: THREE.Vector3) {
+export function panels(model: Model, corners: THREE.Vector3[], facing?: THREE.Vector3) {
   const { height, down: fall } = slopeThrough(corners[0], corners[1], corners[2])
   const down = facing ?? fall
   const across = V(-down.z, 0, down.x)
