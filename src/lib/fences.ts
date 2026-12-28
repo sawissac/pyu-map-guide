@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { FLAGPOLE } from '../data/campus'
 import type { MapPoint } from '../data/types'
 import { ROADS } from '../data/roads'
 import { joinParts, type Parts } from './culling'
@@ -8,15 +9,17 @@ import { block, merged } from './parts'
 import { SCALE, mapOutline, pointInPolygon, toWorld } from './space'
 
 /*
- * Low fences beside the avenue through the campus. They are not on the maps. A fence is open in front of doors and
- * wherever another road or a footpath meets its road, and stops short of water, courts and buildings. Every piece belongs
- * to the road nearest to it, so no two fences cross.
+ * Low fences beside the avenue through the campus. They are not on the maps. A fence is open in front of doors, at
+ * the flagpole, and wherever another road or a footpath meets its road, and stops short of water, courts and buildings.
+ * Every piece belongs to the road nearest to it, so no two fences cross.
  */
 
 /** The roads with a fence. More of them soon look cluttered. */
 const FENCED = new Set(['avenue-west', 'avenue-east'])
 /** From the edge of a road to its fence, in reference pixels. */
 const FENCE_AWAY = 7.5
+/** Room the flagpole gets, in reference pixels. */
+const FLAG_ROOM = 12
 /** Shortest fence worth building, in reference pixels. */
 const SHORTEST = 34
 /** In world units. */
@@ -60,7 +63,7 @@ function layOut(): Run[][] {
   const fits = (p: MapPoint) => {
     const { road, water, building, paved } = sampleGround(...p)
     // Any closer to a road than it should be means another one.
-    return road > FENCE_AWAY * SCALE - 0.12 && !blocksDoor(p, 2) && water > 0.4 && building > 0.6 && paved > 0.4 && pointInPolygon(...p, edge)
+    return road > FENCE_AWAY * SCALE - 0.12 && !blocksDoor(p, 2) && gap(p, FLAGPOLE) > FLAG_ROOM && water > 0.4 && building > 0.6 && paved > 0.4 && pointInPolygon(...p, edge)
   }
   return ROADS.filter(({ id }) => FENCED.has(id)).flatMap(({ points, width }) =>
     [1, -1].flatMap((side) => {

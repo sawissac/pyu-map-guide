@@ -1,4 +1,4 @@
-import { CAMPUS_BUILDINGS, COURTS, PONDS } from '../data/campus'
+import { CAMPUS_BUILDINGS, CHAPEL, COURTS, FLAGPOLE, PONDS } from '../data/campus'
 import { ROADS } from '../data/roads'
 import type { MapPoint } from '../data/types'
 import { HEDGE_LENGTH, type BushKind } from './bushModels'
@@ -22,7 +22,7 @@ import { roadFences } from './fences'
  *   flowering  gardens: by the chapel, the garden walk and the smaller ponds
  *
  * Bushes:
- *   hedge      along the same wall, beyond the narrow trees
+ *   hedge      along the same wall, beyond the narrow trees, and before the terrace of the chapel
  *   tall       at the corners of campus buildings
  *   flowering  gardens
  *   rocky      banks of ponds
@@ -219,6 +219,25 @@ function plantCampus(): Planting {
     return true
   }
 
+  /** Bushes set by hand, which need no campus building nearby. */
+  function shrub(kind: BushKind, at: MapPoint, turn?: number) {
+    const { from, to, reach } = BUSHES[kind]
+    const scale = (from + to) / 2
+    if (clear(at, reach * scale) && claim(at, reach * scale, 0.6)) bushes.push(spot(kind, at, scale, turn))
+  }
+
+  // The front garden of the chapel: a hedge before the terrace, with a round bush on both sides. Then the terrace
+  // itself, which takes its own room.
+  for (const { at, along, out } of DOORS.filter((door) => door.building === CHAPEL.footprint)) {
+    const before = (across: number, away: number): MapPoint => [at[0] + along[0] * across + out[0] * away, at[1] + along[1] * across + out[1] * away]
+    for (const across of [-9.5, 0, 9.5]) shrub('hedge', before(across, 30), facing(out))
+    for (const across of [-21, 21]) shrub('round', before(across, 31))
+    for (const across of [-34, 34]) prop('flowerbed', before(across, 20))
+    taken.push({ at: before(0, 13), reach: 2.6 })
+  }
+  // The flagpole stands clear.
+  taken.push({ at: FLAGPOLE, reach: 1.6 })
+
   // Focal points.
   for (const id of ['circle-small', 'circle-east', 'circle-law']) {
     const ring = ROADS.find((road) => road.id === id)
@@ -252,7 +271,7 @@ function plantCampus(): Planting {
           if (!besideWall || !bush('hedge', beside(across * side, 5.5), { turn: facing(out), snug: 0.6 })) break
         }
       }
-      if (id === 'chapel' || id === 'sr' || id === 'pg') {
+      if (id === 'sr' || id === 'pg') {
         for (const across of [-13, 13]) [23, 26, 30].some((away) => prop('flowerbed', beside(across, away)))
       }
       if (id === 'chapel' || id === 'sr') {

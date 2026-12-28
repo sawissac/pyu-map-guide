@@ -16,7 +16,7 @@ const STEEPEST = 0.56
 const HIGHEST = 3.3
 
 /** Codes in aWall.x that tell the building shader what a surface is made of. 0 and up are window columns. */
-export const SURFACE = { plain: -1, tiles: -2, timber: -3 } as const
+export const SURFACE = { plain: -1, tiles: -2, timber: -3, glass: -4 } as const
 
 type Edge = {
   a: THREE.Vector2
@@ -333,31 +333,5 @@ export function createRoof(plan: RoofPlan, eavesHeight: number, { tiles, id }: R
     for (const p of [start, end]) if (!ends.some((q) => q.distanceTo(p) < radius * 0.5)) ends.push(p)
   }
   for (const p of ends) knob(sheet, p, radius, cap)
-  return sheet.build()
-}
-
-const CROSS = new THREE.Color('#fbf6ea')
-
-/** Cross on top of a roof. `turn` is the direction its arms point in, `foot` the height it starts from. */
-export function createCross(at: THREE.Vector2, foot: number, peak: number, turn: number, id: number): THREE.BufferGeometry {
-  const sheet = new Sheet(id)
-  const beam = (halfWidth: number, halfDepth: number, y0: number, y1: number) => {
-    const corner = (sx: number, sy: number, y: number) => {
-      const p = new THREE.Vector2(sx * halfWidth, sy * halfDepth).rotateAround(new THREE.Vector2(), turn).add(at)
-      return new THREE.Vector3(p.x, y, -p.y)
-    }
-    const ring = [[-1, -1], [1, -1], [1, 1], [-1, 1]] as const
-    ring.forEach(([sx, sy], i) => {
-      const [tx, ty] = ring[(i + 1) % 4]
-      sheet.quad(corner(sx, sy, y0), corner(tx, ty, y0), corner(tx, ty, y1), corner(sx, sy, y1), CROSS, PLAIN)
-    })
-    sheet.quad(corner(-1, -1, y1), corner(1, -1, y1), corner(1, 1, y1), corner(-1, 1, y1), CROSS, PLAIN)
-    sheet.quad(corner(-1, 1, y0), corner(1, 1, y0), corner(1, -1, y0), corner(-1, -1, y0), CROSS, PLAIN)
-  }
-  const thick = 0.17
-  beam(0.42, 0.42, foot, peak + 0.22)
-  beam(thick, thick, peak, peak + 3)
-  // A hair deeper than the post, so their faces do not flicker through each other.
-  beam(0.92, thick + 0.01, peak + 1.85, peak + 1.85 + thick * 2)
   return sheet.build()
 }

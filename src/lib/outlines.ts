@@ -26,3 +26,15 @@ export function evenSided(sides: number, centre: MapPoint, radius: number, turn:
     return [centre[0] + Math.cos(angle) * radius, centre[1] + Math.sin(angle) * radius]
   })
 }
+
+/** One arm of the chapel, for a reach of 1: a nook, one side of the gable, its tip, and the other side. */
+const ARM: MapPoint[] = [[0.508, -0.508], [0.74, -0.517], [1, 0], [0.74, 0.517]]
+
+/** Outline of four gabled arms around a middle. `turn` is the direction of the first one, in degrees clockwise from east. */
+export function fourArms(centre: MapPoint, reach: number, turn: number): MapPoint[] {
+  return [0, 1, 2, 3].flatMap((arm) => {
+    const angle = ((turn + arm * 90) * Math.PI) / 180
+    const [cos, sin] = [Math.cos(angle) * reach, Math.sin(angle) * reach]
+    return ARM.map(([x, y]): MapPoint => [centre[0] + x * cos - y * sin, centre[1] + x * sin + y * cos])
+  })
+}

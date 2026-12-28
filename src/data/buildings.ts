@@ -1,4 +1,5 @@
-import { evenSided, square } from '../lib/outlines'
+import { evenSided, fourArms, square } from '../lib/outlines'
+import { CHAPEL } from './campus'
 import type { Building } from './types'
 
 // Footprints traced from the reference map, in its pixel space (2000 x 1509, north up). The model carries on east to x = 2980 and north to y = -320.
@@ -68,7 +69,7 @@ export const BUILDINGS: Building[] = [
   { id: 'b65', tone: 'stone', height: 11, roof: 'hip', points: [[481, 680], [496, 679], [499, 708], [484, 710]] },
   { id: 'b66', tone: 'stone', height: 36, roof: 'flat', drawn: true, points: square([1040, 690], -28, [-161, -19, 32, 82, -24, 18]) },
   { id: 'b67', tone: 'stone', height: 15, roof: 'flat', drawn: true, points: square([1154, 687], 16, [-15, -18, 15, 18]) },
-  { id: 'b68', tone: 'stone', height: 30, roof: 'tiered', drawn: true, points: evenSided(5, [756, 694], 48, 90) },
+  { id: CHAPEL.footprint, tone: 'stone', height: 30, roof: 'tiered', drawn: true, points: fourArms(CHAPEL.centre, CHAPEL.reach, CHAPEL.turn) },
   { id: 'b69', tone: 'stone', height: 16, roof: 'flat', drawn: true, points: square([755, 670], -2.5, [-12, -70, 18, -38]) },
   { id: 'b72', tone: 'stone', height: 30, roof: 'flat', drawn: true, points: square([530, 571], -6.5, [-56, -45, 28, -8, 52, 84]) },
   { id: 'b73', tone: 'stone', height: 42, roof: 'flat', drawn: true, points: square([1327, 579], 16, [100, -95, 162, -48, 194, 58, 152, -37]) },

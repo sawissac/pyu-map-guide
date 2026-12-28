@@ -20,6 +20,7 @@ import { Clouds } from './Clouds'
 import { Culling } from './Culling'
 import { Desk } from './Desk'
 import { Fences } from './Fences'
+import { Flagpole } from './Flagpole'
 import { Garden } from './Garden'
 import { Ground } from './Ground'
 import { GroundPaint } from './GroundPaint'
@@ -145,6 +146,7 @@ export default function CampusStage({
       <Trees culler={culler} />
       <Garden culler={culler} />
       <Fences culler={culler} />
+      <Flagpole />
       <Cars />
       <ParkedCars culler={culler} />
       <Clouds />

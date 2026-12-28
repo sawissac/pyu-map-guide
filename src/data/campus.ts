@@ -55,7 +55,7 @@ export const CAMPUS_BUILDINGS: Landmark[] = [
   { id: 'student-development', name: 'Student Development', detail: 'Pantagorn Building', localName: 'อาคารพันธกร', use: 'students', footprints: ['b72'], roofColor: '#b8743f' },
   { id: 'ec', code: 'EC', name: 'Religious Affairs', detail: 'Eksampan Building', localName: 'อาคารเอกสัมพันธ์', use: 'faith', footprints: ['b76'], roofColor: '#64824f' },
   { id: 'pc', code: 'PC', name: 'Graduate and International Studies', detail: 'Pentecost Building', localName: 'อาคารเพ็นเทคอสต์', use: 'graduate', footprints: ['b87'], roofColor: '#e8745f' },
-  { id: 'chapel', name: 'Henry R. Luce Chapel', detail: 'University chapel', localName: 'โบสถ์เฮนรี่ ลูซ', use: 'chapel', footprints: ['b68', 'b69'], roofColor: '#7f8d5b' },
+  { id: 'chapel', name: 'Henry R. Luce Chapel', detail: 'University chapel', localName: 'โบสถ์เฮนรี่ ลูซ', use: 'chapel', footprints: ['b68', 'b69'], roofColor: '#d8694a' },
   { id: 'sr', code: 'SR', name: 'Sirindhorn Learning Resource Center', detail: 'University library', localName: 'อาคารศูนย์ทรัพยากรการเรียนรู้สิรินธร', use: 'library', footprints: ['b123', 'b73'], roofColor: '#8465b8' },
   { id: 'vv', code: 'VV', name: 'Information Technology', detail: 'Vivorn Building', localName: 'อาคารวิวรณ์', use: 'computing', footprints: ['b66', 'b67'], roofColor: '#a08142' },
   { id: 'boonnak-shop', name: 'Boonnak Shop', detail: 'Campus shop', localName: 'บุนนาคช็อป', use: 'shop', footprints: ['b56'], roofColor: '#b0763c' },
@@ -80,6 +80,15 @@ export const PLACES: Landmark[] = [
 ]
 
 export const LANDMARKS: Landmark[] = [...CAMPUS_BUILDINGS, ...PLACES]
+
+/**
+ * The chapel has four gabled arms around its tower. `reach` goes from the middle to the tip of an arm. `turn` is the
+ * direction of the arm with the entrance, in degrees clockwise from east. Read off satellite pictures.
+ */
+export const CHAPEL = { footprint: 'b68', centre: [756, 694] as MapPoint, reach: 45, turn: 150 }
+
+/** The Thai flag, halfway along the bank between the west pond and the avenue. */
+export const FLAGPOLE: MapPoint = [600, 852]
 
 /** Standing water. Corners are rounded off when the ground is modelled. */
 export const PONDS: { id: string; points: MapPoint[] }[] = [

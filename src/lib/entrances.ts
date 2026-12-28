@@ -1,3 +1,4 @@
+import { CHAPEL } from '../data/campus'
 import { ROADS } from '../data/roads'
 import type { MapPoint } from '../data/types'
 import { BUILDINGS, type PlainBuilding } from './plainBuildings'
@@ -94,7 +95,16 @@ function spotOn({ a, along, from, to }: Wall, share: number): MapPoint {
   return [a[0] + along[0] * d, a[1] + along[1] * d]
 }
 
+/** The one entrance whose place is known: at the tip of an arm of the chapel. */
+function chapelDoor(): Door {
+  const angle = (CHAPEL.turn * Math.PI) / 180
+  const out: MapPoint = [Math.cos(angle), Math.sin(angle)]
+  const at: MapPoint = [CHAPEL.centre[0] + out[0] * CHAPEL.reach, CHAPEL.centre[1] + out[1] * CHAPEL.reach]
+  return { building: CHAPEL.footprint, at, along: [-out[1], out[0]], out }
+}
+
 function doorsOf(building: PlainBuilding): Door[] {
+  if (building.id === CHAPEL.footprint) return [chapelDoor()]
   const points = clipToMap(building.points)
   if (points.length < 3) return []
   const walls = wallsOf(points)

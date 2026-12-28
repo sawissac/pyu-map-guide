@@ -1,11 +1,12 @@
 import * as THREE from 'three'
 import { mergeGeometries, toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js'
-import { LANDMARKS } from '../data/campus'
+import { CHAPEL, LANDMARKS } from '../data/campus'
+import { CHAPEL_TOP, createChapel } from './chapel'
 import type { MapPoint } from '../data/types'
 import { joinParts, type Parts } from './culling'
 import { CORNER, DOORS, WINDOW_PITCH, type Door } from './entrances'
 import { BUILDINGS, isTiled, type PlainBuilding } from './plainBuildings'
-import { SURFACE, createCross, createRoof, roofPlan, roofRise } from './roofGeometry'
+import { SURFACE, createRoof, roofPlan, roofRise } from './roofGeometry'
 import { SCALE, clipToMap, mulberry32, toWorld } from './space'
 
 const STOREY = 1.12
@@ -23,8 +24,6 @@ const NOT_CAMPUS = 999
 const SLATE = new THREE.Color('#5b6164')
 /** Boards under the eaves. */
 const TIMBER = new THREE.Color('#a8663a')
-/** Buildings with a cross on the peak of the roof. */
-const CROSSES = new Set(LANDMARKS.filter((b) => b.use === 'chapel').map((b) => b.footprints[0]))
 
 /** Softens every corner of a footprint, the way clay slumps at an edge. */
 function roundCorners(points: THREE.Vector2[], radius: number, steps = 3): THREE.Vector2[] {
@@ -155,6 +154,7 @@ const eavesOf = (height: number) => height - 0.2
 
 /** Height of a building's top over a point on the map, in world units. */
 export function roofTop(building: PlainBuilding, at: MapPoint): number {
+  if (building.id === CHAPEL.footprint) return CHAPEL_TOP
   const shell = shellOf(building)
   if (!shell) return building.height * SCALE
   if (!shell.tiled) return shell.height + 0.2
@@ -217,6 +217,8 @@ function buildOne(building: PlainBuilding, order: number): Built {
   if (!shell) return { soft: [], crisp: [] }
   const { outline, eaves: roof, height, tiled } = shell
   const landmark = LANDMARKS[id]
+  // The chapel has a model of its own.
+  if (building.id === CHAPEL.footprint) return { soft: [], crisp: [createChapel(new THREE.Color(landmark.roofColor), id)] }
   const tone = TONES[building.tone].clone().multiplyScalar(0.9 + random() * 0.16)
   const soft = [
     paint(slab(outline, -0.05, 0.42, 0.16, 0.1), tone.clone().multiplyScalar(0.6), seed, id),
@@ -244,22 +246,17 @@ function buildOne(building: PlainBuilding, order: number): Built {
   const tiles = landmark ? new THREE.Color(landmark.roofColor) : SLATE.clone().multiplyScalar(0.85 + random() * 0.35)
   soft.push(paint(slab(plan.outline, eaves - 0.4, 0.36, -0.05, 0.04), TIMBER, seed, id, SURFACE.timber))
   const crisp = [createRoof(plan, eaves, { tiles, id })]
-
-  if (CROSSES.has(building.id)) {
-    const peak = roof.reduce((sum, p) => sum.add(p), new THREE.Vector2()).divideScalar(roof.length)
-    const top = eaves + roofRise(plan, peak)
-    crisp.push(createCross(peak, top - 0.6, top, 0, id))
-  }
   return { soft, crisp }
 }
 
 /** Every building on the map in one mesh, of which each can be left out. */
 export function createBuildingParts(): Parts {
   const built = BUILDINGS.map((building, order) => buildOne(building, order))
-  return joinParts(built.filter(({ soft }) => soft.length > 0).map(joined))
+  return joinParts(built.filter(({ soft, crisp }) => soft.length + crisp.length > 0).map(joined))
 }
 
 function joined(built: Built): THREE.BufferGeometry {
+  if (built.soft.length === 0) return mergeGeometries(built.crisp)
   const soft = mergeGeometries(built.soft)
   const creased = toCreasedNormals(soft, 0.62)
   const whole = mergeGeometries([creased, ...built.crisp])

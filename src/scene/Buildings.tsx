@@ -6,8 +6,8 @@ import { clayUniforms, createClayMaterial } from '../lib/clayMaterial'
 import type { Culler } from '../lib/culling'
 import { CulledParts } from './CulledParts'
 
-/** Height of the tallest building with its roof, in world units. */
-const TALLEST = 8
+/** Height of the tallest building, the chapel with its steeple, in world units. */
+const TALLEST = 10
 
 export function Buildings({ culler, selectedId }: { culler: Culler; selectedId: string | null }) {
   const invalidate = useThree((state) => state.invalidate)

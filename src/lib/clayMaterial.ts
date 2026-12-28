@@ -243,6 +243,10 @@ const FRAGMENT_COLOR = /* glsl */ `
     float du = (tileRelief(t + e) - tileRelief(t - e)) / (2.0 * e.x);
     float dv = (tileRelief(t + e.yx) - tileRelief(t - e.yx)) / (2.0 * e.x);
     clayRelief += (vec3(across.x, 0.0, across.y) * clamp(du, -1.6, 1.6) + vec3(down.x, 0.0, down.y) * clamp(dv, -1.4, 0.5)) * seen * 0.4;
+  } else if (vWall.x < -3.5) {
+    // Curtained glass, lit from inside. Faint by day.
+    clayGloss = 0.4;
+    clayGlow += diffuseColor.rgb * vec3(1.0, 0.56, 0.22) * mix(0.12, 1.3, uNight) * mix(1.0, 1.25, isChosen);
   } else if (vWall.x < -2.5) {
     // Boards under the eaves, grain along their length.
     diffuseColor.rgb *= mix(0.74, 1.12, clayNoise(vClayPos * vec3(0.7, 11.0, 0.7) + 5.0).x);
