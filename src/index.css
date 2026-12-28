@@ -28,6 +28,19 @@
   --route: #1a73e8;
   --shade: rgb(29 58 66 / 0.16);
 
+  /* The flat map. */
+  --map-land: #eef0ea;
+  --map-green: #c9e4bb;
+  --map-water: #a8d2ee;
+  --map-road: #ffffff;
+  --map-road-edge: #c3ccd1;
+  --map-highway: #fbdc8a;
+  --map-highway-edge: #dfae43;
+  --map-building: #d8d4cb;
+  --map-building-edge: #c2bdb2;
+  --map-paved: #dee1e5;
+  --map-track: #e6a988;
+
   --float: 0 1px 2px var(--shade), 0 4px 16px var(--shade);
   --raise: 0 2px 6px var(--shade), 0 14px 44px var(--shade);
 
@@ -54,6 +67,17 @@
   --alert: #ff9c86;
   --route: #5aa2ff;
   --shade: rgb(0 0 0 / 0.55);
+  --map-land: #1f2429;
+  --map-green: #243a2a;
+  --map-water: #16344a;
+  --map-road: #4a515a;
+  --map-road-edge: #15181c;
+  --map-highway: #76612e;
+  --map-highway-edge: #3b3017;
+  --map-building: #343a42;
+  --map-building-edge: #454c55;
+  --map-paved: #2b3036;
+  --map-track: #67463a;
   color-scheme: dark;
 }
 

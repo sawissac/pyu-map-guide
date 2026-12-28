@@ -1,5 +1,5 @@
 import { useFrame, useThree } from '@react-three/fiber'
-import { useEffect, useMemo, useRef } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { bridgeHeight } from '../lib/bridges'
 import { clayUniforms } from '../lib/clayMaterial'
@@ -92,13 +92,34 @@ function createLineMaterial(reach: { value: number }) {
 
 const easeOut = (t: number) => 1 - (1 - t) ** 3
 
+/*
+ * The paints are made once and kept for as long as the page is open. Letting them go with each route threw their shaders
+ * away, and the map stuttered while the next route built them again.
+ */
+/** How far along the line is drawn, in world units. */
+const reach = { value: 0 }
+const BLUE_LINE = createLineMaterial(reach)
+const DOT_PAINT = new THREE.MeshStandardMaterial({ color: PAINT, emissive: PAINT, emissiveIntensity: 0.6, roughness: 0.85 })
+const CASING = new THREE.MeshStandardMaterial({ color: '#ffffff', emissive: '#ffffff', emissiveIntensity: 0.18, side: THREE.DoubleSide })
+const PLATES = { rim: createPlate(1.25, 0.3), fill: createPlate(0.98, 0.42), middle: createPlate(0.46, 0.47) }
+/** A triangle without any size. It has normals, as the line has, since a shader without them is another one. */
+const NOTHING = new THREE.BufferGeometry()
+  .setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(9), 3))
+  .setAttribute('normal', new THREE.Float32BufferAttribute(new Float32Array(9), 3))
+
+/** Draws nothing with each paint of the route, so that their shaders are built behind the loading screen. */
+export function RouteWarmUp() {
+  return [BLUE_LINE, DOT_PAINT, CASING].map((material) => (
+    <mesh key={material.uuid} geometry={NOTHING} material={material} frustumCulled={false} castShadow />
+  ))
+}
+
 /** The blue line to follow, with a disc at both ends. */
 export function RouteLine({ route, still }: { route: Route; still: boolean }) {
   const invalidate = useThree((state) => state.invalidate)
   const gl = useThree((state) => state.gl)
   const drawn = useRef(0)
   const end = useRef<THREE.Group>(null)
-  const reach = useMemo(() => ({ value: 0 }), [])
 
   const line = useMemo(() => {
     const corners = route.line.map((p) => {
@@ -119,20 +140,20 @@ export function RouteLine({ route, still }: { route: Route; still: boolean }) {
     const edge = createRibbon(points, halfWidth * 1.42, 0.1, 0.05)
     return { ...body, halfWidth, edge: edge.geometry, dots: createDots(route.walks) }
   }, [route])
-  const plates = useMemo(() => ({ rim: createPlate(1.25, 0.3), fill: createPlate(0.98, 0.42), middle: createPlate(0.46, 0.47) }), [])
-  const blue = useMemo(() => createLineMaterial(reach), [reach])
-  const dotPaint = useMemo(() => new THREE.MeshStandardMaterial({ color: PAINT, emissive: PAINT, emissiveIntensity: 0.6, roughness: 0.85 }), [])
-  const casing = useMemo(() => new THREE.MeshStandardMaterial({ color: '#ffffff', emissive: '#ffffff', emissiveIntensity: 0.18, side: THREE.DoubleSide }), [])
 
-  useEffect(() => {
+  // Before the next frame, or it would show the new line whole for an instant.
+  useLayoutEffect(() => {
     drawn.current = still ? 1 : 0
+    reach.value = still ? line.length + 0.1 : 0
+    if (end.current) end.current.visible = still
+    gl.shadowMap.needsUpdate = true
     invalidate()
-  }, [route, still, invalidate])
+  }, [line, still, gl, invalidate])
 
   useFrame((_, delta) => {
     if (drawn.current < 1) {
       drawn.current = Math.min(1, drawn.current + Math.min(delta, 1 / 24) / DRAW_SECONDS)
-      gl.shadowMap.needsUpdate = true
+      // The shadows follow at their usual pace. Redrawing them every frame as well made weaker devices stutter.
       invalidate()
     }
     reach.value = easeOut(drawn.current) * (line.length + 0.1)
@@ -149,14 +170,10 @@ export function RouteLine({ route, still }: { route: Route; still: boolean }) {
       line.geometry.dispose()
       line.edge.dispose()
       line.dots?.dispose()
+      // The line's shadow goes with it.
+      gl.shadowMap.needsUpdate = true
     },
-    [line],
-  )
-  useEffect(
-    () => () => {
-      for (const thing of [plates.rim, plates.fill, plates.middle, blue, dotPaint, casing]) thing.dispose()
-    },
-    [plates, blue, dotPaint, casing],
+    [line, gl],
   )
 
   // On the road, clear of the walls. Dots lead on to the doors.
@@ -165,19 +182,19 @@ export function RouteLine({ route, still }: { route: Route; still: boolean }) {
   const discScale: [number, number, number] = [line.halfWidth * 2.1, line.halfWidth * 2.9, line.halfWidth * 2.1]
   return (
     <>
-      <mesh geometry={line.edge} material={casing} />
-      <mesh geometry={line.geometry} material={blue} castShadow />
-      {line.dots && <mesh geometry={line.dots} material={dotPaint} />}
+      <mesh geometry={line.edge} material={CASING} />
+      <mesh geometry={line.geometry} material={BLUE_LINE} castShadow />
+      {line.dots && <mesh geometry={line.dots} material={DOT_PAINT} />}
       {/* The start has a white middle, the destination is filled in. */}
       <group position={[sx, 0, sz]} scale={discScale}>
-        <mesh geometry={plates.rim} material={casing} castShadow />
-        <mesh geometry={plates.fill} material={dotPaint} />
-        <mesh geometry={plates.middle} material={casing} />
+        <mesh geometry={PLATES.rim} material={CASING} castShadow />
+        <mesh geometry={PLATES.fill} material={DOT_PAINT} />
+        <mesh geometry={PLATES.middle} material={CASING} />
       </group>
       <group ref={end} position={[ex, 0, ez]}>
         <group scale={discScale}>
-          <mesh geometry={plates.rim} material={casing} castShadow />
-          <mesh geometry={plates.fill} material={dotPaint} />
+          <mesh geometry={PLATES.rim} material={CASING} castShadow />
+          <mesh geometry={PLATES.fill} material={DOT_PAINT} />
         </group>
       </group>
     </>

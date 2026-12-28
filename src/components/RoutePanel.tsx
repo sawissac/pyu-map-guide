@@ -1,4 +1,4 @@
-import { IconAlertCircle, IconArrowsUpDown, IconSearch, IconX } from '@tabler/icons-react'
+import { IconAlertCircle, IconArrowsUpDown, IconCube, IconMap, IconSearch, IconX } from '@tabler/icons-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { LANDMARKS, type Landmark } from '../data/campus'
 import { LANDMARK_ICONS } from '../lib/landmarkIcons'
@@ -8,6 +8,14 @@ import './RoutePanel.css'
 
 /** One end of the route. */
 export type RouteEnd = 'from' | 'to'
+
+/** The campus as a model, or drawn flat. */
+export type MapType = '3d' | '2d'
+
+const MAP_TYPES = [
+  { id: '3d', label: '3D map', icon: IconCube },
+  { id: '2d', label: '2D map', icon: IconMap },
+] as const
 
 type RoutePanelProps = {
   open: boolean
@@ -27,6 +35,9 @@ type RoutePanelProps = {
   /** What went wrong with the last pick, in words. `id` changes on every try. */
   problem: { id: number; text: string } | null
   savedIds: readonly string[]
+  /** Which map the walk is shown on. */
+  mapType: MapType
+  onMapType: (type: MapType) => void
 }
 
 const PROMPTS: Record<RouteEnd, string> = {
@@ -80,6 +91,8 @@ export function RoutePanel({
   route,
   problem,
   savedIds,
+  mapType,
+  onMapType,
 }: RoutePanelProps) {
   const [query, setQuery] = useState('')
   /** Text that was just cleared, kept for as long as it takes to dissolve. */
@@ -157,6 +170,22 @@ export function RoutePanel({
           <IconX className="route-panel__close-icon" stroke={1.9} aria-hidden="true" />
           <span className="route-panel__close-label">Close</span>
         </button>
+      </div>
+
+      <div className="route-panel__maps" role="group" aria-label="Map type">
+        {MAP_TYPES.map(({ id, label, icon: Icon }) => (
+          <button
+            key={id}
+            type="button"
+            className={id === mapType ? 'route-panel__map route-panel__map--selected' : 'route-panel__map'}
+            aria-pressed={id === mapType}
+            data-testid={`route-panel-map-${id}-button`}
+            onClick={() => onMapType(id)}
+          >
+            <Icon className="route-panel__map-icon" stroke={1.75} aria-hidden="true" />
+            {label}
+          </button>
+        ))}
       </div>
 
       <div key={problem?.id} className={problem ? 'route-panel__ends route-panel__ends--wrong' : 'route-panel__ends'}>

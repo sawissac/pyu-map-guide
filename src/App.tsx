@@ -5,7 +5,9 @@ import {
   IconCamera,
   IconHelp,
   IconMap2,
+  IconMinus,
   IconMoon,
+  IconPlus,
   IconRotateClockwise,
   IconRoute,
   IconStackFront,
@@ -22,6 +24,7 @@ import './App.css'
 import { TitleCard } from './components/TitleCard'
 import { BuildingMarker } from './components/BuildingMarker'
 import { BuildingPanel } from './components/BuildingPanel'
+import type { FlatMapHandle } from './components/FlatMap'
 import { FpsCounter } from './components/FpsCounter'
 import { PillGroup } from './components/PillGroup'
 import { PointMarker } from './components/PointMarker'
@@ -29,7 +32,7 @@ import { RoamControls } from './components/RoamControls'
 import { RoamHelp } from './components/RoamHelp'
 import { ScreenshotPreview } from './components/ScreenshotPreview'
 import { askForPicture } from './lib/screenshot'
-import { RoutePanel, type RouteEnd } from './components/RoutePanel'
+import { RoutePanel, type MapType, type RouteEnd } from './components/RoutePanel'
 import { StageBoundary } from './components/StageFallback'
 import { StageLoading } from './components/StageLoading'
 import { StopMarker } from './components/StopMarker'
@@ -39,11 +42,15 @@ import { CAMPUS_NAME, LANDMARKS, type Landmark } from './data/campus'
 import type { MarkerNodes } from './lib/markerNodes'
 import { JUNCTIONS, findRoute, junctionsAlong } from './lib/routes'
 import { toggleSaved, useSavedPlaces } from './lib/savedPlaces'
-import { useDragThrough } from './lib/dragThrough'
+import { mapUnder, useDragThrough } from './lib/dragThrough'
 import { SHOTS, type DragMode, type ShotId } from './lib/shots'
 import { setTheme, useTheme } from './lib/theme'
 
 const CampusStage = lazy(() => import('./scene/CampusStage'))
+const FlatMap = lazy(() => import('./components/FlatMap'))
+
+/** How much one press of a zoom button brings the flat map nearer. */
+const ZOOM_STEP = 1.5
 
 /** Building shown when Close-up is asked for before any has been picked. */
 const CLOSE_UP_DEFAULT = 'pc'
@@ -111,6 +118,9 @@ export default function App() {
   const [panel, setPanel] = useState<Panel | null>(null)
   const [ends, setEnds] = useState<Record<RouteEnd, string | null>>({ from: null, to: null })
   const [choosing, setChoosing] = useState<RouteEnd | null>('from')
+  /** Which map walks are shown on. It stays as picked while the page is open. */
+  const [mapType, setMapType] = useState<MapType>('3d')
+  const flatMap = useRef<FlatMapHandle>(null)
   /** On a phone, the directions fold down to a small bar, which leaves the map free. */
   const [folded, setFolded] = useState(false)
   const [problem, setProblem] = useState<{ id: number; text: string } | null>(null)
@@ -120,12 +130,14 @@ export default function App() {
   const origin = useRef<{ shotId: ShotId; listed: boolean }>({ shotId: 'campus', listed: false })
   const panelButtons = useRef<Partial<Record<Panel, HTMLButtonElement | null>>>({})
   const still = useSyncExternalStore(subscribeToMotion, () => motionQuery.matches)
-  const dragThrough = useDragThrough()
+  const dragThrough = useDragThrough(flatMap)
   const theme = useTheme()
   const savedIds = useSavedPlaces()
 
   const route = useMemo(() => (ends.from && ends.to ? findRoute(ends.from, ends.to) : null), [ends])
   const routing = panel === 'route'
+  /** The flat map is only there for directions. */
+  const flat = routing && mapType === '2d'
   /** Beside directions, buildings show no more than their codes. Any building can still be pressed on the model. */
   const markedIds = useMemo(() => LANDMARKS.filter((l) => !routing || l.code).map((l) => l.id), [routing])
   /** Every point is on the map while an end is being chosen. After that, only the chosen ones are. */
@@ -365,15 +377,33 @@ export default function App() {
                 setFolded(true)
               }}
               revealed={ready}
+              paused={flat}
               onReady={() => setReady(true)}
             />
+            {flat && (
+              <Suspense fallback={null}>
+                <FlatMap
+                  ref={flatMap}
+                  route={route}
+                  markers={markers}
+                  markedIds={markedIds}
+                  pointIds={pointIds}
+                  showStops={!choosingOnMap}
+                  pathsPressable={choosingOnMap}
+                  outlinedIds={[hoveredId, ...activeIds]}
+                  still={still}
+                  onPress={press}
+                  onHover={setHoveredId}
+                  onDrag={() => setFolded(true)}
+                />
+              </Suspense>
+            )}
             <div
               className="app__markers"
               {...dragThrough}
-              // The model sits beside these in the page, so hand it the wheel for zooming.
+              // The map sits beside these in the page, so hand it the wheel for zooming.
               onWheel={(event) => {
-                const canvas = document.querySelector('canvas')
-                canvas?.dispatchEvent(new WheelEvent('wheel', event.nativeEvent))
+                mapUnder(flatMap)?.dispatchEvent(new WheelEvent('wheel', event.nativeEvent))
               }}
             >
               {pointIds.map((id) => {
@@ -421,19 +451,22 @@ export default function App() {
                   {SHOWS_FPS && <FpsCounter />}
                 </div>
 
-                <div className={roaming ? 'app__views app__views--roaming' : 'app__views'}>
-                  {roaming ? (
-                    <RoamControls rider={rider} onRider={setRider} />
-                  ) : (
-                    <PillGroup
-                      label="Camera view"
-                      options={VIEWS}
-                      activeId={reframed ? null : shotId}
-                      onPick={pickShot}
-                      testId="shot-picker"
-                    />
-                  )}
-                </div>
+                {/* The camera views are the model's. The flat map has none. */}
+                {!flat && (
+                  <div className={roaming ? 'app__views app__views--roaming' : 'app__views'}>
+                    {roaming ? (
+                      <RoamControls rider={rider} onRider={setRider} />
+                    ) : (
+                      <PillGroup
+                        label="Camera view"
+                        options={VIEWS}
+                        activeId={reframed ? null : shotId}
+                        onPick={pickShot}
+                        testId="shot-picker"
+                      />
+                    )}
+                  </div>
+                )}
 
                 <div className="app__sheet app__sheet--buildings">
                   <BuildingPanel
@@ -476,6 +509,11 @@ export default function App() {
                     route={route}
                     problem={problem}
                     savedIds={savedIds}
+                    mapType={mapType}
+                    onMapType={(type) => {
+                      setHoveredId(null)
+                      setMapType(type)
+                    }}
                   />
                 </div>
 
@@ -483,7 +521,8 @@ export default function App() {
                 {picture && <ScreenshotPreview picture={picture} onClose={() => setPicture(null)} />}
 
                 <div className="app__theme">
-                  <ToolButton label="Screenshot" icon={IconCamera} data-testid="app-screenshot-button" onClick={takeScreenshot} />
+                  {/* Takes what the model's canvas shows, so there is none of the flat map. */}
+                  {!flat && <ToolButton label="Screenshot" icon={IconCamera} data-testid="app-screenshot-button" onClick={takeScreenshot} />}
                   <ToolButton
                     label="Help"
                     icon={IconHelp}
@@ -528,28 +567,34 @@ export default function App() {
                       onClick={() => openPanel('route')}
                     />
                   </div>
-                  {!roaming && (
-                  <div className="app__tool app__tool--stack">
-                    {DRAG_MODES.map((mode) => (
+                  {!roaming && !flat && (
+                    <div className="app__tool app__tool--stack">
+                      {DRAG_MODES.map((mode) => (
+                        <ToolButton
+                          key={mode.id}
+                          label={mode.label}
+                          icon={mode.icon}
+                          active={dragMode === mode.id}
+                          aria-pressed={dragMode === mode.id}
+                          data-testid={`drag-picker-${mode.id}-button`}
+                          onClick={() => setDragMode(mode.id)}
+                        />
+                      ))}
                       <ToolButton
-                        key={mode.id}
-                        label={mode.label}
-                        icon={mode.icon}
-                        active={dragMode === mode.id}
-                        aria-pressed={dragMode === mode.id}
-                        data-testid={`drag-picker-${mode.id}-button`}
-                        onClick={() => setDragMode(mode.id)}
+                        label="Codes"
+                        icon={IconTag}
+                        active={showCodes}
+                        aria-pressed={showCodes}
+                        data-testid="map-labels-codes-button"
+                        onClick={() => setShowCodes((shown) => !shown)}
                       />
-                    ))}
-                    <ToolButton
-                      label="Codes"
-                      icon={IconTag}
-                      active={showCodes}
-                      aria-pressed={showCodes}
-                      data-testid="map-labels-codes-button"
-                      onClick={() => setShowCodes((shown) => !shown)}
-                    />
-                  </div>
+                    </div>
+                  )}
+                  {flat && (
+                    <div className="app__tool">
+                      <ToolButton label="Zoom in" icon={IconPlus} data-testid="flat-map-zoom-in-button" onClick={() => flatMap.current?.zoomBy(ZOOM_STEP)} />
+                      <ToolButton label="Zoom out" icon={IconMinus} data-testid="flat-map-zoom-out-button" onClick={() => flatMap.current?.zoomBy(1 / ZOOM_STEP)} />
+                    </div>
                   )}
                   <div className="app__tool">
                     <ToolButton

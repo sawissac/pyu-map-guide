@@ -3,9 +3,10 @@ import { useMemo, useState, type RefObject } from 'react'
 import * as THREE from 'three'
 import type { Rider } from '../lib/character'
 import { Culler } from '../lib/culling'
+import { markerAnchors } from '../lib/markerLayout'
 import type { MarkerNodes } from '../lib/markerNodes'
 import { EXPLORE_DPR, MAX_DPR } from '../lib/frameRate'
-import { JUNCTIONS, junctionsAlong, type Route } from '../lib/routes'
+import type { Route } from '../lib/routes'
 import type { DragMode, ShotId } from '../lib/shots'
 import { toWorld } from '../lib/space'
 import { subjectFor } from '../lib/subjects'
@@ -36,7 +37,7 @@ import { Meadow } from './Meadow'
 import { ParkedCars } from './ParkedCars'
 import { PathPressArea } from './PathPressArea'
 import { Readiness } from './Readiness'
-import { RouteLine } from './RouteLine'
+import { RouteLine, RouteWarmUp } from './RouteLine'
 import { FrameTally } from './FrameTally'
 import { SpeedGuard } from './SpeedGuard'
 import { SportField } from './SportField'
@@ -73,6 +74,8 @@ type CampusStageProps = {
   onReframe: () => void
   /** Whether the loading screen has lifted. */
   revealed: boolean
+  /** Whether the flat map covers the model, which then stops drawing. */
+  paused: boolean
   /** Called once everything is loaded and runs smoothly. */
   onReady: () => void
 }
@@ -97,6 +100,7 @@ export default function CampusStage({
   onHoverBuilding,
   onReframe,
   revealed,
+  paused,
   onReady,
 }: CampusStageProps) {
   const [view] = useState(createView)
@@ -104,25 +108,18 @@ export default function CampusStage({
   // Kept here, because the Canvas goes back to the sharpness it is given each time this renders.
   const [sharpness, setSharpness] = useState(() => Math.min(MAX_DPR, window.devicePixelRatio))
 
-  const anchors = useMemo(() => {
-    const spot = ([x, z]: [number, number]) => new THREE.Vector3(x, 0.8, z)
-    const roofs = markedIds.flatMap((id) => {
-      const roof = subjectFor(id)?.roof
-      return roof ? [{ id, at: roof, raised: true }] : []
-    })
-    // Along a route, its two ends come first and its stops next. Other buildings only show where that leaves room.
-    const following = showStops && route
-    const isMain = ({ id }: { id: string }) => !following || id === route.from || id === route.to
-    return [
-      ...roofs.filter(isMain),
-      // Where stops crowd together, the ones with a turn matter most.
-      ...(following ? junctionsAlong(route) : [])
-        .sort((a, b) => Number(a.turn === 'straight') - Number(b.turn === 'straight'))
-        .map(({ id, at }) => ({ id: `stop-${id}`, at: spot(toWorld(at)), crowded: 'hide' as const })),
-      ...roofs.filter((roof) => !isMain(roof)).map((roof) => ({ ...roof, crowded: 'hide' as const })),
-      ...JUNCTIONS.filter((j) => pointIds.includes(j.id)).map(({ id, at }) => ({ id, at: spot(toWorld(at)), crowded: 'dot' as const })),
-    ]
-  }, [markedIds, pointIds, route, showStops])
+  const anchors = useMemo(
+    () =>
+      markerAnchors(
+        { markedIds, pointIds, route, showStops },
+        (id) => subjectFor(id)?.roof,
+        (at) => {
+          const [x, z] = toWorld(at)
+          return new THREE.Vector3(x, 0.8, z)
+        },
+      ),
+    [markedIds, pointIds, route, showStops],
+  )
 
   const area = useMemo(() => {
     if (!route) return null
@@ -136,7 +133,7 @@ export default function CampusStage({
     <Canvas
       data-testid="campus-stage-canvas"
       // AnimationClock drives the frames, unless nothing moves by itself.
-      frameloop={still ? 'demand' : 'never'}
+      frameloop={still && !paused ? 'demand' : 'never'}
       shadows="percentage"
       flat
       dpr={roaming ? Math.min(sharpness, EXPLORE_DPR) : sharpness}
@@ -165,7 +162,7 @@ export default function CampusStage({
       <Clouds />
       <Birds />
       <Character rider={rider} roaming={roaming} view={view} />
-      <AnimationClock view={view} still={still} />
+      <AnimationClock view={view} still={still} paused={paused} />
       <CameraRig
         view={view}
         shotId={shotId}
@@ -181,7 +178,9 @@ export default function CampusStage({
       <Culling view={view} culler={culler} revealed={revealed} />
       <CinemaRenderer view={view} />
       <Screenshot />
-      <MarkerProjector nodes={markers} anchors={anchors} />
+      {/* The flat map places the markers itself. */}
+      {!paused && <MarkerProjector nodes={markers} anchors={anchors} />}
+      {!revealed && <RouteWarmUp />}
       {route && <RouteLine route={route} still={still} />}
       {!still && <SpeedGuard view={view} onSharpness={setSharpness} />}
       <FrameTally />

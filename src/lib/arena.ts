@@ -6,8 +6,8 @@ import { SURFACE } from './roofGeometry'
 
 /*
  * Saithantham Arena. What it is made of and how it looks is after pictures of it on Google Maps, which were looked at
- * for reference only: the west front with the name, the south and east sides, and the roof with its solar panels from
- * above. The north side is a guess.
+ * for reference only: the west front with the name, the south and east sides, and the roof from above. The north side is
+ * a guess.
  *
  * x runs to the east and z to the south. The outline is in reference pixels from `ARENA.centre`, and everything else in
  * world units.
@@ -32,9 +32,6 @@ const MAROON = new THREE.Color('#9c3d4d')
 const SOFFIT = new THREE.Color('#5a524a')
 const STEEL = new THREE.Color('#5e5450')
 const DARK = new THREE.Color('#2b2a2c')
-/** A solar panel: blue glass in a silver frame, with silver strips across it. */
-export const GLASS = [new THREE.Color('#1f4f8f'), new THREE.Color('#27619f')]
-export const SILVER = new THREE.Color('#ccd6e0')
 const BOARD = new THREE.Color('#9a6346')
 const CONCRETE = new THREE.Color('#aaa69e')
 const BANNER = new THREE.Color('#d6e4ee')
@@ -93,77 +90,11 @@ function slopeThrough(a: THREE.Vector3, b: THREE.Vector3, c: THREE.Vector3) {
   return { height, down }
 }
 
-/**
- * One rectangle of solar panels on a slope, the largest that fits inside its edges with room to walk around it. Its rows
- * run across `facing`, which is down the slope unless another way is given.
- */
-function panels(model: Model, corners: THREE.Vector3[], facing?: THREE.Vector3) {
-  const { height, down: fall } = slopeThrough(corners[0], corners[1], corners[2])
-  const down = facing ?? fall
-  const across = V(-down.z, 0, down.x)
-  const plan = corners.map((p) => [p.dot(across), p.dot(down)] as Point)
-  const turns = Math.sign(plan.reduce((sum, [x, z], i) => sum + x * plan[(i + 1) % plan.length][1] - plan[(i + 1) % plan.length][0] * z, 0))
-  const inside = (u: number, v: number) =>
-    plan.every(([x, z], i) => {
-      const [nx, nz] = plan[(i + 1) % plan.length]
-      return (turns * ((nx - x) * (v - z) - (nz - z) * (u - x))) / Math.hypot(nx - x, nz - z) > 0.16
-    })
-  const [wide, long, gap] = [0.62, 0.5, 0.05]
-  const span = (i: 0 | 1) => [Math.min(...plan.map((p) => p[i])), Math.max(...plan.map((p) => p[i]))]
-  const [[u0, u1], [v0, v1]] = [span(0), span(1)]
-  // Rows start at the foot of the slope, so that a narrowing one has its widest row.
-  const foot = v1 - 0.17
-  const [columns, rows] = [Math.floor((u1 - u0) / wide), Math.floor((foot - v0) / long)]
-  const [left, top] = [(u0 + u1 - columns * wide) / 2, foot - rows * long]
-  /** A piece of the slope, lifted a little off the tiles. */
-  const sheet = (a: number, b: number, c: number, d: number, lift: number, color: THREE.Color) => {
-    const corners: Point[] = [[a, b], [c, b], [c, d], [a, d]]
-    const lifted = corners.map(([u, v]) => {
-      const p = across.clone().multiplyScalar(u).addScaledVector(down, v)
-      return p.setY(height(p.x, p.z) + lift)
-    })
-    model.flat(lifted, UP, color)
-  }
-  const fits = (i: number, j: number) => {
-    const [a, b] = [left + i * wide, top + j * long]
-    return inside(a, b) && inside(a + wide, b) && inside(a + wide, b + long) && inside(a, b + long)
-  }
-  const free = Array.from({ length: columns }, (_, i) => Array.from({ length: rows }, (_, j) => fits(i, j)))
-  let best = { i: 0, j: 0, across: 0, down: 0 }
-  for (let i = 0; i < columns; i++) {
-    for (let j = 0; j < rows; j++) {
-      let deep = rows - j
-      for (let k = i; k < columns && deep > 0; k++) {
-        let n = 0
-        while (n < deep && free[k][j + n]) n++
-        deep = n
-        const found = { i, j, across: k - i + 1, down: deep }
-        if (found.across * found.down > best.across * best.down) best = found
-      }
-    }
-  }
-  // Too few make no array.
-  if (best.across * best.down < 4) return
-  for (let i = best.i; i < best.i + best.across; i++) {
-    for (let j = best.j; j < best.j + best.down; j++) {
-      const [a, b] = [left + i * wide, top + j * long]
-      const [c, d] = [a + wide, b + long]
-      // Frames of neighbours meet, so an array reads as one silver grid with no tiles between its panels.
-      sheet(a, b, c, d, 0.04, SILVER)
-      const middle = (a + c) / 2
-      const glass = GLASS[(i + j) % 2]
-      sheet(a + gap, b + gap, middle - 0.012, d, 0.055, glass)
-      sheet(middle + 0.012, b + gap, c, d, 0.055, glass)
-    }
-  }
-}
-
-/** One slope of the roof: tiles with panels on them, and a dark underside. */
-function slope(model: Model, corners: THREE.Vector3[], tiles: THREE.Color, facing?: THREE.Vector3) {
+/** One slope of the roof: tiles, and a dark underside. */
+function slope(model: Model, corners: THREE.Vector3[], tiles: THREE.Color) {
   const { down } = slopeThrough(corners[0], corners[1], corners[2])
   model.flat(corners, UP, tiles, model.tiles(down.x, down.z))
   model.flat(corners.map((p) => p.clone().add(V(0, -0.08, 0))), V(0, -1, 0), SOFFIT)
-  panels(model, corners, facing)
 }
 
 /** The deep corrugated boards under an edge of the roof. They lean in towards their foot. */
@@ -339,10 +270,8 @@ function porch(model: Model, tiles: THREE.Color) {
   const ridge = [V(back, 2.75, -1.4), V(-11.6, 3.2, -1.4)]
   const north = [V(back, 2.55, -4.6), V(-9.8, 2.8, -4.6)]
   const south = [V(back, 2.55, 0.9), V(-10.2, 2.84, 0.9)]
-  // The folds slope aslant, so their panels are squared up with the building.
-  const west = V(-1, 0, 0)
-  slope(model, [ridge[0], ridge[1], north[1], north[0]], tiles, west)
-  slope(model, [south[0], south[1], ridge[1], ridge[0]], tiles, west)
+  slope(model, [ridge[0], ridge[1], north[1], north[0]], tiles)
+  slope(model, [south[0], south[1], ridge[1], ridge[0]], tiles)
   fascia(model, north[0], north[1], SAGE, 0.75)
   fascia(model, north[1], ridge[1], SAGE, 0.85)
   fascia(model, ridge[1], south[1], SAGE, 0.85)

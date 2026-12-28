@@ -11,7 +11,7 @@ import { getShot, type DragMode, type ShotId } from '../lib/shots'
 import { HANDHELD } from '../lib/frameRate'
 import { wallTop } from '../lib/obstacles'
 import { pushOf, watchMoveKeys } from '../lib/moveKeys'
-import { PHONE_WIDTH, WORLD_D, WORLD_W } from '../lib/space'
+import { PANEL_ROOM, PHONE_WIDTH, WORLD_D, WORLD_W } from '../lib/space'
 import { subjectFor, type Subject } from '../lib/subjects'
 import type { View } from './view'
 
@@ -51,8 +51,6 @@ const MAX_DISTANCE = 720
 /** Sky a tall screen may show beside the map's edge, so the tag of a building near it fits. In world units. */
 const EDGE_ROOM = 24
 
-/** Room a side panel and the buttons beside it take on the right, in CSS pixels. Matches --sheet-room in App.css. */
-const PANEL_ROOM = 440
 /** Share of a phone's height a route may fill, between the title and the folded panel. */
 const PHONE_FREE = 0.52
 /** How far above the middle of a phone's screen that gap lies, as a share of half its height. */
@@ -296,7 +294,8 @@ export function CameraRig({ view, shotId, buildingId, area, dragMode, take, stil
   const look = useRef({ pitch: BEHIND.pitch, distance: BEHIND.distance, swing: 0, side: 0 })
   /** The camera on its way to its place behind the ball. */
   const follow = useRef<(Pose & { age: number }) | null>(null)
-  const lastTake = useRef(-1)
+  /** What the camera answered last: the request, the size of the window, and whether the set could be seen. */
+  const answered = useRef({ take: -1, width: 0, height: 0, revealed: false })
   const aspect = size.width / Math.max(1, size.height)
 
   const apply = useMemo(
@@ -334,13 +333,16 @@ export function CameraRig({ view, shotId, buildingId, area, dragMode, take, stil
       shotId === 'closeup' && subject
         ? { zone: zoneAround(subject.corners), span: spanOf(goal.distance, verticalFov(goal.lens.focalLength, aspect)), distance: goal.distance }
         : null
-    const resized = lastTake.current === take
-    lastTake.current = take
+    const last = answered.current
+    // The loading screen lifting counts too, since the opening view is another than the one behind it.
+    const called = last.take !== take || last.revealed !== revealed
+    const resized = !called && (last.width !== size.width || last.height !== size.height)
+    answered.current = { take, width: size.width, height: size.height, revealed }
 
     if (!still && !opened.current && !revealed) {
       // Behind the loading screen, look at the whole set, so that all of it is loaded before anyone sees it.
       apply(goal)
-    } else if (still || (resized && opened.current)) {
+    } else if (still ? called || resized || !opened.current : resized && opened.current) {
       // A resize, or a viewer who prefers no camera moves: cut straight there.
       move.current = null
       opened.current = true
@@ -356,7 +358,8 @@ export function CameraRig({ view, shotId, buildingId, area, dragMode, take, stil
       }
       apply(from)
       move.current = { from, to: goal, elapsed: 0, duration: 3.2 }
-    } else {
+    } else if (called) {
+      // Only when a view is asked for. A route turned round or cleared leaves the map where the viewer has it.
       const target = controls.current?.target ?? view.focus
       const from = readPose(camera, target, view.lens)
       // Take the short way round.
@@ -364,7 +367,7 @@ export function CameraRig({ view, shotId, buildingId, area, dragMode, take, stil
       move.current = { from, to: goal, elapsed: 0, duration: 1.7 }
     }
     invalidate()
-  }, [apply, area, aspect, buildingId, camera, invalidate, revealed, roaming, shotId, size.width, still, take, view])
+  }, [apply, area, aspect, buildingId, camera, invalidate, revealed, roaming, shotId, size.height, size.width, still, take, view])
 
   // Behind the ball, a drag with the button held, or with a finger, turns and tips the view. The wheel or two fingers
   // go nearer and further. A mouse that only moves does nothing.

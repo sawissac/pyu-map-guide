@@ -1,0 +1,147 @@
+/* Lies over the model, which rests meanwhile. */
+.flat-map {
+  position: absolute;
+  inset: 0;
+  background: var(--mist);
+  touch-action: none;
+  user-select: none;
+  animation: flat-map-show 0.3s;
+}
+
+.flat-map__drawing {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.flat-map__land {
+  fill: var(--map-land);
+}
+
+.flat-map__green {
+  fill: var(--map-green);
+}
+
+.flat-map__track {
+  fill: var(--map-track);
+}
+
+.flat-map__paved {
+  fill: var(--map-paved);
+}
+
+.flat-map__water {
+  fill: var(--map-water);
+}
+
+.flat-map__stream,
+.flat-map__road-edge,
+.flat-map__road,
+.flat-map__path {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.flat-map__stream {
+  stroke: var(--map-water);
+}
+
+.flat-map__road-edge {
+  stroke: var(--map-road-edge);
+}
+
+.flat-map__road-edge--highway {
+  stroke: var(--map-highway-edge);
+}
+
+.flat-map__road {
+  stroke: var(--map-road);
+}
+
+.flat-map__road--highway {
+  stroke: var(--map-highway);
+}
+
+.flat-map__path {
+  stroke: var(--map-road-edge);
+  stroke-dasharray: 8 8;
+}
+
+.flat-map__building {
+  fill: var(--map-building);
+  stroke: var(--map-building-edge);
+  stroke-width: 1;
+}
+
+/* Keeps its roof's colour from the model, softened so the labels stay on top. */
+.flat-map__building--place {
+  fill-opacity: 0.8;
+}
+
+.flat-map__outline {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 4;
+  stroke-linejoin: round;
+}
+
+/* Widths are in screen pixels, whatever the zoom. */
+.flat-map__route-edge,
+.flat-map__route-line {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 1 1;
+  animation: flat-map-draw 1s ease-out backwards;
+}
+
+.flat-map__route-edge {
+  stroke: #ffffff;
+  stroke-width: calc(10 * var(--flat-map-pixel));
+}
+
+.flat-map__route-line {
+  stroke: var(--route);
+  stroke-width: calc(6 * var(--flat-map-pixel));
+}
+
+/* Dots from the road on to a door. */
+.flat-map__walk {
+  stroke: var(--route);
+  stroke-width: calc(5 * var(--flat-map-pixel));
+  stroke-linecap: round;
+  stroke-dasharray: 0 calc(9 * var(--flat-map-pixel));
+}
+
+/* The start has a white middle, the destination is filled in. */
+.flat-map__end {
+  fill: #ffffff;
+  stroke: var(--route);
+  stroke-width: calc(4 * var(--flat-map-pixel));
+}
+
+.flat-map__end--goal {
+  fill: var(--route);
+  stroke: #ffffff;
+}
+
+@keyframes flat-map-show {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes flat-map-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .flat-map,
+  .flat-map__route-edge,
+  .flat-map__route-line {
+    animation: none;
+  }
+}

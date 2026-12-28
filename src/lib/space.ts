@@ -119,3 +119,6 @@ export function mulberry32(seed: number): () => number {
 
 /** Up to this width, in CSS pixels, panels come from below and drags are a finger's. */
 export const PHONE_WIDTH = 720
+
+/** Room a side panel and the buttons beside it take on the right, in CSS pixels. Matches --sheet-room in App.css. */
+export const PANEL_ROOM = 440

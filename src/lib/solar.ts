@@ -1,5 +1,4 @@
 import * as THREE from 'three'
-import { GLASS, SILVER } from './arena'
 import type { Roof, Site } from './facade'
 import { Model, UP, V } from './model'
 
@@ -12,6 +11,10 @@ const DOWN = { north: [0, -1], east: [1, 0], south: [0, 1], west: [-1, 0] }
 
 /** Ground to cover, as two opposite corners in the world units of the building, and the way its slopes run down. */
 export type Panelled = [x0: number, z0: number, x1: number, z1: number, down: keyof typeof DOWN]
+
+/** A panel: blue glass in a silver frame, with silver strips across it. */
+const GLASS = [new THREE.Color('#1f4f8f'), new THREE.Color('#27619f')]
+const SILVER = new THREE.Color('#ccd6e0')
 
 /** One panel, along the slope and down it. */
 const [WIDE, LONG, GAP, MARGIN] = [0.62, 0.5, 0.05, 0.26]

@@ -25,6 +25,10 @@ The ball button sets out on the map as a football or a macaw: W, A, S, D or the 
 
 The character is drawn by `src/scene/Character.tsx` and moved by `src/lib/ballPhysics.ts` and `birdPhysics.ts`.
 
+## Directions
+
+The directions panel switches between the model and a flat 2D map. The flat map (`src/components/FlatMap.tsx`) draws the same data as SVG, north up, with the same labels, and the model stops drawing while it is covered. Its colours are the `--map-*` tokens in `src/index.css`.
+
 ## Where things are
 
 | Path | What it holds |

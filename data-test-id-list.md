@@ -48,6 +48,13 @@ One line per id: `<testid>` — Component / element.
 - `route-panel-result-content` — RoutePanel / time, distance and steps
 - `route-panel-step-list` — RoutePanel / list of steps
 - `route-panel-clear-button` — RoutePanel / clears the route
+- `route-panel-map-<3d|2d>-button` — RoutePanel / shows the walk on the model or on the flat map
+
+## FlatMap
+- `flat-map-content` — FlatMap / the flat map, which takes drags and presses
+- `flat-map-route-content` — FlatMap / the drawn route
+- `flat-map-zoom-in-button` — App / brings the flat map nearer
+- `flat-map-zoom-out-button` — App / takes the flat map farther off
 
 ## BuildingMarker
 - `building-marker-item-<building id>` — BuildingMarker / code or icon over a building
