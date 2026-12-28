@@ -56,3 +56,8 @@ export function stopDownFor(lens: Lens, focusDistance: number, halfDepth: number
   const blur = blurScale(lens, focusDistance, 1) * (halfDepth / focusDistance)
   return { ...lens, tStop: lens.tStop * Math.max(1, blur / WALL_BLUR) }
 }
+
+/** Keeps the blur of a subject's walls as it is when the camera comes `closer` times as near. It grows with the square. */
+export function stopDownBy(lens: Lens, closer: number): Lens {
+  return { ...lens, tStop: lens.tStop * closer * closer }
+}

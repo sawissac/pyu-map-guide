@@ -41,17 +41,19 @@
 }
 
 :root[data-theme='dark'] {
-  --page: #0d1c21;
-  --paper: #15292f;
-  --ink: #e3eff2;
-  --ink-soft: #a0bac1;
-  --mist: #223e46;
-  --mist-deep: #33545d;
-  --marker: #35565f;
-  --amber: #f0985a;
-  --on-amber: #15292f;
-  --alert: #ffab95;
-  --shade: rgb(3 12 16 / 0.42);
+  /* Noir: charcoal greys, as the set is at night, with one amber accent like its lit windows. */
+  --page: #0b0c0e;
+  --paper: #191b1f;
+  --ink: #f2efe9;
+  --ink-soft: #aaa8a2;
+  --mist: #2a2d32;
+  --mist-deep: #43474e;
+  --marker: #34373d;
+  --amber: #ffab52;
+  --on-amber: #201408;
+  --alert: #ff9c86;
+  --route: #5aa2ff;
+  --shade: rgb(0 0 0 / 0.55);
   color-scheme: dark;
 }
 

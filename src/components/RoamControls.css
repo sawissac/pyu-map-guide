@@ -1,0 +1,86 @@
+.roam-controls {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.75rem;
+}
+
+.roam-controls__bar {
+  display: flex;
+  pointer-events: auto;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+/* The joystick under the left thumb, the buttons under the right. */
+.roam-controls__hands {
+  display: flex;
+  align-self: stretch;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.roam-controls__stick {
+  display: grid;
+  pointer-events: auto;
+  flex: none;
+  place-items: center;
+  width: 7rem;
+  height: 7rem;
+  border-radius: 50%;
+  background: var(--paper);
+  box-shadow: var(--float);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.roam-controls__knob {
+  width: 3rem;
+  height: 3rem;
+  border-radius: 50%;
+  background: var(--ink);
+  box-shadow: var(--float);
+  pointer-events: none;
+}
+
+.roam-controls__pad {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 0.75rem;
+  pointer-events: auto;
+}
+
+.roam-controls__button {
+  display: grid;
+  place-items: center;
+  width: 3.25rem;
+  height: 3.25rem;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--paper);
+  box-shadow: var(--float);
+  color: var(--ink);
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.roam-controls__button:active {
+  background: var(--amber);
+  color: var(--on-amber);
+}
+
+/*
+ * A computer has keys, so it needs no joystick or buttons. A tablet keeps them, with a trackpad or not, and so does
+ * any window no wider than one.
+ */
+@media (hover: hover) and (pointer: fine) and (min-width: 1100px) and (not (any-pointer: coarse)) {
+  .roam-controls__hands {
+    display: none;
+  }
+}

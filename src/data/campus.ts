@@ -1,4 +1,4 @@
-import type { MapPoint } from './types'
+import type { MapPoint, Plot } from './types'
 
 /*
  * What the university's own campus maps show and the street map leaves out.
@@ -33,6 +33,9 @@ export type LandmarkUse =
   | 'classrooms'
   | 'store'
   | 'sport'
+  | 'gate'
+  | 'stop'
+  | 'atm'
 
 /** Somewhere on the map that can be picked, labelled and walked to. */
 export type Landmark = {
@@ -48,34 +51,45 @@ export type Landmark = {
   /** Footprints in buildings.ts that belong to it. */
   footprints: string[]
   roofColor: string
+  /** Where the close-up looks from, in degrees around it, for a building whose front faces away from the usual side. 0 looks due north. */
+  azimuth?: number
 }
 
 export const CAMPUS_BUILDINGS: Landmark[] = [
-  { id: 'arena', name: 'Saithantham Arena', detail: 'Sports and events hall', localName: 'อาคารสายธารธรรม', use: 'arena', footprints: ['b94'], roofColor: '#ecc06a' },
-  { id: 'student-development', name: 'Student Development', detail: 'Pantagorn Building', localName: 'อาคารพันธกร', use: 'students', footprints: ['b72'], roofColor: '#b8743f' },
-  { id: 'ec', code: 'EC', name: 'Religious Affairs', detail: 'Eksampan Building', localName: 'อาคารเอกสัมพันธ์', use: 'faith', footprints: ['b76'], roofColor: '#64824f' },
-  { id: 'pc', code: 'PC', name: 'Graduate and International Studies', detail: 'Pentecost Building', localName: 'อาคารเพ็นเทคอสต์', use: 'graduate', footprints: ['b87'], roofColor: '#e8745f' },
-  { id: 'chapel', name: 'Henry R. Luce Chapel', detail: 'University chapel', localName: 'โบสถ์เฮนรี่ ลูซ', use: 'chapel', footprints: ['b68', 'b69'], roofColor: '#d8694a' },
-  { id: 'sr', code: 'SR', name: 'Sirindhorn Learning Resource Center', detail: 'University library', localName: 'อาคารศูนย์ทรัพยากรการเรียนรู้สิรินธร', use: 'library', footprints: ['b123', 'b73'], roofColor: '#8465b8' },
+  { id: 'arena', name: 'Saithantham Arena', detail: 'Sports and events hall', localName: 'อาคารสายธารธรรม', use: 'arena', footprints: ['b94'], roofColor: '#ecc06a', azimuth: -60 },
+  { id: 'student-development', name: 'Student Development', detail: 'Pantagorn Building', localName: 'อาคารพันธกร', use: 'students', footprints: ['b72'], roofColor: '#b8743f', azimuth: 24 },
+  { id: 'ec', code: 'EC', name: 'Religious Affairs', detail: 'Eksampan Building', localName: 'อาคารเอกสัมพันธ์', use: 'faith', footprints: ['b76'], roofColor: '#64824f', azimuth: -38 },
+  { id: 'pc', code: 'PC', name: 'Graduate and International Studies', detail: 'Pentecost Building', localName: 'อาคารเพ็นเทคอสต์', use: 'graduate', footprints: ['b87'], roofColor: '#e8745f', azimuth: 50 },
+  { id: 'chapel', name: 'Henry R. Luce Chapel', detail: 'University chapel', localName: 'โบสถ์เฮนรี่ ลูซ', use: 'chapel', footprints: ['b68'], roofColor: '#d8694a' },
+  { id: 'sr', code: 'SR', name: 'Sirindhorn Learning Resource Center', detail: 'University library', localName: 'อาคารศูนย์ทรัพยากรการเรียนรู้สิรินธร', use: 'library', footprints: ['b123', 'b73'], roofColor: '#8465b8', azimuth: -2 },
   { id: 'vv', code: 'VV', name: 'Information Technology', detail: 'Vivorn Building', localName: 'อาคารวิวรณ์', use: 'computing', footprints: ['b66', 'b67'], roofColor: '#a08142' },
+  { id: 'pete-cafe', name: 'Pete Cafe', detail: 'Coffee shop', localName: 'Pete Cafe', use: 'shop', footprints: ['pete'], roofColor: '#9a5a48', azimuth: -25 },
+  { id: 'canteen', name: 'Canteen', detail: 'University canteen', localName: 'โรงอาหาร', use: 'shop', footprints: ['b119'], roofColor: '#a8665a', azimuth: 65 },
   { id: 'boonnak-shop', name: 'Boonnak Shop', detail: 'Campus shop', localName: 'บุนนาคช็อป', use: 'shop', footprints: ['b56'], roofColor: '#b0763c' },
-  { id: 'panyajarn', name: 'Panyajarn', detail: 'Panyajarn Building', localName: 'อาคารปัญญาจารย์', use: 'academic', footprints: ['b49'], roofColor: '#a58a45' },
-  { id: 'pg', code: 'PG', name: 'Office of the President', detail: 'Patomgarn Building', localName: 'อาคารปฐมกาล', use: 'president', footprints: ['b58'], roofColor: '#93884a' },
-  { id: 'ch', code: 'CH', name: 'Chaloem Prakiat', detail: 'Chaloem Prakiat Building', localName: 'อาคารเฉลิมพระเกียรติ', use: 'hall', footprints: ['b59'], roofColor: '#b9673c' },
-  { id: 'cp', code: 'CP', name: 'Science and Technology', detail: 'Chumpon Building', localName: 'อาคารชุมพล', use: 'science', footprints: ['b122'], roofColor: '#b9673c' },
+  { id: 'panyajarn', name: 'Panyajarn', detail: 'Panyajarn Building', localName: 'อาคารปัญญาจารย์', use: 'academic', footprints: ['b49'], roofColor: '#a58a45', azimuth: 158 },
+  { id: 'pg', code: 'PG', name: 'Office of the President', detail: 'Patomgarn Building', localName: 'อาคารปฐมกาล', use: 'president', footprints: ['b58'], roofColor: '#93884a', azimuth: -112 },
+  { id: 'ch', code: 'CH', name: 'Chaloem Prakiat', detail: 'Chaloem Prakiat Building', localName: 'อาคารเฉลิมพระเกียรติ', use: 'hall', footprints: ['b59'], roofColor: '#b9673c', azimuth: 158 },
+  { id: 'cp', code: 'CP', name: 'Science and Technology', detail: 'Chumpon Building', localName: 'อาคารชุมพล', use: 'science', footprints: ['b122'], roofColor: '#b9673c', azimuth: 158 },
   { id: 'nehemiah', name: 'Nehemiah', detail: 'Nehemiah Building', localName: 'อาคารเนหะมีห์', use: 'hall', footprints: ['b46'], roofColor: '#a98438' },
-  { id: 'pt', code: 'PT', name: 'Social Science', detail: 'Pantasanya Building', localName: 'อาคารพันธสัญญา', use: 'society', footprints: ['b45'], roofColor: '#d4453a' },
-  { id: 'bb', code: 'BB', name: 'Humanities', detail: 'Benjaban Building', localName: 'อาคารเบญจบรรณ', use: 'humanities', footprints: ['b117'], roofColor: '#d4453a' },
-  { id: 'tr', code: 'TR', name: 'Business Administration', detail: 'Trinity Building', localName: 'อาคารทรินิตี้', use: 'business', footprints: ['b114'], roofColor: '#d4453a' },
-  // Neither campus map shows this roof, so its colour is a guess.
-  { id: 'pv', code: 'PV', name: 'Faculty of Law', detail: 'Puvinichchai (Judges) Building', localName: 'อาคารวินิจฉัย', use: 'law', footprints: ['e1'], roofColor: '#b8743f' },
-  { id: 'ps', code: 'PS', name: 'Communication Arts', detail: 'Pragasoke Building', localName: 'อาคารประกาศก', use: 'media', footprints: ['b25'], roofColor: '#ea7250' },
-  { id: 'gk', code: 'GK', name: 'Classrooms', detail: 'Gittikoon Building', localName: 'อาคารกิตติคุณ', use: 'classrooms', footprints: ['b18'], roofColor: '#ea7250' },
+  { id: 'pt', code: 'PT', name: 'Social Science', detail: 'Pantasanya Building', localName: 'อาคารพันธสัญญา', use: 'society', footprints: ['b45'], roofColor: '#d4453a', azimuth: 62 },
+  { id: 'bb', code: 'BB', name: 'Humanities', detail: 'Benjaban Building', localName: 'อาคารเบญจบรรณ', use: 'humanities', footprints: ['b117'], roofColor: '#d4453a', azimuth: 62 },
+  { id: 'tr', code: 'TR', name: 'Business Administration', detail: 'Trinity Building', localName: 'อาคารทรินิตี้', use: 'business', footprints: ['b114'], roofColor: '#d4453a', azimuth: 62 },
+  { id: 'pv', code: 'PV', name: 'Faculty of Law', detail: 'Puvinichchai (Judges) Building', localName: 'อาคารวินิจฉัย', use: 'law', footprints: ['e1'], roofColor: '#b8743f', azimuth: -136 },
+  { id: 'ps', code: 'PS', name: 'Communication Arts', detail: 'Pragasoke Building', localName: 'อาคารประกาศก', use: 'media', footprints: ['b25'], roofColor: '#ea7250', azimuth: -158 },
+  { id: 'gk', code: 'GK', name: 'Classrooms', detail: 'Gittikoon Building', localName: 'อาคารกิตติคุณ', use: 'classrooms', footprints: ['b18'], roofColor: '#ea7250', azimuth: 150 },
 ]
 
 /** Places people walk to that are not campus buildings. Positions from OpenStreetMap. */
 export const PLACES: Landmark[] = [
   { id: 'sport-field', name: 'Sport field', detail: 'Track, football pitch and courts', use: 'sport', footprints: [], roofColor: '#d97c4f' },
+  { id: 'v-residence-a', code: 'A', name: 'V Residence, Building A', detail: 'Condominium, north of the campus', use: 'hall', footprints: ['vres-north'], roofColor: '#cfc6b4', azimuth: 70 },
+  { id: 'v-residence-b', code: 'B', name: 'V Residence, Building B', detail: 'Condominium, north of the campus', use: 'hall', footprints: ['b103'], roofColor: '#cfc6b4', azimuth: 70 },
+  { id: 'main-gate', name: 'Main Gate', detail: 'By the highway', use: 'gate', footprints: ['gate-main'], roofColor: '#8a8f93' },
+  { id: 'west-gate-house', name: 'West Gate', detail: 'By the river', use: 'gate', footprints: ['gate-west'], roofColor: '#6f8794' },
+  { id: 'stop-main', name: 'Songthaew Stop', detail: 'Inside the Main Gate', use: 'stop', footprints: ['stop-main'], roofColor: '#c22f28' },
+  { id: 'stop-boonnak', name: 'Songthaew Stop', detail: 'Near Boonnak Shop', use: 'stop', footprints: ['stop-boonnak'], roofColor: '#c22f28' },
+  { id: 'atm-boonnak', name: 'ATM', detail: 'Beside Boonnak Shop', use: 'atm', footprints: ['atm-boonnak'], roofColor: '#2f8a57' },
+  { id: 'atm-ptt', name: 'ATM', detail: 'PTT station, by the highway', use: 'atm', footprints: ['atm-ptt'], roofColor: '#1e7fc2' },
   { id: 'seven-ptt', name: '7-Eleven', detail: 'PTT station, by the highway', use: 'store', footprints: ['b120'], roofColor: '#2f8a57' },
 ]
 
@@ -86,6 +100,333 @@ export const LANDMARKS: Landmark[] = [...CAMPUS_BUILDINGS, ...PLACES]
  * direction of the arm with the entrance, in degrees clockwise from east. Read off satellite pictures.
  */
 export const CHAPEL = { footprint: 'b68', centre: [756, 694] as MapPoint, reach: 45, turn: 150 }
+
+/**
+ * The Faculty of Law. Its long front looks to the north-west. The outline is OpenStreetMap's, with the porch added.
+ */
+export const LAW: Plot = {
+  footprint: 'e1',
+  centre: [2753, 699],
+  turn: -30,
+  walls: [-78, -90, -18, -101, 24, -90, 84, 18, 26, 87, -40, 20],
+  doors: [{ at: [3, -101], out: [0, -1] }],
+}
+
+/** The library. Its front looks south over the avenue, with the entrance standing out in the middle. */
+export const LIBRARY: Plot = {
+  footprint: 'b123',
+  centre: [1327, 579],
+  turn: 16,
+  walls: [-25, -82, 57, -10, 94, 72, 34, 58, 0, 72, -17, 84, -39, 72, -56, 58, -92, 72, -150, 52, -210, -4, -150, -34],
+  doors: [{ at: [-28, 84], out: [0, 1] }],
+}
+/** The part of the library across the lane. */
+export const LIBRARY_EAST: Plot = {
+  footprint: 'b73',
+  centre: [1327, 579],
+  turn: 16,
+  walls: [100, -95, 162, -48, 194, 58, 152, -37],
+  doors: [{ at: [152, 10], out: [-1, 0] }],
+}
+
+/** The Pentecost Building. Its long side looks east, and the roundabout lies off its south-east corner. */
+export const GRADUATE: Plot = {
+  footprint: 'b87',
+  centre: [945, 440],
+  turn: -1.5,
+  walls: [-62, -94, -19, -70, 55, -19, 69, 20, 55, 88, -19, 110, -62, 40, -111, -40],
+  doors: [
+    { at: [80, 0.5], out: [1, 0] },
+    { at: [-7, 98], out: [0, 1] },
+  ],
+}
+
+/** The Office of the President. It is entered from the west, under a canopy that reaches over the drive. */
+export const PRESIDENT: Plot = {
+  footprint: 'b58',
+  centre: [827, 880],
+  turn: 13.5,
+  walls: [-48, -90, 30, -10, 65, 57, -20, -10],
+  doors: [{ at: [-54, -22], out: [-1, 0] }],
+}
+
+/**
+ * Student Development, the Pantagorn Building: two brown wings around a courtyard, a pavilion with an orange roof north
+ * of them, and a terrace to the south. The steps lead down to the west gate.
+ */
+export const STUDENTS: Plot = {
+  footprint: 'b72',
+  centre: [530, 571],
+  turn: -6.5,
+  walls: [-53, -42, 0, -56, 44, -8, 56, 80, 38, 85, 12, 80, -14, 66, -28, 76, -44, 66],
+  doors: [{ at: [25, 85], out: [0, 1] }],
+  clear: [[-1, 80, 41, 126], [41, 80, 73, 96], [-46, 76, -26, 92]],
+}
+
+/**
+ * Saithantham Arena: eight sides around a raised middle, with the entrance under a folded roof in the west. Read off
+ * satellite pictures, and fitted between the roads of the street map.
+ */
+export const ARENA: Plot = {
+  footprint: 'b94',
+  centre: [696, 297],
+  turn: 0,
+  // Only the box around it. The walls themselves are in arena.ts.
+  walls: [-79, -88, 79, 88],
+  doors: [
+    { at: [-118, 0], out: [-1, 0] },
+    { at: [104, 0], out: [1, 0] },
+    { at: [-2, 112], out: [0, 1] },
+  ],
+  clear: [[-124, -46, -66, 44], [68, -8, 108, 8], [-11, 74, 7, 116]],
+}
+
+/** Outlines of the arena, from `ARENA.centre`: the eight corners of its roof, the raised middle, and all it covers. */
+export const ARENA_OUTLINE: { eight: MapPoint[]; middle: MapPoint; all: MapPoint[] } = {
+  eight: [[-31, -88], [31, -88], [79, -48], [79, 48], [31, 88], [-31, 88], [-79, 48], [-79, -48]],
+  middle: [44, 48],
+  all: [[-31, -88], [31, -88], [79, -48], [79, 48], [31, 88], [-31, 88], [-79, 48], [-101, 45], [-101, 9], [-116, -14], [-98, -46], [-79, -48]],
+}
+
+/**
+ * The EC Building: a long wing with its front to the south and one that runs on south from its east end. A balcony with
+ * a ramp and stairs is before the front, and a carport south of the east wing.
+ */
+export const EC: Plot = {
+  footprint: 'b76',
+  centre: [704, 546],
+  turn: -5,
+  walls: [-46, -39, 48, 35, 20, 4],
+  doors: [
+    { at: [-24, 30], out: [0, 1] },
+    { at: [15, 18], out: [1, 0] },
+  ],
+  // Nothing grows around it.
+  clear: [[-96, -72, 96, 110]],
+}
+
+/**
+ * The Panyajarn Building: a two-storey front that looks north over its car park, a low house east of that, and lower
+ * parts to the west and south. Read off satellite pictures.
+ */
+export const PANYAJARN: Plot = {
+  footprint: 'b49',
+  centre: [644, 970],
+  turn: 14,
+  // Only the box around it. The walls themselves are in panyajarn.ts.
+  walls: [-75, -52, 80, 53],
+  // None set, so walking routes are worked out from the outline as for a plain building.
+  doors: [],
+  // Nothing grows around it.
+  clear: [[-86, -112, 92, 84]],
+}
+
+/** Outline of all that the Panyajarn Building covers, from `PANYAJARN.centre`. */
+export const PANYAJARN_OUTLINE: MapPoint[] = [[-74, 1], [23, 1], [23, -52], [80, -52], [80, -24], [30, -24], [30, 34], [-15, 34], [-15, 52], [-35, 52], [-35, 33], [-74, 33]]
+
+/**
+ * The Nehemiah Building: a long wing with its front to the south, and a short one that runs north from its west end.
+ */
+export const NEHEMIAH: Plot = {
+  footprint: 'b46',
+  centre: [528, 1137],
+  turn: 16,
+  walls: [-70, -38, -30, -4, 79, 36],
+  // None set, so walking routes are worked out from the outline as for a plain building.
+  doors: [],
+  // Nothing grows around it.
+  clear: [[-92, -58, 100, 58]],
+}
+
+/** The Pantasanya (PT) Building: a long wing with a block at its end, and a stair tower on the east. */
+export const PANTASANYA: Plot = {
+  footprint: 'b45',
+  centre: [790, 1150],
+  turn: 16,
+  walls: [-80, -34, -28, -15, 109, 21, -28, 42],
+  doors: [],
+  // Nothing grows around it.
+  clear: [[-92, -46, 134, 54]],
+}
+
+/** The Benjaban (BB) Building: a long wing with a block at its end, and a stair tower on the east. */
+export const BENJABAN: Plot = {
+  footprint: 'b117',
+  centre: [1009, 1022],
+  turn: 15,
+  walls: [8, -44, 66, 50, 8, 20, -126, -20],
+  doors: [],
+  // Nothing grows around it.
+  clear: [[-138, -56, 92, 62]],
+}
+
+/** The Trinity (TR) Building: a long wing with a block at its end, and a stair tower on the east. */
+export const TRINITY: Plot = {
+  footprint: 'b114',
+  centre: [1077, 1169],
+  turn: 16,
+  walls: [-136, -22, -92, 12, 28, -40, 84, 46],
+  doors: [],
+  // Nothing grows around it.
+  clear: [[-148, -52, 110, 58]],
+}
+
+/** The Pragasoke (PS) Building: two wings that stand forward to the north, with a court between them. */
+export const PRAGASOKE: Plot = {
+  footprint: 'b25',
+  centre: [583, 1372],
+  turn: 16,
+  walls: [-78, -44, -22, -14, 18, -44, 74, 60],
+  doors: [],
+  // Nothing grows around it.
+  clear: [[-98, -72, 90, 72]],
+}
+
+/** The Gittikoon (GK) Building: two wings with wide steps between them. */
+export const GITTIKOON: Plot = {
+  footprint: 'b18',
+  centre: [770, 1363],
+  turn: 16.5,
+  walls: [-12, -34, 114, 6, 24, 37, -84, -7],
+  doors: [],
+  // Nothing grows around it.
+  clear: [[-94, -70, 124, 46]],
+}
+
+/** The Chaloem Prakiat (CH) Building. */
+export const CHALOEM_PRAKIAT: Plot = {
+  footprint: 'b59',
+  centre: [1280, 817],
+  turn: 14,
+  walls: [-112, -56, -70, -14, 64, -48, 106, 40],
+  doors: [],
+  // Nothing grows around it.
+  clear: [[-122, -66, 116, 50]],
+}
+
+/** The Chumpon (CP) Building. */
+export const CHUMPON: Plot = {
+  footprint: 'b122',
+  centre: [1478, 910],
+  turn: 14,
+  walls: [-66, -112, 6, -30, 122, 28, 44, 74],
+  doors: [],
+  // Nothing grows around it.
+  clear: [[-76, -120, 132, 84]],
+}
+
+/** Pete Cafe, a small coffee shop west of the Pentecost Building. Not in the street map. */
+export const PETE_CAFE: Plot = {
+  footprint: 'pete',
+  centre: [840, 543],
+  turn: 0,
+  walls: [-12, -9, 12, 9],
+  doors: [],
+  // Nothing grows around it.
+  clear: [[-30, -14, 17, 20]],
+}
+
+/** The canteen, an open hall among the trees south of Boonnak Shop. */
+export const CANTEEN: Plot = {
+  footprint: 'b119',
+  centre: [232, 996],
+  turn: -12,
+  walls: [-44, -26, 44, 26],
+  doors: [],
+  // Nothing grows around it.
+  clear: [[-58, -36, 58, 36]],
+}
+
+/** The south block of V Residence, a condominium north of the campus. */
+export const V_RESIDENCE_SOUTH: Plot = {
+  footprint: 'b103',
+  centre: [826, 51],
+  turn: 7.7,
+  walls: [-46, -27, 46, 27],
+  doors: [],
+  // Nothing grows around it.
+  clear: [[-54, -33, 54, 33]],
+}
+
+/** The north block of V Residence, across the yard from the south one. */
+export const V_RESIDENCE_NORTH: Plot = {
+  footprint: 'vres-north',
+  centre: [815, -31],
+  turn: 3,
+  walls: [-46, -26, 46, 26],
+  doors: [],
+  // Nothing grows around it.
+  clear: [[-54, -32, 54, 32]],
+}
+
+/** The guard's booth at the gate by the highway. */
+export const MAIN_GATE: Plot = {
+  footprint: 'gate-main',
+  centre: [1674, 772],
+  turn: 36,
+  walls: [-10, -10, 10, 10],
+  doors: [],
+  // Nothing grows around it.
+  clear: [[-19, -14, 19, 18]],
+}
+
+/** The guardhouse at the west gate. */
+export const WEST_GATE: Plot = {
+  footprint: 'gate-west',
+  centre: [136, 955],
+  turn: -70,
+  walls: [-10, -10, 10, 10],
+  doors: [],
+  // Nothing grows around it.
+  clear: [[-19, -14, 19, 18]],
+}
+
+/** A songthaew stop inside the main gate. Where it stands is a guess. */
+export const STOP_MAIN: Plot = {
+  footprint: 'stop-main',
+  centre: [1635, 797],
+  turn: 197,
+  walls: [-19, -9, 19, 9],
+  doors: [],
+  // Nothing grows around it.
+  clear: [[-28, -13, 28, 17]],
+}
+
+/** A songthaew stop across from the canteen. Where it stands is a guess. */
+export const STOP_BOONNAK: Plot = {
+  footprint: 'stop-boonnak',
+  centre: [297, 922],
+  turn: 246,
+  walls: [-19, -9, 19, 9],
+  doors: [],
+  // Nothing grows around it.
+  clear: [[-28, -13, 28, 17]],
+}
+
+/** The cash machine beside Boonnak Shop. */
+export const ATM_BOONNAK: Plot = {
+  footprint: 'atm-boonnak',
+  centre: [266, 852],
+  turn: -13.5,
+  walls: [-7, -5, 7, 5],
+  doors: [],
+  // Nothing grows around it.
+  clear: [[-16, -9, 16, 13]],
+}
+
+/** The cash machine by the PTT station. */
+export const ATM_PTT: Plot = {
+  footprint: 'atm-ptt',
+  centre: [1927, 988],
+  turn: -28,
+  walls: [-7, -5, 7, 5],
+  doors: [],
+  // Nothing grows around it.
+  clear: [[-16, -9, 16, 13]],
+}
+
+/** Every building with a model of its own, but for the chapel. */
+export const PLOTS: Plot[] = [MAIN_GATE, WEST_GATE, STOP_MAIN, STOP_BOONNAK, ATM_BOONNAK, ATM_PTT, V_RESIDENCE_SOUTH, V_RESIDENCE_NORTH, CANTEEN, PRAGASOKE, GITTIKOON, CHALOEM_PRAKIAT, CHUMPON, PETE_CAFE, ARENA, EC, PANTASANYA, BENJABAN, TRINITY, NEHEMIAH, PANYAJARN, LAW, LIBRARY, LIBRARY_EAST, GRADUATE, PRESIDENT, STUDENTS]
 
 /** The Thai flag, halfway along the bank between the west pond and the avenue. */
 export const FLAGPOLE: MapPoint = [600, 852]
@@ -132,6 +473,7 @@ export type CarPark = {
 
 export const CAR_PARKS: CarPark[] = [
   { id: 'west-car-park', points: [[308, 866], [430, 806], [545, 1008], [390, 1066], [362, 1020]], rowAngle: -23 },
+  { id: 'panyajarn-car-park', points: [[598, 898], [668, 864], [712, 862], [682, 906], [656, 938], [616, 930]], rowAngle: -31 },
   { id: 'college-car-park', points: [[874, 243], [1040, 238], [1050, 316], [874, 318]], rowAngle: 0 },
   { id: 'south-car-park', points: [[1208, 1252], [1310, 1208], [1424, 1161], [1436, 1268], [1400, 1318], [1320, 1352], [1212, 1376]], rowAngle: 66 },
   { id: 'law-car-park', points: [[2524, 672], [2598, 645], [2630, 701], [2616, 710], [2652, 779], [2676, 764], [2719, 851], [2630, 903], [2586, 833], [2604, 824]], rowAngle: 61 },

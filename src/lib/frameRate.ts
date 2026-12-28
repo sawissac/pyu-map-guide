@@ -9,3 +9,9 @@ const HANDHELD_PIXELS = 1_300_000
 
 /** Sharpest the picture gets, in pixels per CSS pixel. More costs a lot of heat for little to see. */
 export const MAX_DPR = HANDHELD ? Math.min(1.5, Math.max(1, Math.sqrt(HANDHELD_PIXELS / (window.innerWidth * window.innerHeight)))) : 1.5
+
+/**
+ * Sharpest the picture gets while exploring, when every frame is new ground. The work of a frame goes with its pixels,
+ * and at this it is about half.
+ */
+export const EXPLORE_DPR = 1

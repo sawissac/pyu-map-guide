@@ -16,7 +16,7 @@ const STEEPEST = 0.56
 const HIGHEST = 3.3
 
 /** Codes in aWall.x that tell the building shader what a surface is made of. 0 and up are window columns. */
-export const SURFACE = { plain: -1, tiles: -2, timber: -3, glass: -4 } as const
+export const SURFACE = { plain: -1, tiles: -2, timber: -3, glass: -4, pane: -5 } as const
 
 type Edge = {
   a: THREE.Vector2

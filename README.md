@@ -19,12 +19,18 @@ The site is static files on Cloudflare Workers. `wrangler.jsonc` holds the name 
 
 To publish on every push instead, connect the repository in the Cloudflare dashboard with build command `npm run build` and deploy command `npx wrangler deploy`.
 
+## Exploring and screenshots
+
+The ball button sets out on the map as a football or a macaw: W, A, S, D or the arrows to move, Shift to go faster, Space to jump or fly up, drag to look around. Tablets and phones get a joystick on the left and the buttons on the right. The "?" beside the theme button shows the controls. The camera button takes a square picture of the view with a memo under it, to share or download (`src/lib/screenshot.ts`).
+
+The character is drawn by `src/scene/Character.tsx` and moved by `src/lib/ballPhysics.ts` and `birdPhysics.ts`.
+
 ## Where things are
 
 | Path | What it holds |
 | --- | --- |
-| `src/data/` | The map itself, in reference-map pixels (north up). The reference map is 2000 x 1509. The model carries on east to x = 2980 and north to y = -320, set in `src/lib/space.ts`. `buildings.ts` and `roads.ts` are traced from the street map, and from OpenStreetMap beyond its edges. Campus buildings are then drawn over with right angles only (`square` in `src/lib/outlines.ts`), except the six-sided arena and the chapel with its four arms. `campus.ts` holds what the university's own maps add: building names and codes, roof colours, ponds, running track, courts, car parks, the flagpole. |
-| `src/lib/` | Geometry builders, the clay material, lens maths, the film pipeline, camera shots, route finding (`routes.ts`), roofs (`roofGeometry.ts`), the chapel (`chapel.ts`), theme. |
+| `src/data/` | The map itself, in reference-map pixels (north up). The reference map is 2000 x 1509. The model carries on east to x = 2980 and north to y = -320, set in `src/lib/space.ts`. `buildings.ts` and `roads.ts` are traced from the street map, and from OpenStreetMap beyond its edges. Campus buildings are then drawn over with right angles only (`square` in `src/lib/outlines.ts`), except the eight-sided arena (`ARENA_OUTLINE` in `campus.ts`) and the chapel with its four arms (`fourArms`). `campus.ts` holds what the university's own maps add: building names and codes, roof colours, ponds, running track, courts, car parks, the flagpole. |
+| `src/lib/` | Geometry builders, the clay material, lens maths, the film pipeline, camera shots, route finding (`routes.ts`), roofs (`roofGeometry.ts`), the buildings with a model of their own (`photoModels.ts`), theme. |
 | `src/scene/` | React Three Fiber components that make up the set. |
 | `src/components/` | HTML interface: labels over buildings, building sidebar, directions, round buttons, loading screen. Colours are tokens in `src/index.css`, with a dark set beside the light one. Icons are [Tabler Icons](https://tabler.io/icons) (MIT). |
 | `.claude/skills/threejs-*` | three.js skills from [cloudai-x/threejs-skills](https://github.com/cloudai-x/threejs-skills) (MIT). |
@@ -42,15 +48,35 @@ To publish on every push instead, connect the repository in the Cloudflare dashb
 - **Change the opening zoom:** `OPENING_SPAN` in `src/scene/CameraRig.tsx`, 88 now. It is where the zoom-out ends when the page opens, in the same measure as the zoom beside the frame counter.
 - **Change the frame rate:** `MAX_FPS` in `src/lib/frameRate.ts`, 30 now. In development, a counter under the title shows the frames drawn each second. Beside it is the zoom: the height of the picture in world units, smaller when closer, the same measure as `GONE_AT` below. The built site leaves both out. On a device that cannot keep up, `src/scene/SpeedGuard.tsx` lowers the picture's resolution step by step. Tablets and phones (`HANDHELD`) warm up, so they get fewer pixels, smaller shadow maps, and fewer frames while nobody touches the map. `MAX_DPR` beside it sets the sharpest picture. A window that is not in use stops drawing after a few seconds (`src/scene/AnimationClock.tsx`).
 - **Change the trees, bushes and props:** `src/lib/planting.ts` says what goes where. Bushes and props stay within `PROP_REACH` of a campus building, except the street lamps. The models are in `src/lib/treeModels.ts`, `src/lib/bushModels.ts` and `src/lib/propModels.ts`. Leaves only show on them up close: `LEAVES_UP_TO` in `src/lib/leafTexture.ts`, 40 now, in the same measure as the zoom.
+- **Birds:** `src/lib/birds.ts` sets the three kinds, where their flocks circle and where they stand.
+- **Gates, songthaew stops and cash machines:** `src/lib/amenities.ts`. Where the stops stand is a guess.
+- **Search:** the Buildings sidebar finds places by name, code or description.
+- **Road curves:** `src/lib/smoothRoads.ts` rounds the bends of the traced roads.
+- **Bridges:** `src/lib/bridges.ts` puts a bridge wherever a road or footpath in `roads.ts` crosses water: stone under roads, wood under footpaths.
 - **Change the chapel:** it has a model of its own, `src/lib/chapel.ts`, made after photographs. `CHAPEL` in `src/data/campus.ts` sets where it stands, how big it is and where its entrance points.
 - **Move the Thai flag:** `FLAGPOLE` in `src/data/campus.ts`. The pole and flag are in `src/lib/flagpole.ts`, and `WIND` in `src/scene/Flagpole.tsx` is where the flag blows.
-- **Change doors and fences:** `src/lib/entrances.ts` puts each door in the wall that faces the nearest road, except the chapel's, and gives big or long buildings two (`BIG` and `LONG_WALL`). `FENCED` in `src/lib/fences.ts` lists the roads with a fence.
-- **Change the sticker below the map:** `STICKER_LINES` in `src/lib/loveSticker.ts`.
+- **Change a building that is modelled after photographs:** besides the chapel these are Saithantham Arena (`src/lib/arena.ts`), the EC Building (`ec.ts`), Panyajarn (`panyajarn.ts`), Nehemiah (`nehemiah.ts`), Pantasanya, Benjaban and Trinity (`halls.ts`), the Faculty of Law (`law.ts`), the library (`library.ts`), Graduate and International Studies (`graduate.ts`), the Office of the President (`president.ts`), Student Development (`students.ts`), Pragasoke (`pragasoke.ts`), Gittikoon (`gittikoon.ts`), Chaloem Prakiat and Chumpon (`balconyBlocks.ts`), Pete Cafe (`peteCafe.ts`), the canteen (`canteen.ts`) and V Residence (`vResidence.ts`). Their walls and doors are `PLOTS` in `src/data/campus.ts`. `facade.ts` holds the parts they share, and `whiteWalls.ts` the walls that the library and Graduate have in common. Only the sides in the photographs are certain. The other sides and the shapes of the roofs are guesses. `clear` in a plot keeps plants off the paving before it. Each file lists its lettering, which `src/scene/BuildingSigns.tsx` writes.
+- **Model another building:** give it a plot in `PLOTS`, a file of its own, and a line in `src/lib/photoModels.ts`.
+- **Change doors and fences:** `src/lib/entrances.ts` puts each door in the wall that faces the nearest road, except for the chapel and the buildings in `PLOTS`, and gives big or long buildings two (`BIG` and `LONG_WALL`). `FENCED` in `src/lib/fences.ts` lists the roads with a fence.
+- **Change the notebook below the map:** `STICKER_LINES` in `src/lib/loveSticker.ts`.
 - **Change the papers above the map:** `HUNT_LINES` and `TIP_LINES` in `src/lib/deskPaper.ts`, and `SHEETS` in `src/scene/Desk.tsx` for where they lie.
 - **Change the books above the map:** `BOOK_LINES` in `src/lib/deskBook.ts` is the top one's title, with the size and colour of both below it. `BOOKS` in `src/scene/Desk.tsx` is where they lie.
-- **Change a view:** lens, brightness and angle for each view are in `src/lib/shots.ts`. The close-up stops its lens down for deep buildings, by `WALL_BLUR` in `src/lib/lens.ts`. With no house picked, the whole map is tilt-shifted at any zoom: `TILT_BLUR` in `src/lib/cinemaPipeline.ts` sets how strongly, and a view with `tilt: 0` stays sharp. Raise `BLUR_ASPECT` in `src/lib/lens.ts` for a stronger blur on wide screens. While a house is picked, only that house is sharp, however far you zoom out, until it leaves the picture: `ZONE_BLUR` in `src/lib/cinemaPipeline.ts` sets how soft everything around it is.
+- **Change a view:** lens, brightness and angle for each view are in `src/lib/shots.ts`. The close-up stops its lens down for deep buildings, by `WALL_BLUR` in `src/lib/lens.ts`. It stops down further as you zoom in on the building, so its walls stay sharp. `azimuth` on a building in `src/data/campus.ts` turns its close-up to its front. With no house picked, the whole map is tilt-shifted at any zoom: `TILT_BLUR` in `src/lib/cinemaPipeline.ts` sets how strongly, and a view with `tilt: 0` stays sharp. Raise `BLUR_ASPECT` in `src/lib/lens.ts` for a stronger blur on wide screens. While a house is picked, only that house is sharp, however far you zoom out, until it leaves the picture: `ZONE_BLUR` in `src/lib/cinemaPipeline.ts` sets how soft everything around it is.
 
 Trees, bushes, benches, street lamps, the fountain, the statue, cars and clouds are set dressing and are not on the maps. Nor are the doors, or the fences beside the avenue and around the ball courts. Plants and props keep clear of every mapped feature. Zoomed out, all trees, grass and flowers are left out: `GONE_AT` in `src/scene/Trees.tsx` and `src/scene/Meadow.tsx` sets from where, and the same constant in `src/scene/Garden.tsx` and `src/scene/Fences.tsx` does so for bushes, props and fences. Buildings, plants and parked cars outside the picture are not drawn (`src/lib/culling.ts`).
+
+## Photographs
+
+Student Development, the arena, the EC Building, Panyajarn, Nehemiah, Pantasanya, Benjaban and Trinity were modelled after pictures on Google Maps, which were looked at for reference only. None of them is in this repository or in the map.
+
+These buildings are modelled after photographs by Ryomaandres on Wikimedia Commons, under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). The photographs themselves are not in this repository.
+
+| Building | Photographs |
+| --- | --- |
+| Faculty of Law | [47](https://commons.wikimedia.org/wiki/File:Payap_University_47.jpg) |
+| Library | [55](https://commons.wikimedia.org/wiki/File:Payap_University_55.jpg) |
+| Graduate and International Studies | [56](https://commons.wikimedia.org/wiki/File:Payap_University_56.jpg) |
+| Office of the President | [58](https://commons.wikimedia.org/wiki/File:Payap_University_58.jpg), [61](https://commons.wikimedia.org/wiki/File:Payap_University_61.jpg), [62](https://commons.wikimedia.org/wiki/File:Payap_University_62.jpg) |
 
 ## OpenStreetMap
 

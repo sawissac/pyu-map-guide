@@ -1,7 +1,8 @@
 import * as THREE from 'three'
+import type { MapPoint } from '../data/types'
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js'
 import { ROADS } from '../data/roads'
-import { mulberry32, toWorld } from './space'
+import { mulberry32, toWorld, mapOutline, pointInPolygon } from './space'
 
 /** A lump of clay: a sphere pushed around by a few low-frequency waves. */
 function lump(radius: number, detail: number, seed: number, wobble = 0.16): THREE.BufferGeometry {
@@ -24,16 +25,6 @@ function lump(radius: number, detail: number, seed: number, wobble = 0.16): THRE
   return geometry
 }
 
-function tint(geometry: THREE.BufferGeometry, color: THREE.ColorRepresentation) {
-  const c = new THREE.Color(color)
-  const count = geometry.getAttribute('position').count
-  const colors = new Float32Array(count * 3)
-  for (let i = 0; i < count; i++) c.toArray(colors, i * 3)
-  geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3))
-  geometry.deleteAttribute('uv')
-  return geometry
-}
-
 export function createCloudGeometry(seed: number): THREE.BufferGeometry {
   const random = mulberry32(seed)
   const puffs: THREE.BufferGeometry[] = []
@@ -50,15 +41,44 @@ export function createCloudGeometry(seed: number): THREE.BufferGeometry {
   return mergeGeometries(puffs)
 }
 
-export function createCarGeometry(): THREE.BufferGeometry {
-  const body = tint(new THREE.BoxGeometry(1.5, 0.42, 0.74, 2, 2, 2).translate(0, 0.42, 0), '#ffffff')
-  const cabin = tint(new THREE.BoxGeometry(0.86, 0.4, 0.64).translate(-0.18, 0.8, 0), '#e9e4da')
-  const wheels = [-0.45, 0.45].flatMap((x) =>
-    [-0.34, 0.34].map((z) =>
-      tint(new THREE.CylinderGeometry(0.19, 0.19, 0.14, 10).rotateX(Math.PI / 2).translate(x, 0.2, z), '#22282b'),
-    ),
-  )
-  return mergeGeometries([body, cabin, ...wheels])
+/** How far inside the map's edge a car turns round, in reference pixels: its half length, its lane and a little over. */
+const EDGE_ROOM = 14
+
+/** On the map, and far enough from its edge for a car. */
+function roomFor([x, y]: MapPoint, edge: MapPoint[]) {
+  if (!pointInPolygon(x, y, edge)) return false
+  return edge.every((a, i) => {
+    const b = edge[(i + 1) % edge.length]
+    const [dx, dy] = [b[0] - a[0], b[1] - a[1]]
+    const t = THREE.MathUtils.clamp(((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy || 1), 0, 1)
+    return Math.hypot(x - a[0] - t * dx, y - a[1] - t * dy) >= EDGE_ROOM
+  })
+}
+
+/** The longest stretch of a line that keeps its cars on the map. */
+function onMap(line: MapPoint[]): MapPoint[] {
+  const edge = mapOutline()
+  /** Where the line between a point with room and one without runs out of it. */
+  const cut = (inner: MapPoint, outer: MapPoint): MapPoint => {
+    let [from, to] = [inner, outer]
+    for (let i = 0; i < 20; i++) {
+      const middle: MapPoint = [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2]
+      if (roomFor(middle, edge)) from = middle
+      else to = middle
+    }
+    return from
+  }
+  const runs: MapPoint[][] = [[]]
+  line.forEach((point, i) => {
+    const before = line[i - 1]
+    const here = roomFor(point, edge)
+    const was = before !== undefined && roomFor(before, edge)
+    if (here && before && !was) runs.push([cut(point, before)])
+    if (here) runs[runs.length - 1].push(point)
+    else if (was) runs[runs.length - 1].push(cut(before, point))
+  })
+  const long = (run: MapPoint[]) => run.reduce((sum, p, i) => (i ? sum + Math.hypot(p[0] - run[i - 1][0], p[1] - run[i - 1][1]) : 0), 0)
+  return runs.reduce((best, run) => (long(run) > long(best) ? run : best))
 }
 
 /** Joined centrelines that cars drive back and forth on, in world units. */
@@ -81,7 +101,7 @@ export function createDriveRoutes(): THREE.CurvePath<THREE.Vector3>[] {
     const road = ROADS.find((r) => r.id === id)
     if (!road) throw new Error(`No road called ${id}`)
     const path = new THREE.CurvePath<THREE.Vector3>()
-    const points = road.points.map((p) => {
+    const points = onMap(road.points).map((p) => {
       const [x, z] = toWorld(p)
       return new THREE.Vector3(x, 0, z)
     })

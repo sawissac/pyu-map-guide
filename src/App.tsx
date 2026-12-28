@@ -1,7 +1,9 @@
 import {
   IconArrowsMove,
-  IconArrowUpRight,
+  IconBallFootball,
   IconBuildings,
+  IconCamera,
+  IconHelp,
   IconMap2,
   IconMoon,
   IconRotateClockwise,
@@ -13,13 +15,20 @@ import {
   IconZoomIn,
   type TablerIcon,
 } from '@tabler/icons-react'
+import { invalidate } from '@react-three/fiber'
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import type { Rider } from './lib/character'
 import './App.css'
+import { TitleCard } from './components/TitleCard'
 import { BuildingMarker } from './components/BuildingMarker'
 import { BuildingPanel } from './components/BuildingPanel'
 import { FpsCounter } from './components/FpsCounter'
 import { PillGroup } from './components/PillGroup'
 import { PointMarker } from './components/PointMarker'
+import { RoamControls } from './components/RoamControls'
+import { RoamHelp } from './components/RoamHelp'
+import { ScreenshotPreview } from './components/ScreenshotPreview'
+import { askForPicture } from './lib/screenshot'
 import { RoutePanel, type RouteEnd } from './components/RoutePanel'
 import { StageBoundary } from './components/StageFallback'
 import { StageLoading } from './components/StageLoading'
@@ -85,6 +94,13 @@ export default function App() {
   const [buildingId, setBuildingId] = useState<string | null>(null)
   const [hoveredId, setHoveredId] = useState<string | null>(null)
   const [dragMode, setDragMode] = useState<DragMode>('move')
+  /** Whether someone is out exploring. */
+  const [roaming, setRoaming] = useState(false)
+  const [rider, setRider] = useState<Rider>('ball')
+  /** Whether the instructions are open. They open by themselves each time someone sets out. */
+  const [helping, setHelping] = useState(false)
+  /** The screenshot just taken, while it is being looked at. */
+  const [picture, setPicture] = useState<Blob | null>(null)
   /** Bumped on every request, so asking for the current shot again re-frames it. */
   const [take, setTake] = useState(0)
   /** Whether the picture is none of the views on the buttons. The opening one is closer than the whole campus. */
@@ -121,6 +137,8 @@ export default function App() {
   const activeIds = route || routing ? [ends.from, ends.to] : [buildingId]
 
   const frame = useCallback((id: ShotId) => {
+    // Any view of the map takes the camera back from the ball.
+    setRoaming(false)
     setShotId(id)
     setReframed(false)
     setTake((n) => n + 1)
@@ -217,6 +235,7 @@ export default function App() {
   }
 
   const openPanel = (next: Panel) => {
+    if (roaming) frame(shotId)
     if (panel === next) {
       closePanel()
       return
@@ -255,6 +274,39 @@ export default function App() {
     if (shotId === 'route' || (shotId === 'above' && narrowQuery.matches)) frame('campus')
   }
 
+  /** Takes what is on the canvas as a picture. The buttons and labels over it are not in it. */
+  const takeScreenshot = async () => {
+    const asked = askForPicture()
+    // A still map draws no frame unless asked.
+    invalidate()
+    const taken = await asked
+    if (taken) setPicture(taken)
+    else say('Could not take a screenshot.')
+  }
+
+  /** Puts the ball on the map and follows it, or goes back to the view from before. */
+  const toggleRoaming = () => {
+    if (roaming) {
+      frame(shotId === 'route' || shotId === 'closeup' ? 'campus' : shotId)
+      return
+    }
+    if (panel) closePanel()
+    setBuildingId(null)
+    setHoveredId(null)
+    setReframed(true)
+    setRoaming(true)
+    setHelping(true)
+  }
+
+  useEffect(() => {
+    if (!roaming) return
+    const leave = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') frame(shotId === 'route' || shotId === 'closeup' ? 'campus' : shotId)
+    }
+    window.addEventListener('keydown', leave)
+    return () => window.removeEventListener('keydown', leave)
+  }, [frame, roaming, shotId])
+
   const saveBuilding = (building: Landmark) => {
     const saved = toggleSaved(building.id)
     say(saved ? `${building.name} saved. It comes first when you plan a walk.` : `${building.name} is no longer saved.`)
@@ -262,6 +314,8 @@ export default function App() {
 
   /** On the map, a press picks an end of the route while one is being chosen, and a building otherwise. */
   const press = (id: string) => {
+    // A tap while rolling would throw the camera off the ball.
+    if (roaming) return
     if (routing && choosing) pickEnd(id)
     else if (!route) toggleBuilding(id)
   }
@@ -277,6 +331,7 @@ export default function App() {
     'app__stage',
     dragMode === 'move' && 'app__stage--drag-move',
     hoveredId && 'app__stage--over-building',
+    roaming && 'app__stage--roaming',
   ]
     .filter(Boolean)
     .join(' ')
@@ -294,6 +349,8 @@ export default function App() {
               dragMode={dragMode}
               take={take}
               still={still}
+              roaming={roaming}
+              rider={rider}
               markers={markers}
               markedIds={markedIds}
               pointIds={pointIds}
@@ -360,39 +417,22 @@ export default function App() {
             {ready && (
               <>
                 <div className="app__heading">
-                  <h1 className="app__title">
-                    <span className="app__name">
-                      {CAMPUS_NAME.name.split(' ').map((word, i) => (
-                        <span key={word}>
-                          <span className="app__word" style={{ animationDelay: `${0.25 + i * 0.07}s` }}>
-                            {word}
-                          </span>{' '}
-                        </span>
-                      ))}
-                    </span>
-                    <span className="app__tagline">{CAMPUS_NAME.tagline}</span>
-                  </h1>
-                  <a
-                    className="app__credit"
-                    href="https://www.openstreetmap.org/copyright"
-                    target="_blank"
-                    rel="noreferrer"
-                    data-testid="app-map-credit-link"
-                  >
-                    © OpenStreetMap
-                    <IconArrowUpRight className="app__credit-arrow" stroke={2} aria-hidden="true" />
-                  </a>
+                  <TitleCard name={CAMPUS_NAME.name} tagline={CAMPUS_NAME.tagline} />
                   {SHOWS_FPS && <FpsCounter />}
                 </div>
 
-                <div className="app__views">
-                  <PillGroup
-                    label="Camera view"
-                    options={VIEWS}
-                    activeId={reframed ? null : shotId}
-                    onPick={pickShot}
-                    testId="shot-picker"
-                  />
+                <div className={roaming ? 'app__views app__views--roaming' : 'app__views'}>
+                  {roaming ? (
+                    <RoamControls rider={rider} onRider={setRider} />
+                  ) : (
+                    <PillGroup
+                      label="Camera view"
+                      options={VIEWS}
+                      activeId={reframed ? null : shotId}
+                      onPick={pickShot}
+                      testId="shot-picker"
+                    />
+                  )}
                 </div>
 
                 <div className="app__sheet app__sheet--buildings">
@@ -439,7 +479,18 @@ export default function App() {
                   />
                 </div>
 
+                {helping && <RoamHelp roaming={roaming} rider={rider} onRider={setRider} onClose={() => setHelping(false)} />}
+                {picture && <ScreenshotPreview picture={picture} onClose={() => setPicture(null)} />}
+
                 <div className="app__theme">
+                  <ToolButton label="Screenshot" icon={IconCamera} data-testid="app-screenshot-button" onClick={takeScreenshot} />
+                  <ToolButton
+                    label="Help"
+                    icon={IconHelp}
+                    aria-haspopup="dialog"
+                    data-testid="app-help-button"
+                    onClick={() => setHelping(true)}
+                  />
                   <ToolButton
                     label={theme === 'dark' ? 'Light mode' : 'Dark mode'}
                     icon={IconMoon}
@@ -451,6 +502,17 @@ export default function App() {
                 </div>
 
                 <div className="app__tools">
+                  <div className="app__tool">
+                    <ToolButton
+                      label="Explore"
+                      icon={IconBallFootball}
+                      activeIcon={IconX}
+                      active={roaming}
+                      aria-pressed={roaming}
+                      data-testid="app-character-button"
+                      onClick={toggleRoaming}
+                    />
+                  </div>
                   <div className="app__tool">
                     <ToolButton
                       ref={(node) => {
@@ -466,6 +528,7 @@ export default function App() {
                       onClick={() => openPanel('route')}
                     />
                   </div>
+                  {!roaming && (
                   <div className="app__tool app__tool--stack">
                     {DRAG_MODES.map((mode) => (
                       <ToolButton
@@ -487,6 +550,7 @@ export default function App() {
                       onClick={() => setShowCodes((shown) => !shown)}
                     />
                   </div>
+                  )}
                   <div className="app__tool">
                     <ToolButton
                       ref={(node) => {

@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://universitypyu.wauxstudio.men/sitemap.xml

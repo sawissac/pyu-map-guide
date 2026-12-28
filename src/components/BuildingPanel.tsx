@@ -1,5 +1,5 @@
-import { IconCheck, IconHeart, IconHeartFilled, IconX } from '@tabler/icons-react'
-import { useEffect, useRef } from 'react'
+import { IconCheck, IconHeart, IconHeartFilled, IconSearch, IconX } from '@tabler/icons-react'
+import { useEffect, useRef, useState } from 'react'
 import { CAMPUS_BUILDINGS, PLACES, type Landmark } from '../data/campus'
 import { LANDMARK_ICONS } from '../lib/landmarkIcons'
 import './BuildingPanel.css'
@@ -46,6 +46,20 @@ export function BuildingPanel({
   const close = useRef<HTMLButtonElement>(null)
   const list = useRef<HTMLDivElement>(null)
   const selectedItem = useRef<HTMLLIElement>(null)
+  const search = useRef<HTMLInputElement>(null)
+  const [query, setQuery] = useState('')
+
+  const words = query.trim().toLowerCase()
+  const found = SECTIONS.map((section) => ({
+    ...section,
+    // Folded, the picked building shows even when the search does not match it.
+    items: section.items.filter((b) => (folded && b.id === selectedId) || `${b.code ?? ''} ${b.name} ${b.detail}`.toLowerCase().includes(words)),
+  })).filter((section) => section.items.length > 0)
+
+  const clearSearch = () => {
+    setQuery('')
+    search.current?.focus({ preventScroll: true })
+  }
 
   useEffect(() => {
     if (open) close.current?.focus({ preventScroll: true })
@@ -96,6 +110,36 @@ export function BuildingPanel({
           <span className="building-panel__close-label">Close</span>
         </button>
       </div>
+      <div className="building-panel__search">
+        <IconSearch className="building-panel__search-icon" stroke={2} aria-hidden="true" />
+        <input
+          ref={search}
+          type="text"
+          className="building-panel__input"
+          value={query}
+          placeholder="Name or code"
+          aria-label="Search buildings"
+          autoComplete="off"
+          spellCheck={false}
+          data-testid="building-panel-search-input"
+          onChange={(event) => setQuery(event.target.value)}
+          onKeyDown={(event) => {
+            const first = found[0]?.items[0]
+            // Picking the picked one again would let it go.
+            if (event.key === 'Enter' && words && first && first.id !== selectedId) onSelect(first.id)
+            // The first press of Escape clears the words, the next closes the sidebar.
+            if (event.key === 'Escape' && query) {
+              event.stopPropagation()
+              setQuery('')
+            }
+          }}
+        />
+        {query && (
+          <button type="button" className="building-panel__erase" aria-label="Clear search" data-testid="building-panel-erase-button" onClick={clearSearch}>
+            <IconX className="building-panel__erase-icon" stroke={2} aria-hidden="true" />
+          </button>
+        )}
+      </div>
       <label className="building-panel__setting">
         <input
           type="checkbox"
@@ -110,7 +154,12 @@ export function BuildingPanel({
         Show codes on the map
       </label>
       <div ref={list} id="building-panel-list" className="building-panel__list" data-testid="building-panel-list">
-        {SECTIONS.map((section) => (
+        {found.length === 0 && (
+          <p className="building-panel__empty" data-testid="building-panel-empty-message">
+            Nothing matches “{query.trim()}”.
+          </p>
+        )}
+        {found.map((section) => (
           <section key={section.id} className="building-panel__section">
             {section.title && <h3 className="building-panel__section-title">{section.title}</h3>}
             <ul className="building-panel__items">

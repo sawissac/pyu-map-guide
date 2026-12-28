@@ -1,0 +1,100 @@
+import * as THREE from 'three'
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
+import { merged, tinted, type Point3 } from './parts'
+
+/*
+ * The cars: a saloon, a pickup, and the red songthaew that is Chiang Mai's shared taxi. Each faces the positive x
+ * direction and stands on y = 0. In world units, before they are scaled down.
+ */
+
+export const CAR_KINDS = ['sedan', 'pickup', 'songthaew'] as const
+export type CarKind = (typeof CAR_KINDS)[number]
+
+/** A songthaew is red whatever paint the others get, so it takes none. */
+export const carPaint = (kind: CarKind, paint: string) => (kind === 'songthaew' ? '#ffffff' : paint)
+
+/** Which of them a share from 0 to 1 gets: half are saloons, and a songthaew is the rarest. */
+export const carKind = (share: number): CarKind => (share < 0.5 ? 'sedan' : share < 0.82 ? 'pickup' : 'songthaew')
+
+const PAINTED = '#ffffff'
+const RED = '#c22f28'
+const GLASS = '#2b414d'
+const TYRE = '#1b1f22'
+const HUB = '#c9ced1'
+const TRIM = '#3a4044'
+const HEADLIGHT = '#fff1bd'
+const TAILLIGHT = '#c0392b'
+
+/** Even the smallest parts have their edges pressed round, like clay. */
+const box = (size: Point3, at: Point3, color: string) => tinted(new RoundedBoxGeometry(...size, 1, Math.min(...size) * 0.4).translate(...at), color)
+const soft = (size: Point3, at: Point3, round: number, color: string) => tinted(new RoundedBoxGeometry(...size, 2, round).translate(...at), color)
+/** A disc on an axle that runs across the car. */
+const disc = (radius: number, thick: number, at: Point3, color: string) =>
+  tinted(new THREE.CylinderGeometry(radius, radius, thick, 16).rotateX(Math.PI / 2).translate(...at), color)
+
+/** Fat rolled tyres that stand out from the body, with a bright hub each. */
+const wheels = () =>
+  [-0.48, 0.48].flatMap((x) =>
+    [-1, 1].flatMap((side) => [
+      tinted(new THREE.TorusGeometry(0.126, 0.068, 8, 16).translate(x, 0.19, side * 0.37), TYRE),
+      disc(0.09, 0.15, [x, 0.19, side * 0.37], HUB),
+    ]),
+  )
+
+/** What all three have at both ends: bumpers, lamps and a grille. */
+const ends = () => [
+  box([0.07, 0.09, 0.72], [0.78, 0.3, 0], TRIM),
+  box([0.07, 0.09, 0.72], [-0.78, 0.3, 0], TRIM),
+  box([0.03, 0.08, 0.26], [0.775, 0.43, 0], TRIM),
+  ...[-0.25, 0.25].flatMap((z) => [box([0.04, 0.09, 0.14], [0.775, 0.44, z], HEADLIGHT), box([0.04, 0.09, 0.12], [-0.775, 0.44, z], TAILLIGHT)]),
+]
+
+/** The glass house between `back` and `front`, under its roof, with posts at the corners and between the doors. */
+function cabin(back: number, front: number, color: string) {
+  const middle = (back + front) / 2
+  const long = front - back
+  return [
+    soft([long, 0.3, 0.64], [middle, 0.69, 0], 0.09, GLASS),
+    soft([long - 0.14, 0.09, 0.68], [middle - 0.02, 0.87, 0], 0.04, color),
+    ...[back + 0.07, middle, front - 0.09].flatMap((x) => [-0.322, 0.322].map((z) => box([0.05, 0.29, 0.025], [x, 0.69, z], color))),
+    // The mirrors.
+    ...[-0.4, 0.4].map((z) => box([0.07, 0.08, 0.09], [front - 0.03, 0.62, z], TRIM)),
+  ]
+}
+
+function sedan() {
+  return [soft([1.56, 0.3, 0.74], [0, 0.42, 0], 0.13, PAINTED), ...cabin(-0.46, 0.34, PAINTED)]
+}
+
+function pickup() {
+  return [
+    soft([0.9, 0.32, 0.74], [0.33, 0.43, 0], 0.1, PAINTED),
+    ...cabin(-0.1, 0.46, PAINTED),
+    // The open bed behind: its floor, both sides and the tail board.
+    box([0.66, 0.06, 0.72], [-0.44, 0.38, 0], TRIM),
+    ...[-0.34, 0.34].map((z) => box([0.66, 0.26, 0.06], [-0.44, 0.47, z], PAINTED)),
+    box([0.06, 0.26, 0.74], [-0.75, 0.47, 0], PAINTED),
+  ]
+}
+
+function songthaew() {
+  return [
+    soft([0.62, 0.32, 0.74], [0.47, 0.43, 0], 0.1, RED),
+    ...cabin(0.1, 0.56, RED),
+    // The back: benches inside, posts, a long roof with a rack, and the step behind.
+    box([0.94, 0.28, 0.74], [-0.3, 0.43, 0], RED),
+    ...[-0.24, 0.24].map((z) => box([0.82, 0.08, 0.14], [-0.3, 0.6, z], TRIM)),
+    ...[-0.74, -0.31, 0.11].flatMap((x) => [-0.35, 0.35].map((z) => box([0.065, 0.42, 0.065], [x, 0.77, z], HUB))),
+    ...[-0.35, 0.35].map((z) => box([0.9, 0.065, 0.055], [-0.31, 0.76, z], HUB)),
+    soft([1.02, 0.09, 0.76], [-0.3, 1, 0], 0.04, RED),
+    ...[-0.3, 0.3].map((z) => box([0.9, 0.055, 0.055], [-0.3, 1.09, z], HUB)),
+    ...[-0.68, -0.3, 0.08].map((x) => box([0.055, 0.055, 0.62], [x, 1.09, 0], HUB)),
+    box([0.16, 0.04, 0.62], [-0.88, 0.22, 0], TRIM),
+  ]
+}
+
+const SHAPES = { sedan, pickup, songthaew }
+
+export function createCarGeometry(kind: CarKind): THREE.BufferGeometry {
+  return merged([...SHAPES[kind](), ...wheels(), ...ends()])
+}

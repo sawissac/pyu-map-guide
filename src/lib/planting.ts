@@ -1,9 +1,10 @@
-import { CAMPUS_BUILDINGS, CHAPEL, COURTS, FLAGPOLE, PONDS } from '../data/campus'
+import { ARENA, CAMPUS_BUILDINGS, CHAPEL, COURTS, FLAGPOLE, GRADUATE, LAW, LIBRARY, PLOTS, PONDS, PRESIDENT, STUDENTS } from '../data/campus'
 import { ROADS } from '../data/roads'
-import type { MapPoint } from '../data/types'
+import type { MapPoint, Plot } from '../data/types'
 import { HEDGE_LENGTH, type BushKind } from './bushModels'
 import { DOORS, blocksDoor } from './entrances'
 import { sampleGround } from './groundField'
+import { alongPlot, keptClear, onPlot } from './outlines'
 import { BUILDINGS } from './plainBuildings'
 import type { PropKind } from './propModels'
 import { MAP_H, MAP_W, MAP_X, MAP_Y, SCALE, mapOutline, mulberry32, pointInPolygon, smoothLoop, toWorld } from './space'
@@ -14,7 +15,7 @@ import { roadFences } from './fences'
  * What grows and stands on the campus, and where. Each kind has its own places.
  *
  * Trees:
- *   orange     focal points: the roundabouts, and in front of the chapel and the library
+ *   orange     focal points: the roundabouts, and in front of the chapel
  *   narrow     either side of the doors of campus buildings
  *   spreading  along footpaths and around ponds
  *   round      in rows along the main roads of the campus, on lawns and on open ground
@@ -33,7 +34,7 @@ import { roadFences } from './fences'
  *   lamp       along the main roads of the campus and its footpaths
  *   bench      beside footpaths, facing them, and by ponds, facing the water
  *   signpost   where a footpath starts
- *   flowerbed  in front of the chapel, the library and the president's office
+ *   flowerbed  in front of the chapel
  *   rock       banks of ponds and streams
  *   fountain   one, on the lawn in the middle of the campus
  *   statue     one, by the library
@@ -176,6 +177,7 @@ function plantCampus(): Planting {
   function claim(at: MapPoint, reach: number, snug: number) {
     const rim = reach * PX * 0.8
     if ([[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => !pointInPolygon(at[0] + dx * rim, at[1] + dy * rim, edge))) return false
+    if (keptClear(at, rim)) return false
     if (taken.some((other) => gap(other.at, at) < (other.reach + reach) * PX * snug)) return false
     taken.push({ at, reach })
     return true
@@ -235,6 +237,44 @@ function plantCampus(): Planting {
     for (const across of [-34, 34]) prop('flowerbed', before(across, 20))
     taken.push({ at: before(0, 13), reach: 2.6 })
   }
+  // The Faculty of Law: the steps before its porch, hedges at the foot of the arches, and a row of narrow trees by the
+  // drive, to the right of the porch as seen from there.
+  for (const { at, along, out } of DOORS.filter((door) => door.building === LAW.footprint)) {
+    const before = (across: number, away: number): MapPoint => [at[0] + along[0] * across + out[0] * away, at[1] + along[1] * across + out[1] * away]
+    for (const across of [-24, -8, 8, 24]) taken.push({ at: before(across, 2), reach: 1.2 })
+    for (const s of [-1, 1]) for (const across of [41, 50.5, 60, 69.5]) shrub('hedge', before(across * s, -4.5), facing(out))
+    for (let i = 0; i < 5; i++) tree('narrow', before(-54 - i * 8.5, 14), { size: 0.7, snug: 0.6 })
+  }
+  // The library: bushes in the raised beds beside its steps, and trees where the front steps back.
+  const facingFrom = (plot: Plot, out: MapPoint) => facing(alongPlot(plot, out))
+  for (const x of [-34, -22]) taken.push({ at: onPlot(LIBRARY, [x, 88]), reach: 0.5 })
+  for (const s of [-1, 1]) {
+    for (const [across, kind] of [[18, 'tall'], [24.5, 'flowering']] as const) shrub(kind, onPlot(LIBRARY, [-28 + s * across, 78.5]))
+  }
+  for (const x of [-82, -68, 11, 25]) tree('narrow', onPlot(LIBRARY, [x, 74]), { size: 0.6 })
+  for (const x of [-140, -121, -102, 44, 64, 84]) shrub('hedge', onPlot(LIBRARY, [x, 78]), facingFrom(LIBRARY, [0, 1]))
+  // The Pentecost Building: narrow trees and hedges along the road on its east side.
+  for (const [x, y] of [[74, 0.5], [-7, 94]] as MapPoint[]) taken.push({ at: onPlot(GRADUATE, [x, y]), reach: 1.4 })
+  for (const s of [-1, 1]) {
+    for (const y of [31, 45, 59]) {
+      tree('narrow', onPlot(GRADUATE, [65, y * s]), { size: 0.4 })
+      shrub('hedge', onPlot(GRADUATE, [61.5, (y + 7) * s]), facingFrom(GRADUATE, [1, 0]))
+    }
+  }
+  tree('flowering', onPlot(GRADUATE, [38, 103]), { size: 0.5 })
+  // The Office of the President: a bed of shrubs below its name, and trees north of that. The canopy stays clear.
+  for (const x of [-56, -70]) taken.push({ at: onPlot(PRESIDENT, [x, -21]), reach: 1.7 })
+  for (const [y, kind] of [[-42, 'grass'], [-48, 'flowering'], [-55, 'grass'], [-61, 'round']] as const) shrub(kind, onPlot(PRESIDENT, [-55, y]))
+  for (const y of [-70, -84]) tree('layered', onPlot(PRESIDENT, [-60, y]), { size: 0.4 })
+  // Student Development: the big tree in its courtyard, which stands in the paving, and trees on the lawn by the road.
+  trees.push(spot('round', onPlot(STUDENTS, [2, 42]), 0.95))
+  for (const y of [18, 34, 50]) tree('layered', onPlot(STUDENTS, [66 + y * 0.05, y]), { size: 0 })
+  for (const x of [-49, -20]) shrub('flowering', onPlot(STUDENTS, [x, 73]))
+  for (const y of [-20, 4, 28, 52]) tree('round', onPlot(STUDENTS, [-70, y]), { size: 0.5 })
+  // The arena: rows of tall trees south of it and to its north-west, and a bush by the stone with its name.
+  for (const x of [-70, -57, -44, -31, 24, 37, 50, 63]) tree('narrow', onPlot(ARENA, [x, 113]), { size: 0.7, snug: 0.6 })
+  for (let i = 0; i < 6; i++) tree('narrow', onPlot(ARENA, [-94 + i * 10, -68 - i * 8.4]), { size: 0.7, snug: 0.6 })
+  shrub('round', onPlot(ARENA, [-112, -48]))
   // The flagpole stands clear.
   taken.push({ at: FLAGPOLE, reach: 1.6 })
 
@@ -253,7 +293,7 @@ function plantCampus(): Planting {
   }
 
   // Doors, with a narrow tree on both sides and a hedge along the wall beyond them.
-  for (const { id } of CAMPUS_BUILDINGS) {
+  for (const { id } of CAMPUS_BUILDINGS.filter((b) => !PLOTS.some(({ footprint }) => b.footprints.includes(footprint)))) {
     const footprints = new Set(footprintsOf(id).map((f) => f.id))
     for (const { at, along, out } of DOORS.filter((door) => footprints.has(door.building))) {
       const beside = (across: number, away: number): MapPoint => [
@@ -271,10 +311,7 @@ function plantCampus(): Planting {
           if (!besideWall || !bush('hedge', beside(across * side, 5.5), { turn: facing(out), snug: 0.6 })) break
         }
       }
-      if (id === 'sr' || id === 'pg') {
-        for (const across of [-13, 13]) [23, 26, 30].some((away) => prop('flowerbed', beside(across, away)))
-      }
-      if (id === 'chapel' || id === 'sr') {
+      if (id === 'chapel') {
         for (const across of [-44, 44]) [24, 30, 36].some((away) => tree('orange', beside(across, away)))
       }
     }
@@ -291,7 +328,7 @@ function plantCampus(): Planting {
   }
 
   // Lamps, benches and shade along the footpaths, with a signpost at the start.
-  for (const road of ROADS.filter((r) => r.kind === 'path' && r.id !== 'walk-basketball' && r.id !== 'walk-volleyball')) {
+  for (const road of ROADS.filter((r) => r.kind === 'path' && r.id !== 'walk-basketball' && r.id !== 'walk-volleyball' && r.id !== 'walk-pond')) {
     for (const { at, side } of stepsAlong(road.points, 12).slice(0, 4)) {
       if ([1, -1].some((s) => prop('signpost', [at[0] + side[0] * 10 * s, at[1] + side[1] * 10 * s], { turn: facing([side[0] * -s, side[1] * -s]) }))) break
     }

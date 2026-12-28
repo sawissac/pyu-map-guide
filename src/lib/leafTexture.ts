@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { clayUniforms } from './clayMaterial'
 import { mulberry32 } from './space'
 
 /*
@@ -146,6 +147,26 @@ function bakeTiles() {
   }
 }
 
+/**
+ * Wind in the leaves, more the higher up they are, and each plant in its own time. Only where it is drawn moves: the
+ * clay and its leaves are still worked out from where it stands, so they travel with it.
+ */
+const SWAY = /* glsl */ `
+vec3 standing = transformed;
+if (leaf > 0.5) {
+  float gust = uStepTime * 1.7;
+  #ifdef USE_INSTANCING
+  gust += instanceMatrix[3].x * 0.35 + instanceMatrix[3].z * 0.27;
+  #endif
+  float high = smoothstep(0.1, 2.5, standing.y);
+  transformed.x += (sin(gust) + 0.4 * sin(gust * 2.7 + standing.y * 3.0)) * 0.1 * high;
+  transformed.z += cos(gust * 0.8 + standing.y) * 0.065 * high;
+  transformed.y += sin(uStepTime * 6.0 + dot(standing, vec3(7.0, 11.0, 5.0))) * 0.014 * high;
+}
+#include <project_vertex>
+transformed = standing;
+`
+
 /** Teaches a clay material to draw leaves, needles or petals on every part whose `leaf` attribute asks for them. */
 export function withLeaves(material: THREE.MeshStandardMaterial, depth = 0.72): THREE.MeshStandardMaterial {
   tiles ??= bakeTiles()
@@ -157,10 +178,11 @@ export function withLeaves(material: THREE.MeshStandardMaterial, depth = 0.72): 
   const key = material.customProgramCacheKey()
   material.onBeforeCompile = (shader, renderer) => {
     before.call(material, shader, renderer)
-    Object.assign(shader.uniforms, uniforms)
+    Object.assign(shader.uniforms, uniforms, { uStepTime: clayUniforms.uStepTime })
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute float leaf;\nvarying float vLeaf;')
+      .replace('#include <common>', '#include <common>\nattribute float leaf;\nvarying float vLeaf;\nuniform float uStepTime;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLeaf = leaf;')
+      .replace('#include <project_vertex>', SWAY)
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>\n${READ_LEAF}`)
       .replace('#include <roughnessmap_fragment>', `${PRESS_LEAVES}\n#include <roughnessmap_fragment>`)

@@ -1,10 +1,10 @@
 import * as THREE from 'three'
 import { mergeGeometries, toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js'
-import { CHAPEL, LANDMARKS } from '../data/campus'
-import { CHAPEL_TOP, createChapel } from './chapel'
+import { LANDMARKS } from '../data/campus'
 import type { MapPoint } from '../data/types'
 import { joinParts, type Parts } from './culling'
 import { CORNER, DOORS, WINDOW_PITCH, type Door } from './entrances'
+import { PHOTO_MODELS } from './photoModels'
 import { BUILDINGS, isTiled, type PlainBuilding } from './plainBuildings'
 import { SURFACE, createRoof, roofPlan, roofRise } from './roofGeometry'
 import { SCALE, clipToMap, mulberry32, toWorld } from './space'
@@ -154,7 +154,8 @@ const eavesOf = (height: number) => height - 0.2
 
 /** Height of a building's top over a point on the map, in world units. */
 export function roofTop(building: PlainBuilding, at: MapPoint): number {
-  if (building.id === CHAPEL.footprint) return CHAPEL_TOP
+  const model = PHOTO_MODELS.get(building.id)
+  if (model) return model.top(at)
   const shell = shellOf(building)
   if (!shell) return building.height * SCALE
   if (!shell.tiled) return shell.height + 0.2
@@ -217,8 +218,8 @@ function buildOne(building: PlainBuilding, order: number): Built {
   if (!shell) return { soft: [], crisp: [] }
   const { outline, eaves: roof, height, tiled } = shell
   const landmark = LANDMARKS[id]
-  // The chapel has a model of its own.
-  if (building.id === CHAPEL.footprint) return { soft: [], crisp: [createChapel(new THREE.Color(landmark.roofColor), id)] }
+  const model = PHOTO_MODELS.get(building.id)
+  if (model) return { soft: [], crisp: [model.create(new THREE.Color(landmark.roofColor), id)] }
   const tone = TONES[building.tone].clone().multiplyScalar(0.9 + random() * 0.16)
   const soft = [
     paint(slab(outline, -0.05, 0.42, 0.16, 0.1), tone.clone().multiplyScalar(0.6), seed, id),

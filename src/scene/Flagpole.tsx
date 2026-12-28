@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { FLAGPOLE } from '../data/campus'
 import { clayUniforms, createClayMaterial } from '../lib/clayMaterial'
+import { sightOf } from '../lib/culling'
 import { createFlag, createPole } from '../lib/flagpole'
 import { toWorld } from '../lib/space'
 
@@ -21,12 +22,17 @@ export function Flagpole() {
   }, [])
   const waved = useRef(0)
 
-  useFrame(() => {
+  const flies = useMemo(() => {
+    const [x, z] = toWorld(FLAGPOLE)
+    return new THREE.Vector3(x, 3, z)
+  }, [])
+
+  useFrame(({ camera }) => {
     const now = clayUniforms.uStepTime.value
-    if (now === waved.current) return
+    if (now === waved.current || !sightOf(camera)(flies, 5)) return
     waved.current = now
     flag.wave(now)
-  })
+  }, 0.5)
 
   useEffect(
     () => () => {

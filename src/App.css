@@ -35,6 +35,20 @@
   cursor: pointer;
 }
 
+/* Behind the ball, a drag turns the view. */
+.app__stage--roaming {
+  cursor: grab;
+}
+
+.app__stage--roaming:active {
+  cursor: grabbing;
+}
+
+/* Out exploring, markers would float over the haze, and cannot be pressed. */
+.app__stage--roaming .app__markers {
+  display: none;
+}
+
 /* Controls rise in one after another once the model is there. */
 .app__heading,
 .app__views,
@@ -53,38 +67,6 @@
   /* Stays clear of the open sidebar. */
   max-width: calc(100% - var(--sheet-room) - var(--edge));
   pointer-events: none;
-}
-
-.app__title {
-  box-sizing: border-box;
-  margin: 0;
-  padding: 0.625rem 1.25rem 0.5rem;
-  border-radius: 1.375rem;
-  background: var(--paper);
-  box-shadow: var(--float);
-  font-weight: inherit;
-}
-
-.app__name {
-  display: block;
-  font-family: 'Mitr', 'Anuphan Variable', sans-serif;
-  font-size: 1.25rem;
-  font-weight: 400;
-  line-height: 1.3;
-  text-wrap: balance;
-}
-
-.app__word {
-  display: inline-block;
-  animation: app-word 0.6s var(--settle) backwards;
-}
-
-.app__tagline {
-  display: block;
-  color: var(--ink-soft);
-  font-size: 0.875rem;
-  font-weight: 500;
-  line-height: 1.5;
 }
 
 .app__markers {
@@ -115,42 +97,13 @@
   animation-delay: 0.12s;
 }
 
-.app__credit {
-  display: flex;
-  align-items: center;
-  gap: 0.125rem;
-  padding: 0.25rem 0.5rem 0.25rem 0.75rem;
-  border-radius: 0.875rem;
-  background: color-mix(in srgb, var(--paper) 86%, transparent);
-  color: var(--ink-soft);
-  font-size: 0.75rem;
-  font-weight: 560;
-  line-height: 1.4;
-  text-decoration: none;
-  white-space: nowrap;
-  /* The heading around it lets presses through to the map. */
-  pointer-events: auto;
-}
-
-.app__credit-arrow {
-  width: 0.875rem;
-  height: 0.875rem;
-  transition: transform 0.3s var(--settle);
-}
-
-.app__credit:hover {
-  color: var(--ink);
-  text-decoration: underline;
-  text-underline-offset: 0.1875rem;
-}
-
-.app__credit:hover .app__credit-arrow {
-  transform: translate(0.125rem, -0.125rem);
-}
-
-.app__credit:focus-visible {
-  outline: 2px solid var(--amber);
-  outline-offset: 2px;
+/*
+ * Out exploring, the controls reach across to the buttons on the right, for a thumb of each hand. The space between
+ * still turns the view.
+ */
+.app__views--roaming {
+  right: calc(var(--edge) + var(--tools) + 0.625rem);
+  pointer-events: none;
 }
 
 /* Both sidebars lie in the same spot, left of the buttons. */
@@ -168,11 +121,18 @@
   top: var(--edge);
   right: var(--edge);
   z-index: 2;
+  display: flex;
+  gap: 0.25rem;
   padding: 0.25rem;
   border-radius: 1.625rem;
   background: var(--paper);
   box-shadow: var(--float);
   animation-delay: 0.1s;
+}
+
+/* Side by side, but one above the other when a sidebar takes the room beside them. */
+.app--sheet-open .app__theme {
+  flex-direction: column;
 }
 
 .app__tools {
@@ -215,13 +175,6 @@
   }
 }
 
-@keyframes app-word {
-  from {
-    opacity: 0;
-    transform: translateY(0.75rem);
-  }
-}
-
 @media (max-width: 720px) {
   .app {
     --edge: 0.625rem;
@@ -235,18 +188,6 @@
 
   .app__heading {
     max-width: calc(100% - var(--tools) - 3 * var(--edge));
-  }
-
-  .app__title {
-    padding: 0.5rem 1rem 0.4375rem;
-  }
-
-  .app__name {
-    font-size: 1rem;
-  }
-
-  .app__tagline {
-    font-size: 0.8125rem;
   }
 
   /* Comes up from below, across the full width and in the place of the buttons. Two fingers turn the map meanwhile. */
@@ -288,7 +229,6 @@
 
 @media (prefers-reduced-motion: reduce) {
   .app__heading,
-  .app__word,
   .app__views,
   .app__theme,
   .app__tools {

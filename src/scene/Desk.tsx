@@ -5,9 +5,9 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { createClayMaterial } from '../lib/clayMaterial'
 import { createBookGeometry, createCoverGeometry, createCoverTexture, LOWER_BOOK, TOP_BOOK } from '../lib/deskBook'
 import { createPaperTexture, type PaperKind } from '../lib/deskPaper'
-import { createStickerGeometry, createStickerTexture } from '../lib/loveSticker'
 import { merged, tinted } from '../lib/parts'
 import { SLAB_HEIGHT } from '../lib/space'
+import { LoveSign } from './LoveSign'
 
 /** The desk's top, which the slab stands on. */
 const TOP = -SLAB_HEIGHT
@@ -33,8 +33,8 @@ const PENCILS: { at: [x: number, z: number]; turn: number; color: string; length
   { at: [116, 126], turn: -0.3, color: '#2f7f86', length: 52 },
 ]
 
-/** Just below the map, where a maker signs. Under the main campus, so a phone shows it too. */
-const STICKER = { at: [-82, 114], turn: 0.035 }
+/** Just below the map, where a maker's notebook lies. Under the west of the campus. */
+const STICKER = { at: [-124, 138], turn: 0.05 }
 
 /** Two books in a stack above the map's far right, put down askew. */
 const BOOKS = { at: [90, -152], lowerTurn: 0.1, topTurn: -0.2 }
@@ -86,11 +86,6 @@ export function Desk() {
     [],
   )
   const pencils = useMemo(() => PENCILS.map((p) => ({ ...p, geometry: createPencil(p.color, p.length) })), [])
-  const sticker = useMemo(() => {
-    const material = createClayMaterial({ roughness: 0.42, dent: 0.05 })
-    material.map = createStickerTexture(invalidate)
-    return { material, geometry: createStickerGeometry() }
-  }, [invalidate])
   const books = useMemo(() => {
     const cover = createClayMaterial({ roughness: 0.62, dent: 0.08 })
     cover.map = createCoverTexture(invalidate)
@@ -109,15 +104,6 @@ export function Desk() {
       for (const thing of [desk, wood, paint, rubber]) thing.dispose()
     },
     [desk, wood, paint, sheets, pencils, rubber],
-  )
-
-  useEffect(
-    () => () => {
-      sticker.material.map?.dispose()
-      sticker.material.dispose()
-      sticker.geometry.dispose()
-    },
-    [sticker],
   )
 
   useEffect(
@@ -143,14 +129,9 @@ export function Desk() {
           receiveShadow
         />
       ))}
-      <mesh
-        geometry={sticker.geometry}
-        material={sticker.material}
-        position={[STICKER.at[0], 0.02, STICKER.at[1]]}
-        rotation-y={STICKER.turn}
-        castShadow
-        receiveShadow
-      />
+      <group position={[STICKER.at[0], 0.02, STICKER.at[1]]} rotation-y={STICKER.turn}>
+        <LoveSign />
+      </group>
       <group position={[BOOKS.at[0], 0, BOOKS.at[1]]}>
         <mesh geometry={books.lower} material={paint} rotation-y={BOOKS.lowerTurn} castShadow receiveShadow />
         <group position-y={LOWER_BOOK.thick} rotation-y={BOOKS.topTurn}>

@@ -1,6 +1,7 @@
-import { LANDMARKS, TRACK } from '../data/campus'
+import { LANDMARKS, PLOTS, TRACK } from '../data/campus'
 import { ROADS } from '../data/roads'
 import type { MapPoint } from '../data/types'
+import { onPlot } from './outlines'
 import { BUILDINGS } from './plainBuildings'
 
 /*
@@ -124,6 +125,9 @@ function wallPoints(id: string): MapPoint[] {
   // The way in to the track, on the side of the campus road.
   if (id === 'sport-field') return [[TRACK.centre[0] + 86, TRACK.centre[1] + TRACK.halfStraight + 44]]
   const landmark = LANDMARKS.find((l) => l.id === id)
+  // Where the doors are known, one of those.
+  const known = PLOTS.filter((plot) => landmark?.footprints.includes(plot.footprint)).flatMap((plot) => plot.doors.map(({ at }) => onPlot(plot, at)))
+  if (known.length > 0) return known
   const main = BUILDINGS.find((b) => b.id === landmark?.footprints[0])
   if (!main) return []
   return main.points.flatMap((a, i) => {

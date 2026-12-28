@@ -14,6 +14,8 @@ export type Subject = {
   roof: THREE.Vector3
   /** Every corner of its walls, on the ground. */
   corners: THREE.Vector3[]
+  /** Where its close-up looks from, if not from the usual side. */
+  azimuth?: number
 }
 
 /** The track and the courts below it. */
@@ -79,5 +81,6 @@ function buildingSubject(id: string): Subject | null {
     reach: Math.max(size.x, size.z),
     roof: new THREE.Vector3(x, top, z),
     corners,
+    azimuth: building.azimuth,
   }
 }

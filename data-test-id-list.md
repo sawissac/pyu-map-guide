@@ -8,12 +8,24 @@ One line per id: `<testid>` — Component / element.
 ## App
 - `app-map-credit-link` — App / OpenStreetMap credit link
 - `app-theme-button` — App / light or dark mode
+- `app-help-button` — App / how to use the map, or how to move
+- `app-screenshot-button` — App / take a picture of the view
+- `screenshot-preview-dialog` — ScreenshotPreview / the picture just taken
+- `screenshot-preview-image` — ScreenshotPreview / the card with the picture
+- `screenshot-preview-memo-input` — ScreenshotPreview / memo written under the picture
+- `screenshot-preview-share-button` — ScreenshotPreview / open the share sheet
+- `screenshot-preview-download-button` — ScreenshotPreview / save the file
+- `screenshot-preview-close-button` — ScreenshotPreview / close
 
 ## BuildingPanel
+- `title-card-content` — TitleCard / the map's heading
 - `building-panel-open-button` — App / button that opens and closes the sidebar
 - `building-panel-content` — BuildingPanel / sidebar root
 - `building-panel-close-button` — BuildingPanel / close button
 - `building-panel-fold-button` — BuildingPanel / phone button that folds the list down to the picked building
+- `building-panel-search-input` — BuildingPanel / search field
+- `building-panel-erase-button` — BuildingPanel / clears the search
+- `building-panel-empty-message` — BuildingPanel / shown when nothing matches
 - `building-panel-codes-switch` — BuildingPanel / checkbox for codes on the map
 - `building-panel-list` — BuildingPanel / list container
 - `building-panel-item-<building id>` — BuildingPanel / building button
@@ -64,3 +76,18 @@ Ids come from the caller.
 
 ## StageLoading
 - `stage-loading-message` — StageLoading / loading message
+
+## RoamControls
+- `roam-controls-content` — RoamControls / root
+- `roam-controls-stick-input` — RoamControls / joystick
+- `roam-controls-jump-button` — RoamControls / jump
+- `roam-controls-boost-button` — RoamControls / hold to go faster
+- `roam-controls-rider-ball-button` — RoamControls / explore as the ball
+- `roam-controls-rider-bird-button` — RoamControls / explore as the bird
+- `roam-help-dialog` — RoamHelp / how to move
+- `roam-help-rider-ball-button` — RoamHelp / explore as the ball
+- `roam-help-rider-bird-button` — RoamHelp / explore as the bird
+- `roam-help-start-button` — RoamHelp / start exploring
+
+## App (character)
+- `app-character-button` — App / explore button, puts the ball or bird on the map

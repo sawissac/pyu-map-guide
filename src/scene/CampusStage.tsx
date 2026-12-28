@@ -1,9 +1,10 @@
 import { Canvas } from '@react-three/fiber'
 import { useMemo, useState, type RefObject } from 'react'
 import * as THREE from 'three'
+import type { Rider } from '../lib/character'
 import { Culler } from '../lib/culling'
 import type { MarkerNodes } from '../lib/markerNodes'
-import { MAX_DPR } from '../lib/frameRate'
+import { EXPLORE_DPR, MAX_DPR } from '../lib/frameRate'
 import { JUNCTIONS, junctionsAlong, type Route } from '../lib/routes'
 import type { DragMode, ShotId } from '../lib/shots'
 import { toWorld } from '../lib/space'
@@ -13,13 +14,18 @@ import { AnimationClock } from './AnimationClock'
 import { Backdrop } from './Backdrop'
 import { BuildingPressAreas } from './BuildingPressAreas'
 import { Buildings } from './Buildings'
+import { BuildingSigns } from './BuildingSigns'
 import { CameraRig } from './CameraRig'
+import { Character } from './Character'
 import { Cars } from './Cars'
 import { CinemaRenderer } from './CinemaRenderer'
+import { Screenshot } from './Screenshot'
 import { Clouds } from './Clouds'
 import { Culling } from './Culling'
 import { Desk } from './Desk'
 import { Fences } from './Fences'
+import { Birds } from './Birds'
+import { Bridges } from './Bridges'
 import { Flagpole } from './Flagpole'
 import { Garden } from './Garden'
 import { Ground } from './Ground'
@@ -48,6 +54,9 @@ type CampusStageProps = {
   /** Changes whenever a shot is asked for, even the current one. */
   take: number
   still: boolean
+  /** Whether someone is out exploring, with the camera behind them. */
+  roaming: boolean
+  rider: Rider
   markers: RefObject<MarkerNodes>
   /** Landmarks with a marker on screen. */
   markedIds: string[]
@@ -75,6 +84,8 @@ export default function CampusStage({
   dragMode,
   take,
   still,
+  roaming,
+  rider,
   markers,
   markedIds,
   pointIds,
@@ -128,7 +139,7 @@ export default function CampusStage({
       frameloop={still ? 'demand' : 'never'}
       shadows="percentage"
       flat
-      dpr={sharpness}
+      dpr={roaming ? Math.min(sharpness, EXPLORE_DPR) : sharpness}
       camera={{ fov: 20, near: 5, far: 1600, position: [0, 200, 300] }}
       gl={{ antialias: false, alpha: false, powerPreference: 'high-performance' }}
     >
@@ -147,9 +158,13 @@ export default function CampusStage({
       <Garden culler={culler} />
       <Fences culler={culler} />
       <Flagpole />
+      <Bridges />
+      <BuildingSigns />
       <Cars />
       <ParkedCars culler={culler} />
       <Clouds />
+      <Birds />
+      <Character rider={rider} roaming={roaming} view={view} />
       <AnimationClock view={view} still={still} />
       <CameraRig
         view={view}
@@ -159,11 +174,13 @@ export default function CampusStage({
         dragMode={dragMode}
         take={take}
         still={still}
+        roaming={roaming}
         revealed={revealed}
         onReframe={onReframe}
       />
       <Culling view={view} culler={culler} revealed={revealed} />
       <CinemaRenderer view={view} />
+      <Screenshot />
       <MarkerProjector nodes={markers} anchors={anchors} />
       {route && <RouteLine route={route} still={still} />}
       {!still && <SpeedGuard view={view} onSharpness={setSharpness} />}

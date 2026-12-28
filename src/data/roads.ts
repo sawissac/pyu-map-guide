@@ -1,7 +1,8 @@
+import { smoothRoads } from '../lib/smoothRoads'
 import type { Road, Waterway } from './types'
 
 // Centrelines and widths traced from the reference map, in its pixel space. That map covers x 0 to 2000 and y 0 to 1509.
-export const ROADS: Road[] = [
+const TRACED: Road[] = [
   { id: 'loop-north', kind: 'main', width: 12, points: [[572, 498], [563, 155], [567, 138], [582, 126], [610, 122], [670, 119], [818, 129], [960, 153], [1000, 163], [1033, 188], [1047, 213], [1057, 270], [1061, 330], [1063, 440], [1067, 560], [1068, 596]] },
   { id: 'loop-west', kind: 'main', width: 12, points: [[572, 495], [580, 525], [606, 570], [620, 605], [624, 672], [703, 805]] },
   { id: 'west-gate', kind: 'main', width: 12, points: [[624, 672], [438, 777], [300, 846], [240, 880], [183, 922], [158, 955], [148, 990], [140, 1040], [130, 1100], [115, 1140], [90, 1165], [60, 1182], [30, 1193], [0, 1196]] },
@@ -67,6 +68,8 @@ export const ROADS: Road[] = [
   { id: 'walk-courts', kind: 'path', width: 6, late: true, points: [[568, 345], [422, 345], [422, 255]] },
   { id: 'walk-basketball', kind: 'path', width: 6, late: true, points: [[422, 255], [402, 255]] },
   { id: 'walk-volleyball', kind: 'path', width: 6, late: true, points: [[422, 255], [443, 255]] },
+  // Over the pond to Pantasanya and Trinity, on a wooden bridge.
+  { id: 'walk-pond', kind: 'path', width: 7, late: true, points: [[924, 1322], [912, 1180], [912, 1128]] },
 
   // North of the reference map, from OpenStreetMap.
   { id: 'north-cross', kind: 'main', width: 10, points: [[846, -94], [882, -95], [936, -96], [997, -99], [1069, -102]] },
@@ -93,6 +96,9 @@ export const ROADS: Road[] = [
   { id: 'soi-9', kind: 'main', width: 10, points: [[2632, 999], [2759, 986], [2799, 997], [2838, 1008], [2873, 1011], [2980, 1002]] },
   { id: 'soi-11', kind: 'main', width: 10, points: [[2980, 869], [2794, 886], [2799, 997]] },
 ]
+
+/** The roads with their bends rounded. */
+export const ROADS: Road[] = smoothRoads(TRACED)
 
 // East of x = 2000 the course of the Mae Khao is a guess: neither map shows it.
 // Centrelines from the street map. Widths from the campus maps, which show a full river, not a ditch.

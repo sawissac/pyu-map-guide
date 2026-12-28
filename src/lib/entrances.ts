@@ -1,6 +1,7 @@
-import { CHAPEL } from '../data/campus'
+import { CHAPEL, PLOTS } from '../data/campus'
 import { ROADS } from '../data/roads'
-import type { MapPoint } from '../data/types'
+import type { MapPoint, Plot } from '../data/types'
+import { alongPlot, onPlot } from './outlines'
 import { BUILDINGS, type PlainBuilding } from './plainBuildings'
 import { SCALE, clipToMap, pointInPolygon } from './space'
 
@@ -95,7 +96,7 @@ function spotOn({ a, along, from, to }: Wall, share: number): MapPoint {
   return [a[0] + along[0] * d, a[1] + along[1] * d]
 }
 
-/** The one entrance whose place is known: at the tip of an arm of the chapel. */
+/** Known from photographs: at the tip of an arm of the chapel. */
 function chapelDoor(): Door {
   const angle = (CHAPEL.turn * Math.PI) / 180
   const out: MapPoint = [Math.cos(angle), Math.sin(angle)]
@@ -103,8 +104,20 @@ function chapelDoor(): Door {
   return { building: CHAPEL.footprint, at, along: [-out[1], out[0]], out }
 }
 
+/** Known from photographs, or set by hand. */
+function plotDoors(plot: Plot): Door[] {
+  return plot.doors.map(({ at, out }) => ({
+    building: plot.footprint,
+    at: onPlot(plot, at),
+    along: alongPlot(plot, [-out[1], out[0]]),
+    out: alongPlot(plot, out),
+  }))
+}
+
 function doorsOf(building: PlainBuilding): Door[] {
   if (building.id === CHAPEL.footprint) return [chapelDoor()]
+  const plot = PLOTS.find(({ footprint }) => footprint === building.id)
+  if (plot) return plotDoors(plot)
   const points = clipToMap(building.points)
   if (points.length < 3) return []
   const walls = wallsOf(points)

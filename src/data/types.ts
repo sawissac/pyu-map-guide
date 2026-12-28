@@ -26,3 +26,17 @@ export type Waterway = {
   width: number
   points: MapPoint[]
 }
+
+/** A building that is modelled after photographs. All in line with its walls, in reference pixels from `centre`. */
+export type Plot = {
+  footprint: string
+  centre: MapPoint
+  /** Direction of the walls, in degrees clockwise from east. */
+  turn: number
+  /** As `square` in outlines.ts takes them. */
+  walls: number[]
+  /** Where people go in: the middle of the doorstep, and the way out of it. */
+  doors: { at: MapPoint; out: MapPoint }[]
+  /** Paving, steps and signs before the walls, where nothing may grow. Each is two opposite corners. */
+  clear?: [x0: number, y0: number, x1: number, y1: number][]
+}

@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { cellOf, joinParts, type Parts } from './culling'
 import { sampleGround } from './groundField'
+import { keptClear } from './outlines'
 import { MAP_H, MAP_W, MAP_X, MAP_Y, SCALE, mapOutline, mulberry32, pointInPolygon, toWorld } from './space'
 
 /*
@@ -97,7 +98,7 @@ function flower(clump: Clump, x: number, z: number, { petal, heart }: typeof WHI
 /** Open lawn, clear of everything on the map. */
 function isLawn(x: number, y: number, edge: ReturnType<typeof mapOutline>) {
   const { road, water, building, paved } = sampleGround(x, y)
-  return road > 0.55 && water > 0.8 && building > 0.9 && paved > 0.5 && pointInPolygon(x, y, edge)
+  return road > 0.55 && water > 0.8 && building > 0.9 && paved > 0.5 && pointInPolygon(x, y, edge) && !keptClear([x, y], 2)
 }
 
 /** Every tuft and flower in one mesh, of which each square of the map can be left out. */

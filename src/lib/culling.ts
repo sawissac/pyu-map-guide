@@ -39,6 +39,19 @@ function inView({ min, max }: THREE.Box3, margin: number, sweep: THREE.Vector3) 
   })
 }
 
+const around = new THREE.Sphere()
+const sight = new THREE.Frustum()
+
+/**
+ * A test for whether something that moves is in the picture now, within `radius` of `at`, so that only what is seen
+ * gets animated. It holds until the next call.
+ */
+export function sightOf(camera: THREE.Camera) {
+  camera.updateMatrixWorld()
+  sight.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse))
+  return (at: THREE.Vector3, radius: number) => sight.intersectsSphere(around.set(at, radius))
+}
+
 export class Culler {
   private readonly entries = new Set<Entry>()
   private tidied = 0

@@ -1,6 +1,7 @@
 import { useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
+import { bridgeHeight } from '../lib/bridges'
 import { clayUniforms } from '../lib/clayMaterial'
 import { merged, tinted } from '../lib/parts'
 import type { Route } from '../lib/routes'
@@ -30,7 +31,7 @@ function createRibbon(points: THREE.Vector3[], halfWidth: number, height: number
     for (let k = 0; k <= RIBS; k++) {
       const a = (k / RIBS) * Math.PI
       const out = Math.cos(a) * halfWidth
-      position.push(p.x + side.x * out, lift + Math.sin(a) * height, p.z + side.z * out)
+      position.push(p.x + side.x * out, p.y + lift + Math.sin(a) * height, p.z + side.z * out)
       along.push(walked)
       if (i > 0 && k > 0) {
         const here = i * (RIBS + 1) + k
@@ -100,10 +101,18 @@ export function RouteLine({ route, still }: { route: Route; still: boolean }) {
   const reach = useMemo(() => ({ value: 0 }), [])
 
   const line = useMemo(() => {
-    const points = route.line.map((p) => {
+    const corners = route.line.map((p) => {
       const [x, z] = toWorld(p)
       return new THREE.Vector3(x, 0, z)
     })
+    // Cut into short steps, so that the line goes up and over the bridges.
+    const points = corners.flatMap((to, i) => {
+      if (i === 0) return [to]
+      const from = corners[i - 1]
+      const steps = Math.max(1, Math.ceil(from.distanceTo(to) / 0.3))
+      return Array.from({ length: steps }, (_, k) => from.clone().lerp(to, (k + 1) / steps))
+    })
+    for (const point of points) point.y = bridgeHeight(point.x, point.z)
     const length = points.reduce((sum, p, i) => (i > 0 ? sum + p.distanceTo(points[i - 1]) : 0), 0)
     const halfWidth = THREE.MathUtils.lerp(HALF_WIDTH[0], HALF_WIDTH[1], Math.min(1, length / LONG_WALK))
     const body = createRibbon(points, halfWidth, halfWidth * 0.7, 0.06)

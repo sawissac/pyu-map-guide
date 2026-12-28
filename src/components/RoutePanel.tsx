@@ -44,8 +44,8 @@ function placeName(id: string | null): string | null {
   if (!id) return null
   const landmark = LANDMARKS.find((l) => l.id === id)
   if (!landmark) return `Point ${id}`
-  // Two shops share a name, so say which.
-  return landmark.use === 'store' ? `${landmark.name}, ${landmark.detail}` : landmark.name
+  // Shops, stops and cash machines share names, so say which.
+  return ['store', 'stop', 'atm'].includes(landmark.use) ? `${landmark.name}, ${landmark.detail}` : landmark.name
 }
 
 const matches = (words: string, query: string) => words.toLowerCase().includes(query.trim().toLowerCase())

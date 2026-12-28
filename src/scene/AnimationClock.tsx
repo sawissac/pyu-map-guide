@@ -1,5 +1,6 @@
 import { useThree } from '@react-three/fiber'
 import { useEffect } from 'react'
+import { character } from '../lib/character'
 import { clayUniforms } from '../lib/clayMaterial'
 import { HANDHELD, MAX_FPS } from '../lib/frameRate'
 import type { View } from './view'
@@ -12,6 +13,8 @@ const SHADOW_EVERY = 3
 /** A handheld that nobody touches cools down by drawing fewer frames. The first touch brings them all back. */
 const IDLE_STEP = 1000 / 20
 const IDLE_AFTER = 10000
+/** The same, out exploring and standing about. */
+const REST_IDLE_AFTER = 2500
 /** How long the set keeps moving in a window that is not in use, after the last touch, in milliseconds. */
 const REST_AFTER = 3000
 /** Frames drawn before the set may rest. Counted in frames, so a slow start still gets past the loading screen. */
@@ -63,7 +66,8 @@ export function AnimationClock({ view, still }: { view: View; still: boolean }) 
       if (now < due - 1 && !(view.idle && now - touched < STEP)) return
       if (document.hasFocus()) wake()
       else if (drawn > SETTLED && now > awakeUntil) return
-      view.idle = HANDHELD && drawn > SETTLED && now - touched > IDLE_AFTER
+      const quiet = now - touched
+      view.idle = drawn > SETTLED && ((HANDHELD && quiet > IDLE_AFTER) || (character.resting && quiet > REST_IDLE_AFTER))
       due = Math.max(due + (view.idle ? IDLE_STEP : STEP), now)
       const passed = Math.min(Math.max(0, now - last) / 1000, LONGEST)
       last = now

@@ -1,4 +1,5 @@
-import type { MapPoint } from '../data/types'
+import { PLOTS } from '../data/campus'
+import type { MapPoint, Plot } from '../data/types'
 
 /*
  * Outlines drawn by hand in buildings.ts, in place of a traced one. All in reference pixels.
@@ -19,11 +20,25 @@ export function square(centre: MapPoint, turn: number, walls: number[]): MapPoin
   return corners.map(([along, across]) => [centre[0] + along * cos - across * sin, centre[1] + along * sin + across * cos])
 }
 
-/** Outline with sides of equal length. `turn` is the direction of the first corner, in degrees clockwise from east. */
-export function evenSided(sides: number, centre: MapPoint, radius: number, turn: number): MapPoint[] {
-  return Array.from({ length: sides }, (_, i) => {
-    const angle = (turn * Math.PI) / 180 + (i / sides) * Math.PI * 2
-    return [centre[0] + Math.cos(angle) * radius, centre[1] + Math.sin(angle) * radius]
+/** A direction in line with the walls of a building, on the map. */
+export function alongPlot({ turn }: Plot, [x, y]: MapPoint): MapPoint {
+  const [cos, sin] = [Math.cos((turn * Math.PI) / 180), Math.sin((turn * Math.PI) / 180)]
+  return [x * cos - y * sin, x * sin + y * cos]
+}
+
+/** A point measured from the centre of a building in line with its walls, on the map. */
+export function onPlot(plot: Plot, at: MapPoint): MapPoint {
+  const [x, y] = alongPlot(plot, at)
+  return [plot.centre[0] + x, plot.centre[1] + y]
+}
+
+/** Whether a point on the map is before a building where nothing may grow, or within some reference pixels of that. */
+export function keptClear([x, y]: MapPoint, within = 0): boolean {
+  return PLOTS.some((plot) => {
+    const [dx, dy] = [x - plot.centre[0], y - plot.centre[1]]
+    const [ax, ay] = alongPlot(plot, [1, 0])
+    const [along, across] = [dx * ax + dy * ay, dy * ax - dx * ay]
+    return plot.clear?.some(([x0, y0, x1, y1]) => along > x0 - within && along < x1 + within && across > y0 - within && across < y1 + within)
   })
 }
 

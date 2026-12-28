@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { CHAPEL } from '../data/campus'
+import { Model, UP, V } from './model'
 import { SURFACE } from './roofGeometry'
 import { SCALE, toWorld } from './space'
 
@@ -46,98 +47,8 @@ const PAINT = {
   step: new THREE.Color('#b99a75'),
 }
 
-const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z)
-const UP = V(0, 1, 0)
-
 /** Height of the roof over a point of an arm. */
 const roofAt = (x: number, z: number) => GABLE + (1 - x / EAVES) * CLIMB - (Math.abs(z) / EAVES) * FALL
-
-/** Collects flat faces, turned about the middle of the chapel. */
-class Model {
-  private readonly position: number[] = []
-  private readonly normal: number[] = []
-  private readonly color: number[] = []
-  private readonly wall: number[] = []
-  private readonly turn = new THREE.Matrix4()
-  private readonly id: number
-
-  constructor(id: number) {
-    this.id = id
-  }
-
-  /** Turns everything that follows, in degrees clockwise from east. */
-  face(degrees: number) {
-    this.turn.makeRotationY(-THREE.MathUtils.degToRad(degrees))
-  }
-
-  /** A flat convex face, seen from the side that `out` points to. */
-  flat(corners: THREE.Vector3[], out: THREE.Vector3, color: THREE.Color, surface: [number, number, number] = [SURFACE.plain, 0, 0]) {
-    const normal = V(0, 0, 0)
-    // Newell's method, which also copes with corners that lie on top of each other.
-    corners.forEach((a, i) => {
-      const b = corners[(i + 1) % corners.length]
-      normal.add(V((a.y - b.y) * (a.z + b.z), (a.z - b.z) * (a.x + b.x), (a.x - b.x) * (a.y + b.y)))
-    })
-    normal.normalize()
-    const ordered = normal.dot(out) < 0 ? [...corners].reverse() : corners
-    if (normal.dot(out) < 0) normal.negate()
-    normal.transformDirection(this.turn)
-    const placed = ordered.map((p) => p.clone().applyMatrix4(this.turn))
-    for (let i = 1; i < placed.length - 1; i++) {
-      for (const p of [placed[0], placed[i], placed[i + 1]]) {
-        this.position.push(p.x, p.y, p.z)
-        this.normal.push(normal.x, normal.y, normal.z)
-        this.color.push(color.r, color.g, color.b)
-        this.wall.push(...surface, this.id)
-      }
-    }
-  }
-
-  /** A square beam from one point to another. `wide` is level, `high` goes across that. */
-  beam(from: THREE.Vector3, to: THREE.Vector3, wide: number, high: number, color: THREE.Color, side?: THREE.Vector3) {
-    const along = to.clone().sub(from).normalize()
-    const across = (side ?? V(0, 0, 0).crossVectors(along, UP)).clone().normalize()
-    const up = V(0, 0, 0).crossVectors(across, along).normalize()
-    const ring = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([s, u]) => across.clone().multiplyScalar((s * wide) / 2).addScaledVector(up, (u * high) / 2))
-    const [start, end] = [from, to].map((p) => ring.map((r) => r.clone().add(p)))
-    this.flat(start, along.clone().negate(), color)
-    this.flat(end, along, color)
-    ring.forEach((r, i) => {
-      const j = (i + 1) % 4
-      this.flat([start[i], start[j], end[j], end[i]], r.clone().add(ring[j]), color)
-    })
-  }
-
-  /** An upright post with a square foot in line with the arm. */
-  post(x: number, z: number, y0: number, y1: number, thick: number, color: THREE.Color) {
-    this.beam(V(x, y0, z), V(x, y1, z), thick, thick, color, V(0, 0, 1))
-  }
-
-  /** A slab over an outline of x and z, going around the middle of the chapel or of itself. */
-  slab(outline: [number, number][], y0: number, y1: number, color: THREE.Color) {
-    const area = outline.reduce((sum, [x, z], i) => {
-      const [nx, nz] = outline[(i + 1) % outline.length]
-      return sum + x * nz - nx * z
-    }, 0)
-    for (const triangle of THREE.ShapeUtils.triangulateShape(outline.map(([x, z]) => new THREE.Vector2(x, z)), [])) {
-      this.flat(triangle.map((i) => V(outline[i][0], y1, outline[i][1])), UP, color)
-    }
-    outline.forEach(([x, z], i) => {
-      const [nx, nz] = outline[(i + 1) % outline.length]
-      const out = V(nz - z, 0, x - nx).multiplyScalar(Math.sign(area))
-      this.flat([V(x, y0, z), V(nx, y0, nz), V(nx, y1, nz), V(x, y1, z)], out, color)
-    })
-  }
-
-  build(x: number, z: number) {
-    const geometry = new THREE.BufferGeometry()
-    geometry.setAttribute('position', new THREE.Float32BufferAttribute(this.position, 3))
-    geometry.setAttribute('color', new THREE.Float32BufferAttribute(this.color, 3))
-    geometry.setAttribute('aWall', new THREE.Float32BufferAttribute(this.wall, 4))
-    geometry.setAttribute('normal', new THREE.Float32BufferAttribute(this.normal, 3))
-    return geometry.translate(x, 0, z)
-  }
-}
 
 /** The four arms, each `share` of its full size. */
 function outline(share: number): [number, number][] {

@@ -1,0 +1,98 @@
+.roam-help {
+  box-sizing: border-box;
+  width: min(23rem, calc(100vw - 2rem));
+  max-height: calc(100dvh - 2rem);
+  overflow: auto;
+  padding: 1.25rem;
+  border: 0;
+  border-radius: 1.5rem;
+  background: var(--paper);
+  box-shadow: var(--float);
+  color: var(--ink);
+}
+
+.roam-help::backdrop {
+  background: var(--shade);
+}
+
+.roam-help__title {
+  margin: 0 0 0.875rem;
+  font-size: 1.125rem;
+}
+
+.roam-help__riders {
+  display: flex;
+  justify-content: center;
+}
+
+.roam-help__list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin: 1rem 0;
+  font-size: 0.875rem;
+}
+
+.roam-help__row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.roam-help__keys {
+  display: flex;
+  flex: none;
+  gap: 0.25rem;
+  width: 8rem;
+}
+
+.roam-help__key {
+  padding: 0.1875rem 0.5rem;
+  border-radius: 0.5rem;
+  background: var(--mist);
+  font: inherit;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.roam-help__what {
+  margin: 0;
+  color: var(--ink-soft);
+}
+
+.roam-help__start {
+  width: 100%;
+  padding: 0.75rem;
+  border: 0;
+  border-radius: 1.25rem;
+  background: var(--amber);
+  color: var(--on-amber);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.roam-help__start:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+/* The keys on a computer, and the buttons on screen wherever those show. See RoamControls.css. */
+.roam-help__list--touch {
+  display: flex;
+}
+
+.roam-help__list--keys {
+  display: none;
+}
+
+@media (hover: hover) and (pointer: fine) and (min-width: 1100px) and (not (any-pointer: coarse)) {
+  .roam-help__list--touch {
+    display: none;
+  }
+
+  .roam-help__list--keys {
+    display: flex;
+  }
+}

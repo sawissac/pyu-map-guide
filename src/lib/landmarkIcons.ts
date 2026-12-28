@@ -1,6 +1,9 @@
 import {
   IconAtom,
   IconBallFootball,
+  IconBarrierBlock,
+  IconBusStop,
+  IconCash,
   IconBible,
   IconBooks,
   IconBuilding,
@@ -44,4 +47,7 @@ export const LANDMARK_ICONS: Record<LandmarkUse, TablerIcon> = {
   classrooms: IconChalkboard,
   store: IconBuildingStore,
   sport: IconBallFootball,
+  gate: IconBarrierBlock,
+  stop: IconBusStop,
+  atm: IconCash,
 }

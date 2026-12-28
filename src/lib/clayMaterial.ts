@@ -28,6 +28,11 @@ type ClayOptions = {
   glow?: number
   /** Strength of thumb dents and fingerprints. */
   dent?: number
+  /**
+   * Lit like a portrait, whatever the set does: a soft key from 45 degrees up and to the side, teal in the shade,
+   * and a glowing rim. For the one thing that should stand out.
+   */
+  hero?: boolean
 }
 
 /** How grainy cast shadows are. 0 is smooth. */
@@ -243,6 +248,12 @@ const FRAGMENT_COLOR = /* glsl */ `
     float du = (tileRelief(t + e) - tileRelief(t - e)) / (2.0 * e.x);
     float dv = (tileRelief(t + e.yx) - tileRelief(t - e.yx)) / (2.0 * e.x);
     clayRelief += (vec3(across.x, 0.0, across.y) * clamp(du, -1.6, 1.6) + vec3(down.x, 0.0, down.y) * clamp(dv, -1.4, 0.5)) * seen * 0.4;
+  } else if (vWall.x < -4.5) {
+    // A whole window of dark glass. vWall.yz is its own number. Some are lit, few by day.
+    clayGloss = 0.75;
+    float someone = clayHash(vec3(vWall.yz, 4.0));
+    float light = smoothstep(-0.02, 0.02, someone - mix(0.93, mix(0.56, 0.3, isChosen), uNight));
+    clayGlow += light * (0.55 + 0.45 * clayHash(vec3(vWall.zy, 9.0))) * vec3(1.0, 0.43, 0.115) * mix(0.55, 1.35, uNight);
   } else if (vWall.x < -3.5) {
     // Curtained glass, lit from inside. Faint by day.
     clayGloss = 0.4;
@@ -273,6 +284,10 @@ const FRAGMENT_COLOR = /* glsl */ `
   #endif
 
   diffuseColor.rgb *= mix(0.86, 1.12, grainy);
+  #ifdef CLAY_HERO
+  // Richer than the paint as mixed, or so small a thing washes out against the ground.
+  diffuseColor.rgb *= 0.72;
+  #endif
 }
 `
 
@@ -304,6 +319,23 @@ const FRAGMENT_NORMAL = /* glsl */ `
   worldNormal = normalize(worldNormal - tangentPart);
   normal = normalize((viewMatrix * vec4(worldNormal, 0.0)).xyz);
 }
+`
+
+/** What a surface gives off by itself. */
+const FRAGMENT_GLOW = /* glsl */ `
+totalEmissiveRadiance += clayGlow;
+#ifdef CLAY_HERO
+{
+  vec3 toEye = normalize(vViewPosition);
+  // Directions as the camera sees them, so the light holds from every side.
+  float key = smoothstep(0.1, 0.85, dot(normal, normalize(vec3(-0.6, 0.6, 0.55))));
+  // Deeper on the shaded side, so the light has a shape to show, and less of all of it by night.
+  float dim = 1.0 - 0.6 * uNight;
+  totalEmissiveRadiance += diffuseColor.rgb * mix(vec3(0.0, 0.012, 0.025), vec3(0.055, 0.06, 0.062), key) * dim;
+  float rim = pow(1.0 - clamp(dot(normal, toEye), 0.0, 1.0), 4.0);
+  totalEmissiveRadiance += vec3(0.055, 0.1, 0.125) * rim * dim;
+}
+#endif
 `
 
 const FRAGMENT_ROUGHNESS = /* glsl */ `
@@ -347,9 +379,11 @@ export function createClayMaterial({
   vertexColors = false,
   dent = 1,
   glow = 0,
+  hero = false,
 }: ClayOptions = {}): THREE.MeshStandardMaterial {
   const material = new THREE.MeshStandardMaterial({ color, roughness, metalness: 0, vertexColors })
   material.emissive.set(color).multiplyScalar(glow)
+  if (hero) material.defines = { ...material.defines, CLAY_HERO: '' }
 
   if (variant === 'ground') material.defines = { ...material.defines, CLAY_GROUND: '' }
   if (variant === 'wood') material.defines = { ...material.defines, CLAY_WOOD: '' }
@@ -386,11 +420,11 @@ export function createClayMaterial({
       )
       .replace(
         '#include <emissivemap_fragment>',
-        '#include <emissivemap_fragment>\ntotalEmissiveRadiance += clayGlow;',
+        `#include <emissivemap_fragment>\n${FRAGMENT_GLOW}`,
       )
       .replace('#include <lights_fragment_begin>', `clayGrain = surfaceGrain(vClayPos);\n${LIGHTS_WITH_SHAFTS}`)
       .replace('#include <aomap_fragment>', `#include <aomap_fragment>\n${FRAGMENT_OCCLUSION}`)
   }
-  material.customProgramCacheKey = () => `clay-${variant}`
+  material.customProgramCacheKey = () => `clay-${variant}${hero ? '-hero' : ''}`
   return material
 }

@@ -50,3 +50,36 @@ export function pushOf(held: Set<string>): [number, number] {
   const length = Math.hypot(right, ahead) || 1
   return [right / length, ahead / length]
 }
+
+/** Keys for the character: Shift to go faster, Space to jump or fly up. Returns a function that stops listening. */
+export function watchActionKeys(onBoost: (held: boolean) => void, onSpace: (held: boolean) => void) {
+  const typing = (event: KeyboardEvent) => event.target instanceof Element && !!event.target.closest(TYPING)
+  // Space in a dialog presses its buttons.
+  const asking = (event: KeyboardEvent) => event.target instanceof Element && !!event.target.closest('dialog')
+  const press = (event: KeyboardEvent) => {
+    if (event.ctrlKey || event.metaKey || event.altKey || typing(event) || asking(event)) return
+    if (event.key === 'Shift') return onBoost(true)
+    if (event.code !== 'Space') return
+    // Space would press the button that has focus, such as the one that put the ball down.
+    event.preventDefault()
+    if (!event.repeat) onSpace(true)
+  }
+  const lift = (event: KeyboardEvent) => {
+    if (event.key === 'Shift') onBoost(false)
+    if (event.code !== 'Space' || typing(event) || asking(event)) return
+    event.preventDefault()
+    onSpace(false)
+  }
+  const leave = () => {
+    onBoost(false)
+    onSpace(false)
+  }
+  window.addEventListener('keydown', press)
+  window.addEventListener('keyup', lift)
+  window.addEventListener('blur', leave)
+  return () => {
+    window.removeEventListener('keydown', press)
+    window.removeEventListener('keyup', lift)
+    window.removeEventListener('blur', leave)
+  }
+}

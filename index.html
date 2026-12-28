@@ -3,27 +3,50 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <title>PAYAP University</title>
-    <meta name="description" content="Explore Payap University in 3D: find a building by name or code, and follow a blue line from where you are to where you are going." />
+    <title>PAYAP University 3D Campus Map, Chiang Mai</title>
+    <meta name="description" content="3D map of Payap University in Chiang Mai. Find buildings by name or code, get walking directions, and explore the campus as a ball or a bird." />
     <meta name="theme-color" content="#dfe8ea" />
     <meta name="color-scheme" content="light dark" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="canonical" href="%VITE_SITE_URL%/" />
 
     <meta property="og:type" content="website" />
     <meta property="og:url" content="%VITE_SITE_URL%/" />
     <meta property="og:site_name" content="PAYAP University" />
-    <meta property="og:title" content="PAYAP University" />
-    <meta property="og:description" content="The whole campus as a 3D model on a study desk. Find a building, then follow the blue line to it." />
+    <meta property="og:locale" content="en_US" />
+    <meta property="og:title" content="PAYAP University 3D Campus Map, Chiang Mai" />
+    <meta property="og:description" content="The whole Payap campus in 3D, on a study desk. Find a building, follow the blue line to it, or roll a ball and fly a bird around." />
     <!-- The site's address comes from .env. Link previews need the full one. Raise the number after ?v= when the picture changes, or apps keep showing the old one. -->
-    <meta property="og:image" content="%VITE_SITE_URL%/preview.jpg?v=3" />
+    <meta property="og:image" content="%VITE_SITE_URL%/preview.jpg?v=4" />
     <meta property="og:image:type" content="image/jpeg" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta property="og:image:alt" content="A 3D model of the Payap University campus lying on a wooden desk among books, papers and pencils." />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="PAYAP University" />
-    <meta name="twitter:description" content="The whole campus as a 3D model on a study desk. Find a building, then follow the blue line to it." />
-    <meta name="twitter:image" content="%VITE_SITE_URL%/preview.jpg?v=3" />
+    <meta name="twitter:title" content="PAYAP University 3D Campus Map, Chiang Mai" />
+    <meta name="twitter:description" content="The whole Payap campus in 3D, on a study desk. Find a building, follow the blue line to it, or roll a ball and fly a bird around." />
+    <meta name="twitter:image" content="%VITE_SITE_URL%/preview.jpg?v=4" />
+
+    <!-- What this is, for search engines. -->
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "WebApplication",
+        "name": "PAYAP University 3D Campus Map",
+        "url": "%VITE_SITE_URL%/",
+        "image": "%VITE_SITE_URL%/preview.jpg?v=4",
+        "description": "3D map of Payap University in Chiang Mai, with building search, walking directions and exploring as a ball or a bird.",
+        "applicationCategory": "TravelApplication",
+        "operatingSystem": "Any",
+        "isAccessibleForFree": true,
+        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "THB" },
+        "about": {
+          "@type": "CollegeOrUniversity",
+          "name": "Payap University",
+          "address": { "@type": "PostalAddress", "addressLocality": "Chiang Mai", "addressCountry": "TH" }
+        }
+      }
+    </script>
 
     <script>
       // Picks the theme before anything is painted, so a dark page does not flash white. Matches src/lib/theme.ts.
@@ -38,6 +61,10 @@
   </head>
   <body class="page">
     <div id="root"></div>
+    <noscript>
+      <h1>PAYAP University 3D campus map</h1>
+      <p>A 3D model of Payap University in Chiang Mai, with building search and walking directions. It needs JavaScript.</p>
+    </noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
