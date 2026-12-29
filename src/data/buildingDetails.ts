@@ -4,6 +4,8 @@ export type BuildingDetail = {
   floors?: number
   /** Room names, a list for each floor from the ground up. */
   rooms?: string[][]
+  /** What a room is for, by its name. Rooms left out are not said to be for anything. */
+  uses?: Record<string, string>
   /** The rooms are stand-ins. Not said anywhere on screen at present. */
   sample?: boolean
 }
@@ -13,7 +15,7 @@ const sampleRooms = (code: string, floors: number, each: number) => Array.from({
 
 /* By landmark id in campus.ts. Floor counts are those of the 3D models, which were made after photographs. */
 export const BUILDING_DETAILS: Record<string, BuildingDetail> = {
-  pc: { about: 'Home of Graduate and International Studies.', floors: 4, rooms: sampleRooms('PC', 4, 7), sample: true },
+  pc: { about: 'Home of Graduate and International Studies.', floors: 4, rooms: sampleRooms('PC', 4, 7), uses: { PC103: 'Teachers’ office' }, sample: true },
   sr: { about: 'The university library.', floors: 4 },
   ch: { floors: 4 },
   cp: { about: 'Home of Science and Technology.', floors: 4 },

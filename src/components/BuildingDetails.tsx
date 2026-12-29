@@ -15,7 +15,7 @@ type BuildingDetailsProps = {
 export function BuildingDetails({ building, onClose }: BuildingDetailsProps) {
   const dialog = useRef<HTMLDialogElement>(null)
   const [floor, setFloor] = useState(0)
-  const { about, floors, rooms } = BUILDING_DETAILS[building.id] ?? {}
+  const { about, floors, rooms, uses } = BUILDING_DETAILS[building.id] ?? {}
   const onFloor = rooms?.[floor] ?? []
   const roomCount = rooms?.reduce((sum, list) => sum + list.length, 0)
   const Icon = LANDMARK_ICONS[building.use]
@@ -95,7 +95,7 @@ export function BuildingDetails({ building, onClose }: BuildingDetailsProps) {
               ))}
             </div>
             {rooms && onFloor.length > 0 ? (
-              <FloorPlan floors={rooms} place={[building.name, building.code].filter(Boolean).join(' · ')} floor={floor} onFloorChange={setFloor} />
+              <FloorPlan floors={rooms} uses={uses} floor={floor} onFloorChange={setFloor} />
             ) : (
               <p className="building-details__empty">Rooms are not added yet.</p>
             )}
