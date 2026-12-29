@@ -1,14 +1,17 @@
 import { FLAGPOLE } from '../data/campus'
 import { ROADS } from '../data/roads'
 import type { MapPoint } from '../data/types'
+import { onAddedPlot } from './addedPlots'
 import { bridgeHeight } from './bridges'
 import { roofTop } from './buildingGeometry'
+import { addedPlots } from './campusData'
 import { BALL, carSpots } from './character'
 import { roadFences } from './fences'
 import { sampleGround } from './groundField'
 import { parkedCars } from './groundPaint'
 import { BUILDINGS } from './plainBuildings'
 import { campusPlanting } from './planting'
+import { EAVES } from './roofGeometry'
 import { SCALE, mapOutline, pointInPolygon, toMap, toWorld } from './space'
 
 /*
@@ -80,6 +83,7 @@ export function blocked(x: number, z: number) {
   const ground = sampleGround(...toMap(x, z))
   if (ground.building < BALL * 0.85) return true
   if (ground.water < BALL * 0.5 && bridgeHeight(x, z) === 0) return true
+  if (addedPlots().some((plot) => onAddedPlot(plot, toMap(x, z), (BALL * 0.85) / SCALE, false))) return true
   solids ??= layOut()
   return !!solids.get(`${Math.floor(x / CELL)},${Math.floor(z / CELL)}`)?.some((solid) => segmentDistance(x, z, solid) < solid.radius + BALL * 0.8)
 }
@@ -191,6 +195,9 @@ let tops: { points: [number, number][]; top: number }[] | null = null
 
 /** Height of whatever building stands over a point, or right beside it, or zero in the open. */
 export function wallTop(x: number, z: number) {
+  const added = addedPlots().find((plot) => onAddedPlot(plot, toMap(x, z), (EAVES + LEDGE) / SCALE, false))
+  // The roof is never steeper than half its depth.
+  if (added) return (added.height + added.half[1]) * SCALE
   // Eaves stand out well past the walls the ground is measured from.
   if (sampleGround(...toMap(x, z)).building >= EAVES_REACH) return 0
   tops ??= BUILDINGS.map((building) => {

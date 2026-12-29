@@ -83,8 +83,8 @@ function poseFor(shotId: ShotId, subject: Subject | null, area: RouteArea | null
   const panelShare = width > PHONE_WIDTH ? PANEL_ROOM / width : 0
   let [w, h] = portrait ? PORTRAIT_FRAMING[shotId] : FRAMING[shotId]
   if (shotId === 'closeup' && subject) {
-    // Long buildings need the camera further back.
-    const room = Math.max(1, (subject.reach * (portrait ? 1.35 : 2.5)) / w)
+    // Long buildings need the camera further back, and small ones let it come nearer.
+    const room = Math.max(subject.nearest ?? 1, (subject.reach * (portrait ? 1.35 : 2.5)) / w)
     // An upright tablet has only half its width left beside the panel.
     w *= portrait ? room / (1 - panelShare) : room
     h *= room

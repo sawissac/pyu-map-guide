@@ -1,6 +1,7 @@
 import { useFrame } from '@react-three/fiber'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
+import { useAddedPlots } from '../lib/campusData'
 import { createBush } from '../lib/bushModels'
 import type { PropDetail } from '../lib/clayShapes'
 import { clayUniforms, createClayMaterial } from '../lib/clayMaterial'
@@ -10,7 +11,7 @@ import { campusPlanting } from '../lib/planting'
 import { createProp } from '../lib/propModels'
 import { CulledInstances, type Instance } from './CulledInstances'
 import { LampLight } from './LampLight'
-import { groupByKind } from './planted'
+import { clearOf, groupByKind } from './planted'
 
 /** Height of the picture, in world units, from which bushes and props shrink, and at which they are gone. */
 const SHRINK_FROM = 105
@@ -19,6 +20,8 @@ const GONE_AT = 140
 const SHRINK_STEPS = 20
 /** Height of the picture up to which they are drawn with the fine model. */
 const NEAR_UP_TO = 34
+/** Ground that they need beside a building that was added, in reference pixels. */
+const ROOM = 5
 /** Height of the tallest one, a street lamp, in world units. */
 const HEIGHT = 1.8
 
@@ -48,7 +51,14 @@ function createPieces(): Piece[] {
 
 /** Bushes, benches, street lamps and the like. */
 export function Garden({ culler }: { culler: Culler }) {
+  const plots = useAddedPlots()
   const pieces = useMemo(() => createPieces(), [])
+  const standing = useMemo(() => {
+    const clear = clearOf(plots, ROOM)
+    return pieces
+      .map((piece) => ({ ...piece, copies: piece.copies.filter(({ matrix }) => clear({ x: matrix.elements[12], z: matrix.elements[14] })) }))
+      .filter(({ copies }) => copies.length > 0)
+  }, [pieces, plots])
   const materials = useMemo(
     () => ({
       clay: createClayMaterial({ vertexColors: true, roughness: 0.88, dent: 0.6 }),
@@ -93,9 +103,9 @@ export function Garden({ culler }: { culler: Culler }) {
 
   return (
     <group ref={group}>
-      {pieces.map((piece) => (
+      {standing.map((piece) => (
         <CulledInstances
-          key={piece.key}
+          key={`${piece.key} ${piece.copies.length}`}
           culler={culler}
           geometry={piece[detail]}
           material={materials[piece.part === 'leafy' && !leaves ? 'clay' : piece.part]}
@@ -103,7 +113,7 @@ export function Garden({ culler }: { culler: Culler }) {
           height={HEIGHT}
         />
       ))}
-      <LampLight />
+      <LampLight room={ROOM} />
     </group>
   )
 }

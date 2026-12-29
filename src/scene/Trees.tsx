@@ -1,13 +1,14 @@
 import { useFrame } from '@react-three/fiber'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
+import { useAddedPlots } from '../lib/campusData'
 import { createClayMaterial } from '../lib/clayMaterial'
 import { growth, type Culler } from '../lib/culling'
 import { leavesShow, withLeaves } from '../lib/leafTexture'
 import { campusPlanting } from '../lib/planting'
 import { createTree, type Detail } from '../lib/treeModels'
 import { CulledInstances } from './CulledInstances'
-import { groupByKind } from './planted'
+import { clearOf, groupByKind } from './planted'
 
 /**
  * Height of the picture, in world units, from which the trees shrink, and at which they are gone. The whole campus takes
@@ -20,6 +21,8 @@ const SHRINK_STEPS = 20
 /** Height of the picture up to which trees are drawn with each model. Beyond the last, they get the lightest one. */
 const NEAR_UP_TO = 36
 const MID_UP_TO = 70
+/** Ground that a tree needs beside a building that was added, in reference pixels. */
+const ROOM = 10
 /** Height of the tallest tree, in world units. */
 const TREE_HEIGHT = 3.9
 
@@ -34,11 +37,13 @@ function detailFor(span: number, now: Detail): Detail {
 }
 
 export function Trees({ culler }: { culler: Culler }) {
-  const groves = useMemo(() => groupByKind(campusPlanting().trees), [])
+  const plots = useAddedPlots()
+  const groves = useMemo(() => groupByKind(campusPlanting().trees.filter(clearOf(plots, ROOM))), [plots])
   const shapes = useMemo(() => {
-    const all = (detail: Detail) => new Map(groves.map(([kind]) => [kind, createTree(kind, detail)]))
+    const kinds = new Set(campusPlanting().trees.map(({ kind }) => kind))
+    const all = (detail: Detail) => new Map([...kinds].map((kind) => [kind, createTree(kind, detail)]))
     return { near: all('near'), mid: all('mid'), far: all('far') }
-  }, [groves])
+  }, [])
   const materials = useMemo(() => {
     const clay = () => createClayMaterial({ vertexColors: true, roughness: 0.88, dent: 0.95 })
     return { plain: clay(), leafy: withLeaves(clay()) }
@@ -75,7 +80,7 @@ export function Trees({ culler }: { culler: Culler }) {
     <group ref={group}>
       {groves.map(([kind, grove]) => (
         <CulledInstances
-          key={kind}
+          key={`${kind} ${grove.length}`}
           culler={culler}
           geometry={shapes[detail].get(kind) as THREE.BufferGeometry}
           material={leaves ? materials.leafy : materials.plain}

@@ -1,8 +1,9 @@
-import { useSyncExternalStore } from 'react'
+import { useMemo, useSyncExternalStore } from 'react'
 import { ACTIVITIES, type Activity } from '../data/activities'
 import { BUILDING_DETAILS, type BuildingDetail } from '../data/buildingDetails'
 import { CAMPUS_BUILDINGS, LANDMARKS, PLACES, type Landmark, type LandmarkUse } from '../data/campus'
 import type { MapPoint } from '../data/types'
+import { plotsFor, type AddedPlot } from './addedPlots'
 import { findRoute, junctionAt, type Route } from './routes'
 
 /*
@@ -30,7 +31,7 @@ export type CampusData = {
 }
 
 type Rows = {
-  buildings: { id: string; slug: string; name: string; detail: string; local_name: string | null; about: string | null; use: LandmarkUse; floors: number | null; icon?: string | null; hearts?: number; under_construction?: boolean }[]
+  buildings: { id: string; slug: string; name: string; detail: string; local_name: string | null; about: string | null; use: LandmarkUse; floors: number | null; icon?: string | null; hearts?: number; under_construction?: boolean; created_at?: string }[]
   building_codes: { id: string; building_id: string; code: string; position: number }[]
   rooms: { id: string; building_id: string; code_id: string | null; floor: number; number: string; purpose: string | null }[]
   activities: { id: string; name: string; description: string }[]
@@ -44,7 +45,7 @@ const BUILT_IN: CampusData = { landmarks: LANDMARKS, buildings: CAMPUS_BUILDINGS
 
 /** Uses that put a new building among the places nearby. */
 const NEARBY: LandmarkUse[] = ['gate', 'stop', 'atm', 'store', 'sport']
-/** Rim of the badges of a building that has no roof on the model. */
+/** Roof of a building that was added in the dashboard, and rim of its badges. */
 const NEW_COLOR = '#7d97a0'
 
 const inOrder = new Intl.Collator('en', { numeric: true }).compare
@@ -91,6 +92,13 @@ function compose(rows: Rows, now = Date.now()): CampusData {
       },
     ]
   })
+  const plots = plotsFor(
+    laid.flatMap(({ id, at: spot, use }) => {
+      const row = rows.buildings.find((b) => b.slug === id)
+      return spot ? [{ id, at: spot, use, floors: row?.floors, since: row?.created_at }] : []
+    }),
+  )
+  for (const one of laid) if (one.at) one.plot = plots.get(one.id)
   // In the order of the code, with new ones after.
   const rank = new Map(LANDMARKS.map((l, i) => [l.id, i]))
   laid.sort((a, b) => (rank.get(a.id) ?? Infinity) - (rank.get(b.id) ?? Infinity) || inOrder(a.name, b.name))
@@ -255,10 +263,26 @@ export function subscribeToCampus(listener: () => void) {
 
 export const useCampusData = () => useSyncExternalStore(subscribeToCampus, campusData)
 
+let plotsOf: { landmarks: Landmark[]; plots: AddedPlot[] } | null = null
+
+/** Ground that the small buildings take which were added in the dashboard. */
+export function addedPlots(): AddedPlot[] {
+  const { landmarks } = current
+  if (plotsOf?.landmarks !== landmarks) plotsOf = { landmarks, plots: landmarks.flatMap((l) => (l.plot ? [l.plot] : [])) }
+  return plotsOf.plots
+}
+
+/** The same for a component, and the same list for as long as nothing about them changes. */
+export function useAddedPlots(): AddedPlot[] {
+  useCampusData()
+  const key = JSON.stringify(addedPlots())
+  return useMemo(() => JSON.parse(key) as AddedPlot[], [key])
+}
+
 /** The walk to show between two ends: the one an admin chose for them, or else the shortest. */
 export function walkBetween({ landmarks, routes }: CampusData, from: string, to: string): Route | null {
-  // Ones without a door on the paths are reached from where they stand.
-  const spots = Object.fromEntries(landmarks.flatMap((l) => (l.at ? [[l.id, l.at] as const] : [])))
+  // The network knows nothing of added ones. Their door, or else their spot, is reached from the nearest path.
+  const spots = Object.fromEntries(landmarks.flatMap((l) => (l.at ? [[l.id, l.plot?.door ?? l.at] as const] : [])))
   const chosen = routes.find((r) => r.from === from && r.to === to)
   const back = chosen ? undefined : routes.find((r) => r.bothWays && r.from === to && r.to === from)
   const via = chosen?.via ?? back?.via.toReversed()

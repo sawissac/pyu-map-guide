@@ -2,8 +2,11 @@ import * as THREE from 'three'
 import { COURTS, LANDMARKS, TRACK } from '../data/campus'
 import type { MapPoint } from '../data/types'
 import { campusData } from './campusData'
+import type { AddedPlot } from './addedPlots'
+import { addedTop } from './addedHouse'
 import { roofTop } from './buildingGeometry'
 import { BUILDINGS } from './plainBuildings'
+import { SHOTS } from './shots'
 import { SCALE, toWorld } from './space'
 
 export type Subject = {
@@ -17,6 +20,8 @@ export type Subject = {
   corners: THREE.Vector3[]
   /** Where its close-up looks from, if not from the usual side. */
   azimuth?: number
+  /** How near its close-up may come, as a share of the usual distance. */
+  nearest?: number
 }
 
 /** The track and the courts below it. */
@@ -38,20 +43,40 @@ function sportField(): Subject {
 
 const known = new Map<string, Subject | null>()
 
-/** Half the side of the square of ground that stands for a building without a shape, in reference pixels. */
+/** Half the side of the ground that a close-up of a building without a shape, or a small one, shows. In reference pixels. */
 const PLAIN = 45
 
-/** How high the marker of such a building hangs: just over the ground, or over the frame that goes up there. */
+/** How high the marker hangs where there is no building, and over the frame of one that goes up. */
 const PLAIN_TOP = 0.8
 const FRAME_TOP = 4
 
-function plainSubject([x, y]: MapPoint, top: number): Subject {
+function plainSubject([x, y]: MapPoint): Subject {
   const corners = [[x - PLAIN, y - PLAIN], [x + PLAIN, y - PLAIN], [x + PLAIN, y + PLAIN], [x - PLAIN, y + PLAIN]].map((p) => {
     const [cx, cz] = toWorld(p as MapPoint)
     return new THREE.Vector3(cx, 0, cz)
   })
   const [wx, wz] = toWorld([x, y])
-  return { centre: new THREE.Vector3(wx, 0, wz), reach: PLAIN * 2 * SCALE, roof: new THREE.Vector3(wx, top, wz), corners }
+  return { centre: new THREE.Vector3(wx, 0, wz), reach: PLAIN * 2 * SCALE, roof: new THREE.Vector3(wx, PLAIN_TOP, wz), corners }
+}
+
+/** Where close-ups look from, and how far round the front of a building may be before its close-up goes there. */
+const USUAL = SHOTS.find(({ id }) => id === 'closeup')?.azimuth ?? 0
+const SIDEWAYS = 55
+
+/** A small building that was added, with its door in the picture. */
+function addedSubject(plot: AddedPlot, building: boolean): Subject {
+  const { centre, walls, out } = plot
+  const [x, z] = toWorld(centre)
+  const front = THREE.MathUtils.radToDeg(Math.atan2(out[0], out[1]))
+  const round = THREE.MathUtils.euclideanModulo(front - USUAL + 180, 360) - 180
+  return {
+    centre: new THREE.Vector3(x, 0, z),
+    reach: Math.max(...plot.half) * 2 * SCALE,
+    nearest: 0.6,
+    roof: new THREE.Vector3(x, building ? FRAME_TOP : addedTop(plot), z),
+    corners: walls.map((p) => new THREE.Vector3(toWorld(p)[0], 0, toWorld(p)[1])),
+    azimuth: Math.abs(round) > SIDEWAYS ? USUAL + round - Math.sign(round) * SIDEWAYS * 0.6 : undefined,
+  }
 }
 
 /** Where a landmark stands, and how big it is. */
@@ -60,9 +85,9 @@ export function subjectFor(id: string | null): Subject | null {
   // Added in the dashboard, where it can also be moved.
   const added = campusData().landmarks.find((l) => l.id === id && l.at)
   if (added?.at) {
-    const top = added.underConstruction ? FRAME_TOP : PLAIN_TOP
-    const key = `${id} ${added.at.join()} ${top}`
-    if (!known.has(key)) known.set(key, plainSubject(added.at, top))
+    const { at, plot, underConstruction = false } = added
+    const key = `${id} ${at.join()} ${JSON.stringify(plot)} ${underConstruction}`
+    if (!known.has(key)) known.set(key, plot ? addedSubject(plot, underConstruction) : plainSubject(at))
     return known.get(key) ?? null
   }
   if (!known.has(id)) known.set(id, id === 'sport-field' ? sportField() : buildingSubject(id))

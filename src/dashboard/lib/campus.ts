@@ -1,5 +1,6 @@
 import { LANDMARKS, TRACK, type LandmarkUse } from '../../data/campus'
 import type { MapPoint } from '../../data/types'
+import { plotsFor, type AddedPlot } from '../../lib/addedPlots'
 import { BUILDINGS } from '../../lib/plainBuildings'
 import { junctionAt } from '../../lib/routes'
 
@@ -30,6 +31,7 @@ export type BuildingRow = {
   icon?: string | null
   /** Whether the 3D map shows it with scaffolding and a crane. Missing for as long as `icon`. */
   under_construction?: boolean
+  created_at?: string
 }
 export type ActivityRow = { id: string; name: string; description: string; is_active: boolean }
 export type PointRow = { id: string; kind: 'junction' | 'building'; label: string | null; building_id: string | null; x: number | string | null; y: number | string | null }
@@ -44,6 +46,8 @@ export type Building = BuildingRow & {
   at: MapPoint | null
   /** Its outlines on the map. None for a building added in the dashboard. */
   shapes: string[]
+  /** Where the small building stands that the maps give to an added one, if there is room near its spot. */
+  plot: AddedPlot | null
 }
 export type Activity = ActivityRow & { sessions: Session[] }
 /** Somewhere a route can start, end or pass. */
@@ -92,7 +96,7 @@ function standsAt(slug: string): MapPoint | null {
   return main ? middleOf(main.points) : null
 }
 
-/** Whether a building was added in the dashboard, so that it has no shape on the 3D model. The database names them so. */
+/** Whether a building was added in the dashboard, so that it has no shape of its own in the code. The database names them so. */
 export const isCustom = ({ slug }: Building) => slug.startsWith('new-')
 
 const pointOf = ({ x, y }: PointRow): MapPoint | null => (x === null || y === null ? null : [Number(x), Number(y)])
@@ -116,9 +120,14 @@ export function joined(rows: Rows): Campus {
         rooms: rows.rooms.filter((r) => r.building_id === row.id).sort((a, b) => a.floor - b.floor || byName(roomName(a, rows.codes), roomName(b, rows.codes))),
         at: (point && pointOf(point)) ?? standsAt(row.slug),
         shapes: SHAPES_OF.get(row.slug) ?? [],
+        plot: null,
       }
     })
     .sort(inOrder)
+  // The student map leaves out what is hidden, so that nothing makes way for it there.
+  const added = (on: boolean) => plotsFor(buildings.filter((b) => b.at && !SHAPES_OF.has(b.slug) && (on ? b.is_active : true)).map(({ slug, at, use, floors, created_at }) => ({ id: slug, at: at as MapPoint, use, floors, since: created_at })))
+  const [shown, all] = [added(true), added(false)]
+  for (const b of buildings) b.plot = (b.is_active ? shown : all).get(b.slug) ?? null
   const places = rows.points.flatMap((point): Place[] => {
     if (point.building_id) {
       const building = buildings.find((b) => b.id === point.building_id)

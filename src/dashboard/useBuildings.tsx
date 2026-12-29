@@ -1,5 +1,6 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import type { MapPoint } from '../data/types'
+import { plotsFor } from '../lib/addedPlots'
 import { BuildingEditor } from './components/BuildingEditor'
 import { BuildingList } from './components/BuildingList'
 import { Count } from './components/Count'
@@ -13,7 +14,7 @@ const NEW = 'new'
 
 /**
  * The Buildings tab: press a building to change it, or add one with the form alone. A spot on the map can come later.
- * With `custom` it is the Custom tab, which lists only the ones without a shape on the 3D model.
+ * With `custom` it is the Custom tab, which lists only the ones without a shape in the code.
  */
 export function useBuildings(tools: Tools, custom = false): TabView {
   const { campus, guard, show } = tools
@@ -27,6 +28,13 @@ export function useBuildings(tools: Tools, custom = false): TabView {
   const showing = useShowing('buildings', tools)
   const building = campus.buildings.find((b) => b.id === openId) ?? null
   const listed = custom ? campus.buildings.filter(isCustom) : campus.buildings
+  const pinned = useMemo(() => {
+    if (!spot) return null
+    const others = campus.buildings.flatMap((b) => (b.plot && b.id !== openId && b.at ? [{ id: b.slug, at: b.at, use: b.use, floors: b.floors, since: b.created_at }] : []))
+    // One that is not saved yet is the newest of all.
+    const id = building?.slug ?? 'new'
+    return plotsFor([...others, { id, at: spot, use: building?.use ?? 'hall', floors: building?.floors, since: building ? building.created_at : '~' }]).get(id) ?? null
+  }, [building, campus, openId, spot])
   const waiting = listed.filter((b) => !b.at).length
 
   const discard = () => {
@@ -58,6 +66,7 @@ export function useBuildings(tools: Tools, custom = false): TabView {
           }
         : undefined,
       pin: spot,
+      pinned,
     },
     discard,
     select,
@@ -98,7 +107,7 @@ export function useBuildings(tools: Tools, custom = false): TabView {
         >
           <AddButton label="Add a building" onPress={add} testId={custom ? 'custom-panel-add-button' : 'buildings-panel-add-button'} />
           {custom && (
-            <p className="panel__hint">Buildings without a shape on the 3D map: the ones you add, and any that lost its shape in a swap.</p>
+            <p className="panel__hint">The buildings you add, and any that lost its shape in a swap. Give one a spot, and it gets a small building on the maps.</p>
           )}
           {listed.length > 0 && (
             <BuildingList

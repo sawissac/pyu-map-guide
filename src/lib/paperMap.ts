@@ -80,8 +80,8 @@ function writeNames(ctx: CanvasRenderingContext2D, landmarks: Landmark[], ink: s
   ctx.strokeStyle = halo
   ctx.fillStyle = ink
   const taken: [west: number, north: number, east: number, south: number][] = []
-  for (const { name, codes, footprints, at } of landmarks) {
-    const points = at ? [at] : BUILDINGS.filter((b) => footprints.includes(b.id)).flatMap((b) => b.points)
+  for (const { name, codes, footprints, at, plot } of landmarks) {
+    const points = at ? [plot?.centre ?? at] : BUILDINGS.filter((b) => footprints.includes(b.id)).flatMap((b) => b.points)
     if (!codes?.length || points.length === 0) continue
     const xs = points.map((p) => p[0])
     const ys = points.map((p) => p[1])
@@ -162,8 +162,8 @@ export function createPaperMap(theme: Theme, landmarks: Landmark[]): THREE.Canva
   ctx.setLineDash([])
   ctx.lineWidth = 1.5
   ctx.strokeStyle = colour.buildingEdge
-  for (const building of BUILDINGS) {
-    fill(building.points, colour.building)
+  for (const points of [...BUILDINGS.map((b) => b.points), ...landmarks.flatMap((l) => (l.plot ? [l.plot.walls] : []))]) {
+    fill(points, colour.building)
     ctx.stroke()
   }
   writeNames(ctx, landmarks, colour.label, colour.halo)

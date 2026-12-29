@@ -25,7 +25,8 @@ const placeIn = (campus: Campus, id: string | null) => campus.places.find((p) =>
 function walk(from: Place | null, to: Place | null, stops: Place[] = []): Route | null {
   if (!from || !to) return null
   const via = stops.map((s) => s.key)
-  return findRoute(from.key, to.key, via, { ...(from.building && { [from.key]: from.at }), ...(to.building && { [to.key]: to.at }) })
+  const places = [from, to].filter(({ building }) => building).map(({ key, building, at }) => [key, building?.plot?.door ?? at] as const)
+  return findRoute(from.key, to.key, via, Object.fromEntries(places))
 }
 
 /** The Routes tab: press the start and the end on the map, then the points to walk past. */

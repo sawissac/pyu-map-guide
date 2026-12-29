@@ -1,9 +1,14 @@
 import * as THREE from 'three'
+import { onAddedPlot, type AddedPlot } from '../lib/addedPlots'
 import type { Spot } from '../lib/planting'
+import { toMap } from '../lib/space'
 import type { Instance } from './CulledInstances'
 
 const COOL = new THREE.Color(0.9, 0.97, 0.95)
 const WARM = new THREE.Color(1.1, 1.05, 0.94)
+
+/** Leaves out what would stand in a small building that was added, or within `room` around it, in reference pixels. */
+export const clearOf = (plots: AddedPlot[], room: number) => (spot: { x: number; z: number }) => !plots.some((plot) => onAddedPlot(plot, toMap(spot.x, spot.z), room))
 
 /** The copies of each kind of model, standing where they were planted. */
 export function groupByKind<Kind>(spots: Spot<Kind>[]): [Kind, Instance[]][] {

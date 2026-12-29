@@ -1,6 +1,6 @@
 import { useThree } from '@react-three/fiber'
 import { useEffect, useMemo } from 'react'
-import { LANDMARKS } from '../data/campus'
+import { modelNumber } from '../lib/addedHouse'
 import { createBuildingParts } from '../lib/buildingGeometry'
 import { clayUniforms, createClayMaterial } from '../lib/clayMaterial'
 import type { Culler } from '../lib/culling'
@@ -18,7 +18,7 @@ export function Buildings({ culler, selectedId }: { culler: Culler; selectedId: 
   )
 
   useEffect(() => {
-    clayUniforms.uSelected.value = LANDMARKS.findIndex((b) => b.id === selectedId)
+    clayUniforms.uSelected.value = modelNumber(selectedId)
     invalidate()
   }, [invalidate, selectedId])
 

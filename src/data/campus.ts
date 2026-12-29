@@ -1,3 +1,4 @@
+import type { AddedPlot } from '../lib/addedPlots'
 import type { MapPoint, Plot } from './types'
 
 /*
@@ -52,8 +53,10 @@ export type Landmark = {
   /** Footprints in buildings.ts that belong to it. */
   footprints: string[]
   roofColor: string
-  /** Where it stands, for one that was added in the dashboard and has no shape on the model. */
+  /** Where it stands, for one that was added in the dashboard and has no shape in the code. */
   at?: MapPoint
+  /** Where the small building stands that the map gives it, if there is room near its spot. */
+  plot?: AddedPlot
   /** Whether work is going on there, which the 3D map then shows. */
   underConstruction?: boolean
   /** Where the close-up looks from, in degrees around it, for a building whose front faces away from the usual side. 0 looks due north. */

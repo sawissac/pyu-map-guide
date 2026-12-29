@@ -1,11 +1,12 @@
 import * as THREE from 'three'
 import type { Landmark } from '../data/campus'
+import type { AddedPlot } from './addedPlots'
 import { createBuildingModel } from './buildingGeometry'
 import { sampleGround } from './groundField'
 import { blocked } from './obstacles'
 import { bar, block, merged, tinted, type Point3 } from './parts'
 import { BUILDINGS } from './plainBuildings'
-import { mulberry32, pointInPolygon, toMap, toWorld } from './space'
+import { SCALE, mulberry32, pointInPolygon, toMap, toWorld } from './space'
 import { subjectFor } from './subjects'
 
 /*
@@ -296,28 +297,29 @@ function craneSpot(outlines: Spot[][], runs: Run[], centre: THREE.Vector3, azimu
   return best?.at ?? null
 }
 
-/** Half the side of what goes up where a building without a model is to be. */
-const NEW_HALF = 2.6
 const NEW_LIFT = 1.2
 const NEW_FLOORS = 2
 
-/** A bare concrete frame with its rods sticking out, for a building that has no model yet. */
-function createFrame([x, z]: Spot): THREE.BufferGeometry {
-  const parts = [block([x, 0, z], [NEW_HALF * 2 + 0.3, 0.16, NEW_HALF * 2 + 0.3], CONCRETE)]
-  const grid = [-1, 0, 1].map((i) => i * (NEW_HALF - 0.25))
+/** A bare concrete frame with its rods sticking out, where a small building that was added goes up. */
+function createFrame({ centre, half, out }: AddedPlot): THREE.BufferGeometry {
+  const [wide, deep] = half.map((h) => h * SCALE)
+  const parts = [block([0, 0, 0], [wide * 2 + 0.3, 0.16, deep * 2 + 0.3], CONCRETE)]
+  const [across, along] = [wide, deep].map((h) => (h > 1.6 ? [-1, 0, 1] : [-1, 1]).map((i) => i * (h - 0.25)))
   const top = NEW_FLOORS * NEW_LIFT
-  for (let floor = 1; floor <= NEW_FLOORS; floor++) parts.push(block([x, floor * NEW_LIFT - 0.16, z], [NEW_HALF * 2, 0.18, NEW_HALF * 2], CONCRETE))
-  for (const dx of grid) {
-    for (const dz of grid) {
-      parts.push(block([x + dx, 0, z + dz], [0.3, top, 0.3], CONCRETE))
+  for (let floor = 1; floor <= NEW_FLOORS; floor++) parts.push(block([0, floor * NEW_LIFT - 0.16, 0], [wide * 2, 0.18, deep * 2], CONCRETE))
+  for (const dx of across) {
+    for (const dz of along) {
+      parts.push(block([dx, 0, dz], [0.3, top, 0.3], CONCRETE))
       // One corner is already a floor further.
       const up = dx <= 0 && dz <= 0 ? 0.8 : 0.12
-      parts.push(block([x + dx, top, z + dz], [0.3, up, 0.3], CONCRETE))
-      for (const [rx, rz] of [[1, 1], [-1, 1], [-1, -1], [1, -1]]) parts.push(bar([x + dx + rx * 0.09, top + up, z + dz + rz * 0.09], [x + dx + rx * 0.09, top + up + 0.42, z + dz + rz * 0.09], 0.018, RUST, 4))
+      parts.push(block([dx, top, dz], [0.3, up, 0.3], CONCRETE))
+      for (const [rx, rz] of [[1, 1], [-1, 1], [-1, -1], [1, -1]]) parts.push(bar([dx + rx * 0.09, top + up, dz + rz * 0.09], [dx + rx * 0.09, top + up + 0.42, dz + rz * 0.09], 0.018, RUST, 4))
     }
   }
-  parts.push(block([x + 1.1, top + 0.02, z + 1.2], [1.1, 0.3, 0.6], TIMBER, 0.4), block([x + 1.2, top + 0.02, z - 1.1], [0.7, 0.42, 0.5], RUST, -0.2))
-  return merged(parts)
+  parts.push(block([wide * 0.42, top + 0.02, deep * 0.46], [1.1, 0.3, 0.6], TIMBER, 0.4), block([wide * 0.46, top + 0.02, -deep * 0.42], [0.7, 0.42, 0.5], RUST, -0.2))
+  const [x, z] = toWorld(centre)
+  // Its front looks along +z until it is turned to the road.
+  return merged(parts).rotateY(Math.atan2(out[0], out[1])).translate(x, 0, z)
 }
 
 export type ConstructionSite = {
@@ -327,13 +329,14 @@ export type ConstructionSite = {
 }
 
 /** What stands around a landmark while it is under construction, or null when there is no room for any of it. */
-export function createSite({ id, footprints, at, azimuth = 0 }: Landmark): ConstructionSite | null {
+export function createSite({ id, footprints, at, plot }: Landmark): ConstructionSite | null {
   const subject = subjectFor(id)
-  if (!subject) return null
+  // One that was added has nothing to work on where it found no room.
+  if (!subject || (at && !plot)) return null
   const random = mulberry32([...id].reduce((sum, letter) => (sum * 31 + letter.charCodeAt(0)) | 0, 7))
 
   // A field has no walls to work on, so it is only closed off.
-  if (footprints.length === 0 && !at) {
+  if (footprints.length === 0 && !plot) {
     const outline = subject.corners.map((c): Spot => [c.x, c.z])
     const fence = sidesOf(outline).flatMap(({ a, along, length }) => {
       const count = Math.floor(length / 2.1)
@@ -348,12 +351,11 @@ export function createSite({ id, footprints, at, azimuth = 0 }: Landmark): Const
   const outlines: Spot[][] = []
   const runs: Run[] = []
   let top = 0
-  if (at) {
-    const [x, z] = toWorld(at)
-    const outline: Spot[] = [[x - NEW_HALF, z - NEW_HALF], [x + NEW_HALF, z - NEW_HALF], [x + NEW_HALF, z + NEW_HALF], [x - NEW_HALF, z + NEW_HALF]]
-    const frame = createFrame([x, z])
+  if (plot) {
+    const outline = plot.walls.map((p): Spot => toWorld(p))
+    const frame = createFrame(plot)
     outlines.push(outline)
-    // On two sides only, so that the frame is seen.
+    // At the back and on one side only, so that the frame is seen.
     runs.push(...runsFor(outline, pointsOn(frame), [], (side) => side === 0 || side === 3))
     parts.push(frame)
     top = NEW_FLOORS * NEW_LIFT + 1.2
@@ -372,7 +374,7 @@ export function createSite({ id, footprints, at, azimuth = 0 }: Landmark): Const
   for (const run of runs) parts.push(...scaffold(run, random))
 
   let crane: ConstructionSite['crane'] = null
-  const spot = at || subject.reach >= CRANE_FROM ? craneSpot(outlines, runs, subject.centre, azimuth) : null
+  const spot = plot || subject.reach >= CRANE_FROM ? craneSpot(outlines, runs, subject.centre, subject.azimuth ?? 0) : null
   if (spot) {
     const height = top + 3.4
     const [dx, dz] = [subject.centre.x - spot[0], subject.centre.z - spot[1]]

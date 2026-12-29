@@ -15,6 +15,7 @@ import { toWorld } from '../lib/space'
 import { TOWER_HEIGHT, TOWER_SPOTS } from '../lib/towers'
 import { subjectFor } from '../lib/subjects'
 import type { Theme } from '../lib/theme'
+import { AddedBuildings } from './AddedBuildings'
 import { AnimationClock } from './AnimationClock'
 import { Backdrop } from './Backdrop'
 import { BuildingPressAreas } from './BuildingPressAreas'
@@ -181,6 +182,7 @@ export default function CampusStage({
         <Stores />
         <Meadow culler={culler} />
         <Buildings culler={culler} selectedId={highlighted ? buildingId : null} />
+        <AddedBuildings />
         <BuildingSigns />
         <ConstructionSites />
         <Trees culler={culler} />

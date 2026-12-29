@@ -4,6 +4,7 @@ import { CAR_PARKS, COURTS, PONDS, TRACK } from '../../data/campus'
 import { SignIcon } from '../../components/SignIcon'
 import { ROADS, WATERWAYS } from '../../data/roads'
 import type { MapPoint } from '../../data/types'
+import type { AddedPlot } from '../../lib/addedPlots'
 import { lettersFor } from '../../lib/landmarkIcons'
 import { BUILDINGS } from '../../lib/plainBuildings'
 import { DRAG_LIMIT, MAP_H, MAP_W, MAP_X, MAP_Y, mapOutline, smoothLoop } from '../../lib/space'
@@ -76,6 +77,8 @@ export type CampusMapProps = {
   onPlace?: (at: MapPoint) => void
   /** The spot chosen so far. */
   pin?: MapPoint | null
+  /** Where its small building will stand. */
+  pinned?: AddedPlot | null
   /** Junctions to press, for routes. */
   junctions?: Place[]
   onPressJunction?: (place: Place) => void
@@ -93,7 +96,7 @@ type Props = CampusMapProps & {
 }
 
 /** The campus from above, to press buildings and junctions on. */
-export function CampusMap({ buildings, selectedIds, onPressBuilding, onPlace, pin, junctions, onPressJunction, steps, lines = [], counts, freeOf, ref }: Props) {
+export function CampusMap({ buildings, selectedIds, onPressBuilding, onPlace, pin, pinned, junctions, onPressJunction, steps, lines = [], counts, freeOf, ref }: Props) {
   const root = useRef<HTMLDivElement>(null)
   const layer = useRef<HTMLDivElement>(null)
   const view = useRef({ x: 0, y: 0, zoom: 0.5 })
@@ -239,6 +242,8 @@ export function CampusMap({ buildings, selectedIds, onPressBuilding, onPlace, pi
     const { top, width, height } = freeOf(box)
     zoomAt(width / 2, top + height / 2, by, true)
   }
+  const classOf = (owner?: Building) =>
+    ['campus-map__building', owner && 'campus-map__building--named', owner && !owner.is_active && 'campus-map__building--off', owner && selectedIds.includes(owner.id) && 'campus-map__building--selected'].filter(Boolean).join(' ')
   const ownerOf = new Map(buildings.flatMap((b) => b.shapes.map((id) => [id, b] as const)))
 
   return (
@@ -256,9 +261,10 @@ export function CampusMap({ buildings, selectedIds, onPressBuilding, onPlace, pi
             <Ground />
             {BUILDINGS.map(({ id, points }) => {
               const owner = ownerOf.get(id)
-              const className = ['campus-map__building', owner && 'campus-map__building--named', owner && !owner.is_active && 'campus-map__building--off', owner && selectedIds.includes(owner.id) && 'campus-map__building--selected']
-              return <polygon key={id} className={className.filter(Boolean).join(' ')} points={path(points)} onClick={owner && (() => onPressBuilding(owner))} />
+              return <polygon key={id} className={classOf(owner)} points={path(points)} onClick={owner && (() => onPressBuilding(owner))} />
             })}
+            {buildings.map((b) => b.plot && <polygon key={b.id} className={classOf(b)} points={path(b.plot.walls)} onClick={() => onPressBuilding(b)} />)}
+            {pinned && <polygon key={path(pinned.walls)} className="campus-map__building campus-map__building--coming" points={path(pinned.walls)} />}
             {lines.map(({ id, points, kind }) => (
               // Drawn anew when it changes, from its start to its end.
               <polyline key={`${id}-${points.length}-${path(points.slice(0, 3))}`} className={kind === 'custom' ? 'campus-map__line campus-map__line--custom' : 'campus-map__line'} points={path(points)} pathLength={1} />
@@ -284,7 +290,8 @@ export function CampusMap({ buildings, selectedIds, onPressBuilding, onPlace, pi
           })}
 
           {buildings.map((building, i) => {
-            if (!building.at) return null
+            const at = building.plot?.centre ?? building.at
+            if (!at) return null
             const { id, codes, name, icon, is_active: on } = building
             const letters = lettersFor({ icon, codes: codes.map((c) => c.code) })
             const count = counts?.get(id) ?? 0
@@ -294,7 +301,7 @@ export function CampusMap({ buildings, selectedIds, onPressBuilding, onPlace, pi
                 key={id}
                 type="button"
                 className={className.filter(Boolean).join(' ')}
-                style={{ left: building.at[0], top: building.at[1], '--turn': i } as CSSProperties}
+                style={{ left: at[0], top: at[1], '--turn': i } as CSSProperties}
                 aria-label={[name, ...codes.map((c) => c.code), !on && 'hidden from students'].filter(Boolean).join(', ')}
                 aria-pressed={selectedIds.includes(id)}
                 data-testid={`campus-map-building-item-${building.slug}`}

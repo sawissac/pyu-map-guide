@@ -168,7 +168,7 @@ All of these are in the app, most of them in `src/lib/campusData.ts`. "Today" be
 | Uses a code that is taken | Refused, and nothing is saved | SQL |
 | Chooses an icon for a building with a code | The icon takes the code's place on both maps and in the lists. The code stays in the text beside it and can still be searched | SQL, app |
 | Goes back to the code, or never chose | The code shows, or the icon of its use when it has none | App |
-| Opens the Custom tab | Only buildings without a shape on the 3D model: added ones, and any that lost its shape in a swap | App |
+| Opens the Custom tab | Only buildings without a shape in the code: added ones, and any that lost its shape in a swap | App |
 | Adds a second code to a building | Only one that another building has. It moves, after a question | App |
 | Swaps two buildings, such as a new one with GK | Names, codes, rooms and activities trade places. Shapes and special routes stay. Swapping again puts them back | SQL, app |
 | Moves a code to another building | The code moves. Both buildings stay, with their rooms and activities, and rooms named with the code keep their names | App |
@@ -217,7 +217,7 @@ All of these are in the app, most of them in `src/lib/campusData.ts`. "Today" be
 
 ## Limits
 
-- A building added in the dashboard is a pin. A 3D shape for it still needs code.
+- A building added in the dashboard gets a small building of a standard shape, with its door to the nearest road or path and up to four floors. Where the spot is tight it stands a little aside, or is smaller. There is none where it finds no room, or inside another building, which then stands for it. A shape of its own still needs code.
 - Deleting or hiding a building takes away its label and details. Its 3D shape stays on the map.
 - Lettering on the walls of the 3D models, such as "GITTIKOON GK" and "VIVORN VV", is drawn in code. Changing a code in the dashboard does not change it.
 - A custom route is used only for the exact pair it was made for. One from A1 to B10 does nothing for a student going from the PC building to the SR building, even if they pass A1 and B10. That pair needs its own.

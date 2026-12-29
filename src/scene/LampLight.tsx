@@ -1,8 +1,10 @@
 import { useFrame } from '@react-three/fiber'
 import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
+import { useAddedPlots } from '../lib/campusData'
 import { clayUniforms } from '../lib/clayMaterial'
 import { campusPlanting } from '../lib/planting'
+import { clearOf } from './planted'
 
 /** Height of the glass above the foot of a lamp at size 1, in world units. */
 const GLASS_AT = 1.73
@@ -62,10 +64,11 @@ function lightMaterial(vertexShader: string, light: [number, number, number], sh
 
 /**
  * The light of the street lamps at night: a glow around the glass, and a pool on the ground below. Real lights, one for
- * each lamp, would be far too slow.
+ * each lamp, would be far too slow. `room` is what a lamp needs beside a building that was added.
  */
-export function LampLight() {
-  const lamps = useMemo(() => campusPlanting().props.filter(({ kind }) => kind === 'lamp'), [])
+export function LampLight({ room }: { room: number }) {
+  const plots = useAddedPlots()
+  const lamps = useMemo(() => campusPlanting().props.filter(({ kind }) => kind === 'lamp').filter(clearOf(plots, room)), [plots, room])
   const group = useRef<THREE.Group>(null)
   const { square, pools, halos } = useMemo(() => {
     const square = new THREE.PlaneGeometry(1, 1)

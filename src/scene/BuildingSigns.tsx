@@ -42,12 +42,12 @@ function write(texture: THREE.CanvasTexture, { lines, ink, seal }: Sign) {
   texture.needsUpdate = true
 }
 
-/** The names on the buildings that are modelled after photographs. */
-export function BuildingSigns() {
+/** Lettering on buildings. Unless told otherwise, the names of those that are modelled after photographs. */
+export function BuildingSigns({ signs = SIGNS }: { signs?: Sign[] }) {
   const invalidate = useThree((state) => state.invalidate)
   const boards = useMemo(
     () =>
-      SIGNS.map((sign) => {
+      signs.map((sign) => {
         const map = createLettering(sign)
         return {
           sign,
@@ -64,7 +64,7 @@ export function BuildingSigns() {
           }),
         }
       }),
-    [],
+    [signs],
   )
 
   useEffect(() => {
@@ -76,12 +76,12 @@ export function BuildingSigns() {
     }
     // Drawn at once with whatever font there is, and again when the right one has come.
     draw()
-    const letters = SIGNS.flatMap(({ lines }) => lines.map(({ text }) => text)).join('')
+    const letters = signs.flatMap(({ lines }) => lines.map(({ text }) => text)).join('')
     document.fonts.load('400 48px Mitr', letters).then(draw, () => {})
     return () => {
       gone = true
     }
-  }, [boards, invalidate])
+  }, [boards, invalidate, signs])
 
   useEffect(
     () => () => {

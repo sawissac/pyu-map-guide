@@ -41,7 +41,7 @@ The directions panel switches between the model and a 2D map. The 2D map is the 
 
 ## Dashboard
 
-Admins change buildings, special routes and activities at `/dashboard`. The student map reads them from the database (`src/lib/campusData.ts`) without a sign-in, when it is opened and when somebody comes back to its tab. If the database cannot be reached it shows the last copy that browser read, or else the data in `src/data`. The 3D shapes always come from the code. `docs/plan.md` has the whole plan.
+Admins change buildings, special routes and activities at `/dashboard`. The student map reads them from the database (`src/lib/campusData.ts`) without a sign-in, when it is opened and when somebody comes back to its tab. If the database cannot be reached it shows the last copy that browser read, or else the data in `src/data`. The 3D shapes come from the code. A building added in the dashboard gets a small one with its door to the nearest road (`src/lib/addedPlots.ts` places it, `src/lib/addedHouse.ts` builds it). `docs/plan.md` has the whole plan.
 
 To set it up on a Supabase project:
 

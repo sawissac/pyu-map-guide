@@ -131,6 +131,15 @@
   stroke-width: 5;
 }
 
+/* Where the building will stand once its spot is saved. */
+.campus-map__building--coming {
+  fill: color-mix(in srgb, var(--amber) 42%, transparent);
+  stroke: var(--amber);
+  stroke-width: 3;
+  stroke-dasharray: 7 5;
+  pointer-events: none;
+}
+
 /* What students get now, under the admin's own. */
 .campus-map__line {
   fill: none;
