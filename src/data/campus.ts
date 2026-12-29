@@ -8,7 +8,6 @@ import type { MapPoint, Plot } from './types'
 
 export const CAMPUS_NAME = {
   name: 'PAYAP University',
-  tagline: 'Caymation 3D Map',
 }
 
 /** What a landmark is used for. Picks its icon. */

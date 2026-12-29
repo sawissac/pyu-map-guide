@@ -10,27 +10,28 @@ export function askForPicture(): Promise<Blob | null> {
 }
 
 /**
- * Makes the picture asked for, if any, cut square from the middle. Call right after a frame is drawn: the drawing is
- * gone once the browser has shown it.
+ * Makes the picture asked for, if any, of the whole view. Call right after a frame is drawn: the drawing is gone once
+ * the browser has shown it.
  */
 export function developPicture(source: HTMLCanvasElement) {
   if (!waiting) return
   const done = waiting
   waiting = null
-  const side = Math.min(source.width, source.height)
   const sheet = document.createElement('canvas')
-  sheet.width = sheet.height = side
+  sheet.width = source.width
+  sheet.height = source.height
   const pen = sheet.getContext('2d')
   if (!pen) return done(null)
-  pen.drawImage(source, (source.width - side) / 2, (source.height - side) / 2, side, side, 0, 0, side, side)
+  pen.drawImage(source, 0, 0)
   sheet.toBlob(done, 'image/png')
 }
 
 /**
- * The card the picture is put on, like an instant photo: the square picture, and the memo under it. 4 wide to 5 high,
- * which a Facebook post shows whole.
+ * The card the picture is put on, like an instant photo: the picture, and the memo under it. From a wide screen the
+ * card is as tall as the whole view makes it. From an upright one it is 2 wide to 3 high, like a printed photo, and the
+ * view is trimmed top and bottom to fit.
  */
-const CARD = { wide: 1080, high: 1350, edge: 60, paper: '#fdfbf6', ink: '#23343f', faint: '#8b9499' }
+const CARD = { wide: 1080, foot: 240, edge: 32, paper: '#fdfbf6', ink: '#23343f', faint: '#8b9499' }
 const MEMO_SIZE = 56
 const MEMO_FONT = `400 ${MEMO_SIZE}px Mitr, system-ui, sans-serif`
 const CREDIT_FONT = '500 24px system-ui, sans-serif'
@@ -52,8 +53,14 @@ function linesOf(pen: CanvasRenderingContext2D, memo: string, room: number): str
 
 /** The card with its memo, ready to share. Null if it cannot be made. */
 export async function makeCard(picture: Blob, memo: string): Promise<File | null> {
-  const { wide, high, edge, paper, ink, faint } = CARD
+  const { wide, foot, edge, paper, ink, faint } = CARD
   const [image] = await Promise.all([createImageBitmap(picture), document.fonts.load(MEMO_FONT, memo || ' ')])
+  const across = wide - edge * 2
+  const upright = image.height > image.width
+  const down = upright ? Math.round((wide * 3) / 2) - edge - foot : Math.round((across * image.height) / image.width)
+  const high = edge + down + foot
+  /** How much of the view's height goes in, taken from the middle. */
+  const kept = Math.min(image.height, (image.width * down) / across)
   const sheet = document.createElement('canvas')
   sheet.width = wide
   sheet.height = high
@@ -61,19 +68,18 @@ export async function makeCard(picture: Blob, memo: string): Promise<File | null
   if (!pen) return null
   pen.fillStyle = paper
   pen.fillRect(0, 0, wide, high)
-  const side = wide - edge * 2
   pen.imageSmoothingQuality = 'high'
-  pen.drawImage(image, edge, edge, side, side)
+  pen.drawImage(image, 0, (image.height - kept) / 2, image.width, kept, edge, edge, across, down)
   image.close()
 
   // The memo sits in the middle of the space between the picture and the small print.
-  const top = edge + side
+  const top = edge + down
   const bottom = high - edge - 36
   pen.font = MEMO_FONT
   pen.fillStyle = ink
   pen.textAlign = 'center'
   pen.textBaseline = 'middle'
-  const lines = linesOf(pen, memo, side)
+  const lines = linesOf(pen, memo, across)
   const gap = MEMO_SIZE * 1.4
   lines.forEach((line, i) => pen.fillText(line, wide / 2, (top + bottom) / 2 + (i - (lines.length - 1) / 2) * gap))
 
@@ -82,9 +88,9 @@ export async function makeCard(picture: Blob, memo: string): Promise<File | null
   pen.fillStyle = faint
   pen.textBaseline = 'alphabetic'
   pen.textAlign = 'left'
-  pen.fillText(`${CAMPUS_NAME.name} · ${CAMPUS_NAME.tagline}`, edge, high - edge * 0.6)
+  pen.fillText(CAMPUS_NAME.name, edge, high - edge * 0.8)
   pen.textAlign = 'right'
-  pen.fillText('© OpenStreetMap contributors', wide - edge, high - edge * 0.6)
+  pen.fillText('© OpenStreetMap contributors', wide - edge, high - edge * 0.8)
 
   const card = await new Promise<Blob | null>((done) => sheet.toBlob(done, 'image/jpeg', 0.92))
   if (!card) return null
@@ -100,7 +106,7 @@ export const canSharePicture = (file: File) => navigator.canShare?.({ files: [fi
 /** Opens the share sheet. False if it was closed, or could not be opened. */
 export async function sharePicture(file: File): Promise<boolean> {
   try {
-    await navigator.share({ files: [file], title: `${CAMPUS_NAME.name} · ${CAMPUS_NAME.tagline}` })
+    await navigator.share({ files: [file], title: CAMPUS_NAME.name })
     return true
   } catch {
     return false
