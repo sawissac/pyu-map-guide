@@ -6,7 +6,7 @@ import { Count } from './components/Count'
 import { AddButton, Panel, PanelPart } from './components/Panel'
 import { Picker } from './components/Picker'
 import { roomName, type Activity, type Session } from './lib/campus'
-import { dateText, timeText, today } from './lib/times'
+import { timeText, today } from './lib/times'
 import type { Tools, TabView } from './lib/tools'
 import './useActivity.css'
 
@@ -61,7 +61,7 @@ export function useActivity(tools: Tools): TabView {
             {!a.is_active
               ? 'Hidden from students'
               : sessions[0]
-                ? [dateText(sessions[0].on_date), timeText(sessions[0].start_time, sessions[0].end_time), roomOf(sessions[0]), sessions.length > 1 && `and ${sessions.length - 1} more`].filter(Boolean).join(' · ')
+                ? [timeText(sessions[0].start_time, sessions[0].end_time), roomOf(sessions[0]), sessions.length > 1 && `${sessions.length} times`].filter(Boolean).join(' · ')
                 : 'No times yet'}
           </span>
         </span>

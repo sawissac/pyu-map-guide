@@ -26,6 +26,11 @@ const TABS: { id: TabId; label: string; icon: TablerIcon }[] = [
   { id: 'routes', label: 'Routes', icon: IconRoute },
   { id: 'activity', label: 'Activity', icon: IconCalendarEvent },
 ]
+/** The skeleton stays at least this long, in ms, so that a quick answer does not make it flash. */
+const SKELETON_MS = 1200
+/** How long it takes to fade, in ms. The same as in Dashboard.css. */
+const FADE_MS = 500
+
 const signOut = () => void supabase?.auth.signOut({ scope: 'local' })
 
 /** What a press on the panel's grip does, on a phone. */
@@ -43,7 +48,8 @@ export function Dashboard() {
       <Message title="Not connected yet" text="Put the address and the publishable key of the Supabase project in .env, as VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY." />
     )
   }
-  if (access.state === 'checking' && access.signedIn) return <Loading />
+  // One and the same from here on, or the skeleton would start over once the list of admins has answered.
+  if (access.state === 'admin' || (access.state === 'checking' && access.signedIn)) return <Desk email={access.state === 'admin' ? access.email : null} />
   if (access.state === 'checking') return <Message title="One moment" text="Checking who you are." busy />
   if (access.state === 'out') {
     return (
@@ -56,7 +62,6 @@ export function Dashboard() {
     return <Message title="Not an admin" text={`${access.email} is signed in, but is not on the list of admins. Ask an admin to add you.`} action="Sign out" onAction={signOut} />
   }
   if (access.state === 'failed') return <Message title="No answer" text="The database could not be asked whether you are an admin. Its tables may not be set up yet." action="Try again" onAction={retry} />
-  return <Desk email={access.email} />
 }
 
 type MessageProps = { title: string; text: string; busy?: boolean; action?: string; onAction?: () => void }
@@ -79,9 +84,14 @@ function Message({ title, text, busy = false, action, onAction }: MessageProps) 
   )
 }
 
-function Desk({ email }: { email: string }) {
+/** The dashboard, behind its skeleton until everything is there. `email` is null while it is still asked whether they are an admin. */
+function Desk({ email }: { email: string | null }) {
   const [campus, setCampus] = useState<Campus | null>(null)
   const [problem, setProblem] = useState<string | null>(null)
+  const [rested, setRested] = useState(false)
+  const [faded, setFaded] = useState(false)
+  const admin = email !== null
+  const ready = campus !== null && admin && rested
   const load = useCallback(
     () =>
       loadCampus().then(setCampus, (error: unknown) => {
@@ -90,11 +100,21 @@ function Desk({ email }: { email: string }) {
     [],
   )
   useEffect(() => {
-    void load()
-  }, [load])
+    if (admin) void load()
+  }, [admin, load])
 
-  if (campus) return <Board campus={campus} onCampus={setCampus} email={email} />
-  if (problem) {
+  useEffect(() => {
+    const timer = setTimeout(() => setRested(true), SKELETON_MS)
+    return () => clearTimeout(timer)
+  }, [])
+
+  useEffect(() => {
+    if (!ready) return
+    const timer = setTimeout(() => setFaded(true), FADE_MS)
+    return () => clearTimeout(timer)
+  }, [ready])
+
+  if (problem && rested) {
     return (
       <Message
         title="Nothing loaded"
@@ -107,14 +127,19 @@ function Desk({ email }: { email: string }) {
       />
     )
   }
-  return <Loading />
+  return (
+    <>
+      {ready && <Board campus={campus} onCampus={setCampus} email={email} />}
+      {!faded && <Loading leaving={ready} />}
+    </>
+  )
 }
 
-/** The dashboard's own shape while it loads, so that nothing jumps when the campus comes in. */
-function Loading() {
+/** The dashboard's own shape while it loads, so that nothing jumps when the campus comes in. Fades over the real one when `leaving`. */
+function Loading({ leaving }: { leaving: boolean }) {
   return (
-    <main className="dashboard" aria-busy="true" data-testid="dashboard-loading-content">
-      <div className="dashboard__map">
+    <div className={leaving ? 'dashboard dashboard--leaving' : 'dashboard'} aria-busy={!leaving} aria-hidden={leaving} data-testid="dashboard-loading-content">
+      <div className="dashboard__map dashboard__map--arriving">
         <SkeletonMap />
       </div>
       <div className="dashboard__bar dashboard__bar--arriving">
@@ -123,7 +148,7 @@ function Loading() {
       <aside className="dashboard__panel dashboard__panel--mid">
         <SkeletonPanel />
       </aside>
-    </main>
+    </div>
   )
 }
 

@@ -7,10 +7,21 @@
   font-family: 'Anuphan Variable', sans-serif;
 }
 
+/* The skeleton, going away over the real one. */
+.dashboard--leaving {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.5s;
+}
+
 /* Beside the bar, not under it. */
 .dashboard__map {
   position: absolute;
   inset: 0 0 0 5.75rem;
+}
+
+/* The skeleton's only. The real map is there already when the skeleton fades. */
+.dashboard__map--arriving {
   animation: dashboard-appear 0.7s;
 }
 
@@ -405,7 +416,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .dashboard__map,
+  .dashboard__map--arriving,
   .dashboard__bar--arriving,
   .dashboard__held,
   .dashboard__text--shimmering {
@@ -416,6 +427,7 @@
     color: var(--ink-soft);
   }
 
+  .dashboard--leaving,
   .dashboard__glider,
   .dashboard__icon,
   .dashboard__action,

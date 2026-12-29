@@ -14,7 +14,7 @@ type GateProps = {
 export function Gate({ plain = false, children }: GateProps) {
   const theme = useTheme()
   return (
-    <main className="gate">
+    <main className={plain ? 'gate gate--brief' : 'gate'}>
       {!plain && <img key={theme} className="gate__picture" src={theme === 'dark' ? night : day} alt="" />}
       <div className="gate__panel">
         <div className="gate__content">{children}</div>

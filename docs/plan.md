@@ -86,7 +86,7 @@ The database enforces this (row level security), not just the dashboard's screen
 
 ## Dashboard screens
 
-**Sign in.** Email and password. Someone who signs in but is not an admin sees "Not an admin" and a sign-out button. Behind the sign-in is a screenshot of the student map, one for the light theme and one for the dark, in `src/dashboard/pictures`. Signing out asks first, and says so when changes would be lost. While the campus loads, a skeleton stands in for the tabs, the map and the panel.
+**Sign in.** Email and password. Someone who signs in but is not an admin sees "Not an admin" and a sign-out button. Behind the sign-in is a screenshot of the student map, one for the light theme and one for the dark, in `src/dashboard/pictures`. Signing out asks first, and says so when changes would be lost. While the campus loads, a skeleton stands in for the tabs, the map and the panel. It stays for at least 1.2 seconds, so that a quick answer does not make it flash, and fades into the dashboard.
 
 **On a phone.** The tabs are along the bottom and the map fills the width. The panel is a sheet over it, at three heights: its title, half the screen, or nearly all of it. It is dragged or pressed at its grip. It makes way while a spot or the ends of a route are to be pressed on the map, and rises for typing. A phone on its side gets the desktop layout, made smaller.
 
