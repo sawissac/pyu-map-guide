@@ -86,6 +86,10 @@ These buildings are modelled after photographs by Ryomaandres on Wikimedia Commo
 | Graduate and International Studies | [56](https://commons.wikimedia.org/wiki/File:Payap_University_56.jpg) |
 | Office of the President | [58](https://commons.wikimedia.org/wiki/File:Payap_University_58.jpg), [61](https://commons.wikimedia.org/wiki/File:Payap_University_61.jpg), [62](https://commons.wikimedia.org/wiki/File:Payap_University_62.jpg) |
 
+## Cell towers
+
+`src/data/towers.ts` holds the nearest masts found around the campus. None is mapped on the campus itself, so each stands at the edge of the model on the side it is on, tagged with how far away it really is from the chapel. Two come from OpenStreetMap and one from a place listed on Google Maps; check Google's terms before relying on that one.
+
 ## OpenStreetMap
 
 Everything east of x = 2000 and north of y = 0, the running track, the fuel station and the 7-Eleven come from OpenStreetMap data, © OpenStreetMap contributors, available under the [Open Database License](https://www.openstreetmap.org/copyright). Keep the credit on the map (`.app__credit` in `src/App.tsx`) for as long as the data is used.

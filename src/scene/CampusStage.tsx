@@ -12,6 +12,7 @@ import { EXPLORE_DPR, MAX_DPR } from '../lib/frameRate'
 import type { Route } from '../lib/routes'
 import type { DragMode, ShotId } from '../lib/shots'
 import { toWorld } from '../lib/space'
+import { TOWER_HEIGHT, TOWER_SPOTS } from '../lib/towers'
 import { subjectFor } from '../lib/subjects'
 import type { Theme } from '../lib/theme'
 import { AnimationClock } from './AnimationClock'
@@ -48,6 +49,7 @@ import { FrameTally } from './FrameTally'
 import { SpeedGuard } from './SpeedGuard'
 import { SportField } from './SportField'
 import { Stores } from './Stores'
+import { Towers } from './Towers'
 import { Trees } from './Trees'
 import { createView, type CameraHandle } from './view'
 
@@ -124,8 +126,8 @@ export default function CampusStage({
   const [sharpness, setSharpness] = useState(() => Math.min(MAX_DPR, window.devicePixelRatio))
 
   const anchors = useMemo(
-    () =>
-      markerAnchors(
+    () => [
+      ...markerAnchors(
         { markedIds, pointIds, route, showStops },
         (id) => {
           const roof = subjectFor(id)?.roof
@@ -137,6 +139,9 @@ export default function CampusStage({
           return new THREE.Vector3(x, 0.8, z)
         },
       ),
+      // Last, so that they give way to nothing and hide nothing. The flat map has no masts.
+      ...(flat ? [] : TOWER_SPOTS.map(({ id, x, z }) => ({ id: `tower-${id}`, at: new THREE.Vector3(x, TOWER_HEIGHT + 1.4, z), raised: true }))),
+    ],
     [flat, markedIds, pointIds, route, showStops],
   )
 
@@ -171,6 +176,7 @@ export default function CampusStage({
         <GroundPaint />
         <Roads />
         <SportField />
+        <Towers />
         <Stores />
         <Meadow culler={culler} />
         <Buildings culler={culler} selectedId={highlighted ? buildingId : null} />

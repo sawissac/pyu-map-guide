@@ -119,3 +119,6 @@ Ids come from the caller.
 - `floor-plan-find-button` — FloorPlan / finds that room
 - `floor-plan-result-message` — FloorPlan / what the search came to
 - `building-marker-details-button-<id>` — BuildingMarker / opens the pop-up
+
+## TowerMarker
+- `tower-marker-item-<id>` — TowerMarker / the tag over one mast

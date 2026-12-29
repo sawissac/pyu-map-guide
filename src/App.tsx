@@ -24,6 +24,7 @@ import type { Rider } from './lib/character'
 import './App.css'
 import { ActivityPanel } from './components/ActivityPanel'
 import { BuildingDetails } from './components/BuildingDetails'
+import { TowerMarker } from './components/TowerMarker'
 import { TitleCard } from './components/TitleCard'
 import { BuildingMarker } from './components/BuildingMarker'
 import { BuildingPanel } from './components/BuildingPanel'
@@ -34,6 +35,7 @@ import { RoamControls } from './components/RoamControls'
 import { RoamHelp } from './components/RoamHelp'
 import { ScreenshotPreview } from './components/ScreenshotPreview'
 import { askForPicture } from './lib/screenshot'
+import { TOWER_SPOTS } from './lib/towers'
 import { RoutePanel, type MapType, type RouteEnd } from './components/RoutePanel'
 import { StageBoundary } from './components/StageFallback'
 import { StageLoading } from './components/StageLoading'
@@ -489,6 +491,12 @@ export default function App() {
                   </div>
                 )
               })}
+              {!flat &&
+                TOWER_SPOTS.map((tower) => (
+                  <div key={tower.id} className="app__marker">
+                    <TowerMarker id={tower.id} name={tower.name} distance={tower.distance} nodes={markers} />
+                  </div>
+                ))}
               {!choosingOnMap && route && junctionsAlong(route).map((stop, i) => (
                 <div key={`${route.from}-${route.to}-${stop.id}`} className="app__marker">
                   <StopMarker id={stop.id} order={i} nodes={markers} />
