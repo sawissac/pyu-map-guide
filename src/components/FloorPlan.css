@@ -80,7 +80,7 @@
   font-weight: 600;
 }
 
-/* A row to a room, so that a long name has somewhere to go. Two abreast where there is width for it. */
+/* A wide card to a room, so that a long name has somewhere to go. Two abreast where there is width for it. */
 .floor-plan__rooms {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr));
@@ -92,10 +92,9 @@
 
 .floor-plan__room {
   display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  min-height: 3.25rem;
-  padding: 0.5rem 0.75rem 0.5rem 0.5rem;
+  flex-direction: column;
+  gap: 0.125rem;
+  padding: 0.625rem 0.875rem 0.75rem;
   border-radius: 0.875rem;
   background: var(--mist);
 }
@@ -105,24 +104,17 @@
   color: var(--on-amber);
 }
 
+/* The room's number heads its card. */
 .floor-plan__number {
-  flex: none;
-  min-width: 4.75rem;
-  padding: 0.375rem 0.25rem;
-  border-radius: 0.625rem;
-  background: var(--paper);
-  color: var(--ink);
   font-family: 'Mitr', 'Anuphan Variable', sans-serif;
-  font-size: 1.0625rem;
+  font-size: 1.1875rem;
   line-height: 1.4;
-  text-align: center;
 }
 
 /* What the room is for. */
 .floor-plan__use {
-  min-width: 0;
-  font-size: 0.9375rem;
-  font-weight: 700;
+  font-size: 0.875rem;
+  font-weight: 600;
   line-height: 1.4;
   overflow-wrap: anywhere;
 }
@@ -161,5 +153,27 @@
   .floor-plan__room,
   .floor-plan__room--found .floor-plan__number {
     animation: none;
+  }
+}
+
+/* On a phone the cards go two abreast and close up, so a floor is seen with little scrolling. */
+@media (max-width: 720px) {
+  .floor-plan__rooms {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.375rem;
+  }
+
+  .floor-plan__room {
+    gap: 0;
+    padding: 0.375rem 0.625rem 0.5rem;
+    border-radius: 0.625rem;
+  }
+
+  .floor-plan__number {
+    font-size: 1rem;
+  }
+
+  .floor-plan__use {
+    font-size: 0.75rem;
   }
 }
