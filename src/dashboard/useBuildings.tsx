@@ -4,13 +4,17 @@ import { BuildingEditor } from './components/BuildingEditor'
 import { BuildingList } from './components/BuildingList'
 import { Count } from './components/Count'
 import { AddButton, Panel } from './components/Panel'
+import { isCustom } from './lib/campus'
 import { some } from './lib/some'
 import type { Tools, TabView } from './lib/tools'
 
 const NEW = 'new'
 
-/** The Buildings tab: press a building to change it, or add one with the form alone. A spot on the map can come later. */
-export function useBuildings(tools: Tools): TabView {
+/**
+ * The Buildings tab: press a building to change it, or add one with the form alone. A spot on the map can come later.
+ * With `custom` it is the Custom tab, which lists only the ones without a shape on the 3D model.
+ */
+export function useBuildings(tools: Tools, custom = false): TabView {
   const { campus, guard, show } = tools
   /** The one that is open, or `new`. */
   const [openId, setOpenId] = useState<string | null>(null)
@@ -20,6 +24,8 @@ export function useBuildings(tools: Tools): TabView {
   /** Goes up when another building is opened, so that its form starts anew. Saving a new one keeps the form. */
   const [turn, setTurn] = useState(0)
   const building = campus.buildings.find((b) => b.id === openId) ?? null
+  const listed = custom ? campus.buildings.filter(isCustom) : campus.buildings
+  const waiting = listed.filter((b) => !b.at).length
 
   const discard = () => {
     setOpenId(null)
@@ -73,20 +79,31 @@ export function useBuildings(tools: Tools): TabView {
         />
       ) : (
         <Panel
-          title="Buildings"
+          title={custom ? 'Custom buildings' : 'Buildings'}
           note={
-            <>
-              <Count value={campus.buildings.length} /> in all. Press one to change it.
-            </>
+            custom && waiting > 0 ? (
+              <>
+                <Count value={listed.length} /> in all, <Count value={waiting} /> not on the map yet.
+              </>
+            ) : (
+              <>
+                <Count value={listed.length} /> in all. Press one to change it.
+              </>
+            )
           }
-          testId="buildings-panel"
+          testId={custom ? 'custom-panel' : 'buildings-panel'}
         >
-          <AddButton label="Add a building" onPress={add} testId="buildings-panel-add-button" />
-          <BuildingList
-            buildings={campus.buildings}
-            onPick={(b) => select(b.id)}
-            noteOf={(b) => [!b.at && 'Not on the map yet', b.floors && some(b.floors, 'floor'), b.rooms.length > 0 && some(b.rooms.length, 'room')].filter(Boolean).join(' · ') || b.detail}
-          />
+          <AddButton label="Add a building" onPress={add} testId={custom ? 'custom-panel-add-button' : 'buildings-panel-add-button'} />
+          {custom && (
+            <p className="panel__hint">Buildings without a shape on the 3D map: the ones you add, and any that lost its shape in a swap.</p>
+          )}
+          {listed.length > 0 && (
+            <BuildingList
+              buildings={listed}
+              onPick={(b) => select(b.id)}
+              noteOf={(b) => [!b.at && 'Not on the map yet', b.floors && some(b.floors, 'floor'), b.rooms.length > 0 && some(b.rooms.length, 'room')].filter(Boolean).join(' · ') || b.detail}
+            />
+          )}
         </Panel>
       ),
   }

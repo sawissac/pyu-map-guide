@@ -1,4 +1,4 @@
-import { IconBuilding, IconCalendarEvent, IconLogout, IconMoon, IconRoute, IconSun, type TablerIcon } from '@tabler/icons-react'
+import { IconBuilding, IconBuildingPlus, IconCalendarEvent, IconLogout, IconMoon, IconRoute, IconSun, type TablerIcon } from '@tabler/icons-react'
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react'
 import { Toast, type ToastMessage } from '../components/Toast'
 import { ToolButton } from '../components/ToolButton'
@@ -18,6 +18,7 @@ import { useRoutes } from './useRoutes'
 
 const TABS: { id: TabId; label: string; icon: TablerIcon }[] = [
   { id: 'buildings', label: 'Buildings', icon: IconBuilding },
+  { id: 'custom', label: 'Custom', icon: IconBuildingPlus },
   { id: 'routes', label: 'Routes', icon: IconRoute },
   { id: 'activity', label: 'Activity', icon: IconCalendarEvent },
 ]
@@ -171,7 +172,7 @@ function Board({ campus, onCampus, email }: { campus: Campus; onCampus: (campus:
         views[goal].select(buildingId)
       }),
   }
-  const views = { buildings: useBuildings(tools), routes: useRoutes(tools), activity: useActivity(tools) }
+  const views = { buildings: useBuildings(tools), custom: useBuildings(tools, true), routes: useRoutes(tools), activity: useActivity(tools) }
   const view = views[tab]
   const at = TABS.findIndex((t) => t.id === tab)
 

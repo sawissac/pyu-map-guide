@@ -130,6 +130,7 @@ Ids come from the caller.
 - `dashboard-message-content` — Dashboard
 - `dashboard-sign-out-button` — Dashboard
 - `dashboard-tab-button-<id>` — Dashboard
+- `custom-panel-content`, `custom-panel-add-button` — useBuildings / the Custom tab
 - `dashboard-theme-button` — Dashboard
 - `dashboard-unsaved-content` — Dashboard
 - `dashboard-unsaved-discard-button` — Dashboard

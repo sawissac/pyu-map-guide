@@ -3,7 +3,7 @@ import type { MapPoint } from '../../data/types'
 import type { CampusMapProps } from '../components/CampusMap'
 import type { Campus } from './campus'
 
-export type TabId = 'buildings' | 'routes' | 'activity'
+export type TabId = 'buildings' | 'custom' | 'routes' | 'activity'
 
 /** What the page lends each tab. */
 export type Tools = {

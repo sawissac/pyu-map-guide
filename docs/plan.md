@@ -164,6 +164,7 @@ All of these are in the app, most of them in `src/lib/campusData.ts`. "Today" be
 | Types a code in small letters | Saved in capitals | SQL |
 | Uses a code that is taken | Refused, and nothing is saved | SQL |
 | Moves a code to another building | Works | SQL |
+| Opens the Custom tab | Only buildings without a shape on the 3D model: added ones, and any that lost its shape in a swap | App |
 | Adds a second code to a building | Only one that exists. Its building comes along, with its codes, rooms and activities | SQL, app |
 | Swaps two buildings, such as a new one with GK | Names, codes, rooms and activities trade places. Shapes and special routes stay. Swapping again puts them back | SQL, app |
 | Combines two buildings | One stays and gets the codes, rooms and activities of the other, which is hidden | SQL, app |

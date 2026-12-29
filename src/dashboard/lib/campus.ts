@@ -88,6 +88,9 @@ function standsAt(slug: string): MapPoint | null {
   return main ? middleOf(main.points) : null
 }
 
+/** Whether a building was added in the dashboard, so that it has no shape on the 3D model. The database names them so. */
+export const isCustom = ({ slug }: Building) => slug.startsWith('new-')
+
 const pointOf = ({ x, y }: PointRow): MapPoint | null => (x === null || y === null ? null : [Number(x), Number(y)])
 
 export const roomName = (room: Room, codes: Code[]) => `${codes.find((c) => c.id === room.code_id)?.code ?? ''}${room.number}`
