@@ -1,4 +1,4 @@
-import { IconX } from '@tabler/icons-react'
+import { IconEye, IconEyeOff, IconX } from '@tabler/icons-react'
 import { useId, useState, type ComponentProps } from 'react'
 import './Field.css'
 
@@ -15,12 +15,14 @@ type FieldProps = Omit<ComponentProps<'input'>, 'onChange' | 'value' | 'classNam
   clearable?: boolean
 }
 
-/** Text field with its name above it. Text cleared by the cross dissolves. */
+/** Text field with its name above it. Text cleared by the cross dissolves, and a password can be shown. */
 export function Field({ label, value, onChange, hint, problem, fault = 0, clearable = false, id, ...props }: FieldProps) {
   const own = useId()
   const fieldId = id ?? own
   /** Text that was just cleared, kept for as long as it takes to dissolve. */
   const [cleared, setCleared] = useState<string | null>(null)
+  const secret = props.type === 'password'
+  const [shown, setShown] = useState(false)
   const testId = (props as { 'data-testid'?: string })['data-testid']
   return (
     <div className={problem ? 'field field--wrong' : 'field'}>
@@ -31,6 +33,7 @@ export function Field({ label, value, onChange, hint, problem, fault = 0, cleara
       <span key={fault} className={problem && fault > 0 ? 'field__box field__box--shaking' : 'field__box'}>
         <input
           {...props}
+          type={secret && shown ? 'text' : props.type}
           id={fieldId}
           className="field__input"
           value={value}
@@ -43,6 +46,11 @@ export function Field({ label, value, onChange, hint, problem, fault = 0, cleara
           <span className="field__ghost" aria-hidden="true" onAnimationEnd={() => setCleared(null)}>
             {cleared}
           </span>
+        )}
+        {secret && (
+          <button type="button" className="field__clear" aria-label="Show password" aria-pressed={shown} data-testid={testId && `${testId}-show-button`} onClick={() => setShown(!shown)}>
+            {shown ? <IconEyeOff className="field__cross" stroke={2} aria-hidden="true" /> : <IconEye className="field__cross" stroke={2} aria-hidden="true" />}
+          </button>
         )}
         {clearable && value && (
           <button

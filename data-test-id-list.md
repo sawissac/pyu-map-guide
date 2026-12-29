@@ -125,12 +125,14 @@ Ids come from the caller.
 - `tower-marker-item-<id>` — TowerMarker / the tag over one mast
 
 ## Dashboard (dashboard)
+- `dashboard-grip-button` — Dashboard / phones only, makes the panel taller or folds it
 - `dashboard-loading-content` — Dashboard
 - `dashboard-message-button` — Dashboard
 - `dashboard-message-content` — Dashboard
 - `dashboard-sign-out-button` — Dashboard
 - `dashboard-tab-button-<id>` — Dashboard
 - `custom-panel-content`, `custom-panel-add-button` — useBuildings / the Custom tab
+- `building-editor-sign-content`, `building-editor-sign-code-button`, `building-editor-sign-icon-button`, `building-editor-sign-list`, `building-editor-sign-item-<icon>` — SignPicker in BuildingEditor
 - `dashboard-theme-button` — Dashboard
 - `dashboard-unsaved-content` — Dashboard
 - `dashboard-unsaved-discard-button` — Dashboard
@@ -173,10 +175,9 @@ Ids come from the caller.
 - `building-editor-name-input` — BuildingEditor
 - `building-editor-code-message` — BuildingEditor / says which codes can be added, or why one cannot
 - `building-editor-other-code-…` — BuildingEditor / picks an existing code; the shared part inside adds its own ending
-- `building-editor-other-…` — BuildingEditor / picks the building to swap or combine with; the shared part inside adds its own ending
+- `building-editor-other-…` — BuildingEditor / picks the building to swap with; the shared part inside adds its own ending
 - `building-editor-swap-button` — BuildingEditor
-- `building-editor-combine-button` — BuildingEditor
-- `building-editor-join-…`, `building-editor-pair-…` — PairSheet / `content`, `error-message`, `cancel-button`, `confirm-button`, `keep-this-button`, `keep-other-button`
+- `building-editor-code-move-…`, `building-editor-swap-…` — PairSheet / `content`, `error-message`, `cancel-button`, `confirm-button`
 - `building-editor-remove-…` — the shared part inside adds its own ending
 - `building-editor-submit-button` — BuildingEditor
 - `building-editor-use-…` — the shared part inside adds its own ending
@@ -207,6 +208,7 @@ Ids come from the caller.
 ## Picker (dashboard)
 - `<testId>-content` — Picker
 - `<testId>-item-<id>` — Picker
+- `<testId>-search-input`, `<testId>-empty-message` — Picker
 - `<testId>-trigger` — Picker
 
 ## RemoveButton (dashboard)
@@ -233,15 +235,14 @@ Ids come from the caller.
 - `room-list-submit-button` — RoomList
 
 ## SignIn (dashboard)
-- `sign-in-back-button` — SignIn
 - `sign-in-change-button` — SignIn
 - `sign-in-content` — SignIn
 - `sign-in-email-input` — SignIn
-- `sign-in-link-button` — SignIn
 - `sign-in-map-link` — SignIn
 - `sign-in-password-input` — SignIn
-- `sign-in-sent-message` — SignIn
+- `sign-in-password-input-show-button` — Field / shows or hides the password
 - `sign-in-submit-button` — SignIn
+- `sign-out-dialog-content`, `sign-out-dialog-cancel-button`, `sign-out-dialog-confirm-button`, `sign-out-dialog-error-message` — SignOutDialog
 
 ## useActivity (dashboard)
 - `activity-building-add-button` — useActivity

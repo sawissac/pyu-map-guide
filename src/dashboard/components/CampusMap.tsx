@@ -1,9 +1,10 @@
 import { IconFocusCentered, IconMinus, IconPlus } from '@tabler/icons-react'
 import { memo, useCallback, useEffect, useImperativeHandle, useRef, type CSSProperties, type MouseEvent, type PointerEvent, type Ref } from 'react'
 import { CAR_PARKS, COURTS, PONDS, TRACK } from '../../data/campus'
+import { SignIcon } from '../../components/SignIcon'
 import { ROADS, WATERWAYS } from '../../data/roads'
 import type { MapPoint } from '../../data/types'
-import { LANDMARK_ICONS } from '../../lib/landmarkIcons'
+import { lettersFor } from '../../lib/landmarkIcons'
 import { BUILDINGS } from '../../lib/plainBuildings'
 import { DRAG_LIMIT, MAP_H, MAP_W, MAP_X, MAP_Y, mapOutline, smoothLoop } from '../../lib/space'
 import type { Building, Place } from '../lib/campus'
@@ -29,9 +30,14 @@ const Ground = memo(function Ground() {
     height: (halfStraight + halfWidth - inset) * 2,
     rx: halfWidth - inset,
   })
+  const edge = path(mapOutline())
   return (
-    <>
-      <polygon className="campus-map__land" points={path(mapOutline())} />
+    // Roads and streams run on past the edge in the data.
+    <g clipPath="url(#campus-map-edge)">
+      <clipPath id="campus-map-edge">
+        <polygon points={edge} />
+      </clipPath>
+      <polygon className="campus-map__land" points={edge} />
       {CAR_PARKS.map((lot) => (
         <polygon key={lot.id} className="campus-map__paved" points={path(lot.points)} />
       ))}
@@ -55,7 +61,7 @@ const Ground = memo(function Ground() {
       {PATHS.map((r) => (
         <polyline key={r.id} className="campus-map__path" points={path(r.points)} strokeWidth={r.width} />
       ))}
-    </>
+    </g>
   )
 })
 
@@ -81,23 +87,19 @@ export type CampusMapProps = {
 }
 
 type Props = CampusMapProps & {
-  /** Room the panel takes on the right, in CSS pixels. */
-  inset: number
+  /** How much of the map the panel leaves free, from its left edge and `top` on, in CSS pixels. */
+  freeOf: (box: { width: number; height: number }) => { top: number; width: number; height: number }
   ref: Ref<MapHandle>
 }
 
 /** The campus from above, to press buildings and junctions on. */
-export function CampusMap({ buildings, selectedIds, onPressBuilding, onPlace, pin, junctions, onPressJunction, steps, lines = [], counts, inset, ref }: Props) {
+export function CampusMap({ buildings, selectedIds, onPressBuilding, onPlace, pin, junctions, onPressJunction, steps, lines = [], counts, freeOf, ref }: Props) {
   const root = useRef<HTMLDivElement>(null)
   const layer = useRef<HTMLDivElement>(null)
   const view = useRef({ x: 0, y: 0, zoom: 0.5 })
   const flight = useRef(0)
   const pointers = useRef(new Map<number, [number, number]>())
   const travelled = useRef(0)
-  const room = useRef(inset)
-  useEffect(() => {
-    room.current = inset
-  }, [inset])
 
   const apply = useCallback(() => {
     const { x, y, zoom } = view.current
@@ -129,11 +131,11 @@ export function CampusMap({ buildings, selectedIds, onPressBuilding, onPlace, pi
     ([west, north, east, south]: typeof HOME, most: number, slow = true) => {
       const box = root.current?.getBoundingClientRect()
       if (!box) return
-      const width = box.width - room.current
-      const zoom = Math.min(most, Math.max(FARTHEST, Math.min(width / (east - west), box.height / (south - north))))
-      flyTo({ x: width / 2 - ((west + east) / 2) * zoom, y: box.height / 2 - ((north + south) / 2) * zoom, zoom }, slow)
+      const { top, width, height } = freeOf(box)
+      const zoom = Math.min(most, Math.max(FARTHEST, Math.min(width / (east - west), height / (south - north))))
+      flyTo({ x: width / 2 - ((west + east) / 2) * zoom, y: top + height / 2 - ((north + south) / 2) * zoom, zoom }, slow)
     },
-    [flyTo],
+    [flyTo, freeOf],
   )
 
   useImperativeHandle(
@@ -204,7 +206,17 @@ export function CampusMap({ buildings, selectedIds, onPressBuilding, onPlace, pi
     view.current = { ...view.current, x: view.current.x + (here[0] - last[0]) * share, y: view.current.y + (here[1] - last[1]) * share }
     apply()
   }
-  const onPointerEnd = (event: PointerEvent<HTMLDivElement>) => pointers.current.delete(event.pointerId)
+  // On the window, since a press can end over the panel.
+  useEffect(() => {
+    const held = pointers.current
+    const end = (event: globalThis.PointerEvent) => held.delete(event.pointerId)
+    window.addEventListener('pointerup', end)
+    window.addEventListener('pointercancel', end)
+    return () => {
+      window.removeEventListener('pointerup', end)
+      window.removeEventListener('pointercancel', end)
+    }
+  }, [])
 
   const onClickCapture = (event: MouseEvent<HTMLDivElement>) => {
     if (travelled.current >= DRAG_LIMIT && event.detail > 0) {
@@ -215,12 +227,17 @@ export function CampusMap({ buildings, selectedIds, onPressBuilding, onPlace, pi
     event.stopPropagation()
     const box = event.currentTarget.getBoundingClientRect()
     const { x, y, zoom } = view.current
-    onPlace([(event.clientX - box.left - x) / zoom, (event.clientY - box.top - y) / zoom])
+    const spot: MapPoint = [(event.clientX - box.left - x) / zoom, (event.clientY - box.top - y) / zoom]
+    // Nothing stands past the edge of the map.
+    if (spot[0] < MAP_X || spot[0] > MAP_X + MAP_W || spot[1] < MAP_Y || spot[1] > MAP_Y + MAP_H) return
+    onPlace(spot)
   }
 
   const zoomBy = (by: number) => {
     const box = root.current?.getBoundingClientRect()
-    if (box) zoomAt((box.width - inset) / 2, box.height / 2, by, true)
+    if (!box) return
+    const { top, width, height } = freeOf(box)
+    zoomAt(width / 2, top + height / 2, by, true)
   }
   const ownerOf = new Map(buildings.flatMap((b) => b.shapes.map((id) => [id, b] as const)))
 
@@ -232,8 +249,6 @@ export function CampusMap({ buildings, selectedIds, onPressBuilding, onPlace, pi
         data-testid="campus-map-content"
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
-        onPointerUp={onPointerEnd}
-        onPointerCancel={onPointerEnd}
         onClickCapture={onClickCapture}
       >
         <div ref={layer} className="campus-map__layer">
@@ -270,10 +285,10 @@ export function CampusMap({ buildings, selectedIds, onPressBuilding, onPlace, pi
 
           {buildings.map((building, i) => {
             if (!building.at) return null
-            const { id, codes, name, use, is_active: on } = building
-            const Icon = LANDMARK_ICONS[use]
+            const { id, codes, name, icon, is_active: on } = building
+            const letters = lettersFor({ icon, codes: codes.map((c) => c.code) })
             const count = counts?.get(id) ?? 0
-            const className = ['campus-map__marker', selectedIds.includes(id) && 'campus-map__marker--selected', !on && 'campus-map__marker--off', codes.length === 0 && 'campus-map__marker--minor']
+            const className = ['campus-map__marker', selectedIds.includes(id) && 'campus-map__marker--selected', !on && 'campus-map__marker--off', letters.length === 0 && 'campus-map__marker--minor']
             return (
               <button
                 key={id}
@@ -286,7 +301,7 @@ export function CampusMap({ buildings, selectedIds, onPressBuilding, onPlace, pi
                 onClick={() => onPressBuilding(building)}
               >
                 <span className="campus-map__tag">
-                  {codes.length > 0 ? <CodeStack codes={codes.map((c) => c.code)} /> : <Icon className="campus-map__icon" stroke={1.9} aria-hidden="true" />}
+                  {letters.length > 0 ? <CodeStack codes={letters} /> : <SignIcon of={building} className="campus-map__icon" stroke={1.9} />}
                   <span className="campus-map__label" aria-hidden="true">
                     <span className="campus-map__name">{name}</span>
                   </span>

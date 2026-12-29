@@ -47,6 +47,8 @@ export type Landmark = {
   /** Thai name on the campus map. Kept for reference; the page shows English. */
   localName?: string
   use: LandmarkUse
+  /** Name of the icon chosen for it in the dashboard, to show in place of its codes. See landmarkIcons.ts. */
+  icon?: string
   /** Footprints in buildings.ts that belong to it. */
   footprints: string[]
   roofColor: string

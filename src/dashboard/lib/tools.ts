@@ -22,6 +22,8 @@ export type Tools = {
 export type TabView = {
   map: Omit<CampusMapProps, 'buildings'>
   panel: ReactNode
+  /** Whether the next thing to do is on the map. On a phone the panel then makes way. */
+  needsMap?: boolean
   /** Drops whatever is not saved. */
   discard: () => void
   select: (buildingId: string) => void

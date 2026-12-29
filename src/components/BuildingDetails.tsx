@@ -2,8 +2,9 @@ import { IconX } from '@tabler/icons-react'
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import type { Landmark } from '../data/campus'
 import { useCampusData } from '../lib/campusData'
-import { LANDMARK_ICONS } from '../lib/landmarkIcons'
+import { lettersFor } from '../lib/landmarkIcons'
 import { CodeGroup } from './CodeGroup'
+import { SignIcon } from './SignIcon'
 import { FloorPlan } from './FloorPlan'
 import './BuildingDetails.css'
 
@@ -21,7 +22,7 @@ export function BuildingDetails({ building, room, onClose }: BuildingDetailsProp
   const [floor, setFloor] = useState(() => Math.max(0, rooms?.findIndex((list) => room !== undefined && list.includes(room)) ?? 0))
   const onFloor = rooms?.[floor] ?? []
   const roomCount = rooms?.reduce((sum, list) => sum + list.length, 0)
-  const Icon = LANDMARK_ICONS[building.use]
+  const letters = lettersFor(building)
 
   useEffect(() => {
     const node = dialog.current
@@ -51,12 +52,12 @@ export function BuildingDetails({ building, room, onClose }: BuildingDetailsProp
     >
       <div className="building-details__body">
         <header className="building-details__top">
-          {building.codes && building.codes.length > 1 ? (
+          {letters.length > 1 ? (
             // The one place that shows every code, however many there are.
-            <CodeGroup className="building-details__codes" codes={building.codes} most={building.codes.length} style={{ '--tint': building.roofColor } as CSSProperties} />
+            <CodeGroup className="building-details__codes" codes={letters} most={letters.length} style={{ '--tint': building.roofColor } as CSSProperties} />
           ) : (
             <span className="building-details__badge" style={{ borderColor: building.roofColor }} aria-hidden="true">
-              {building.codes?.[0] ?? <Icon className="building-details__badge-icon" stroke={1.75} />}
+              {letters[0] ?? <SignIcon of={building} className="building-details__badge-icon" stroke={1.75} />}
             </span>
           )}
           <div className="building-details__titles">
@@ -65,6 +66,7 @@ export function BuildingDetails({ building, room, onClose }: BuildingDetailsProp
             </h2>
             <p className="building-details__subtitle">
               {/* Each name breaks to the next line whole, not in the middle. */}
+              {letters.length === 0 && building.codes && <span className="building-details__alias">{building.codes.join(', ')}</span>}
               <span className="building-details__alias">{building.detail}</span>
               {building.localName && <span className="building-details__alias">{building.localName}</span>}
             </p>

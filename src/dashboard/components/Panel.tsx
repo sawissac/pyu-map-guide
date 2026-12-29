@@ -24,7 +24,7 @@ export function Panel({ title, note, onBack, extra, foot, children, testId }: Pa
   }, [title])
   return (
     <div className={onBack ? 'panel panel--deeper' : 'panel'} data-testid={`${testId}-content`}>
-      <header className="panel__top">
+      <header className="panel__top" data-grip>
         {onBack && (
           <button type="button" className="panel__back" aria-label="Back to the list" data-testid={`${testId}-back-button`} onClick={onBack}>
             <IconArrowLeft className="panel__icon" stroke={1.9} aria-hidden="true" />

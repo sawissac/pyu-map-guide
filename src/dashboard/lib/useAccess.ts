@@ -2,7 +2,8 @@ import { useCallback, useEffect, useState } from 'react'
 import { supabase } from './supabase'
 
 export type Access =
-  | { state: 'checking' }
+  /** `signedIn` once it is known who it is, and only the list of admins is still to be asked. */
+  | { state: 'checking'; signedIn: boolean }
   | { state: 'out' }
   /** Signed in, but not on the list of admins. */
   | { state: 'stranger'; email: string }
@@ -46,6 +47,6 @@ export function useAccess() {
   }, [])
 
   const access: Access =
-    user === undefined ? { state: 'checking' } : user === null ? { state: 'out' } : answer?.for === user.id ? { state: answer.state, email: user.email } : { state: 'checking' }
+    user === undefined ? { state: 'checking', signedIn: false } : user === null ? { state: 'out' } : answer?.for === user.id ? { state: answer.state, email: user.email } : { state: 'checking', signedIn: true }
   return { access, retry }
 }

@@ -7,17 +7,10 @@
   font-family: 'Anuphan Variable', sans-serif;
 }
 
-.dashboard--closed {
-  display: grid;
-  place-items: center;
-  box-sizing: border-box;
-  padding: 1.25rem;
-  overflow-y: auto;
-}
-
+/* Beside the bar, not under it. */
 .dashboard__map {
   position: absolute;
-  inset: 0;
+  inset: 0 0 0 5.75rem;
   animation: dashboard-appear 0.7s;
 }
 
@@ -27,64 +20,68 @@
   }
 }
 
-.dashboard__map--loading {
-  background: light-dark(#eceeec, #1b2431);
-}
-
+/* Down the left edge, always in sight. The tools stand at its foot. */
 .dashboard__bar {
   position: absolute;
-  top: 1rem;
-  left: 1rem;
+  inset: 0 auto 0 0;
   display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  padding: 0.3125rem 0.3125rem 0.3125rem 1.25rem;
-  border-radius: 1.75rem;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: 5.75rem;
+  /* As much above as the tools take below, so that the tabs are in the middle. */
+  padding: 7rem 0.375rem;
+  overflow-y: auto;
   background: var(--paper);
   box-shadow: var(--float);
 }
 
-.dashboard__brand {
-  margin: 0;
-  font-family: 'Mitr', 'Anuphan Variable', sans-serif;
-  font-size: 1rem;
-  font-weight: 400;
-  white-space: nowrap;
+.dashboard__bar--arriving {
+  animation: dashboard-arrive 0.6s var(--settle);
+}
+
+@keyframes dashboard-arrive {
+  from {
+    transform: translateX(-100%);
+  }
 }
 
 .dashboard__tabs {
   position: relative;
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-rows: repeat(4, 1fr);
+  flex: none;
+  margin: auto 0;
 }
 
-/* Slides under the tab that is on. */
+/* Slides behind the tab that is on. */
 .dashboard__glider {
   position: absolute;
-  inset: 0 auto 0 0;
-  width: calc(100% / 4);
-  border-radius: 1.4375rem;
+  inset: 0 0 auto;
+  height: calc(100% / 4);
+  border-radius: 1.25rem;
   background: var(--ink);
-  transform: translateX(calc(var(--at) * 100%));
+  transform: translateY(calc(var(--at) * 100%));
   transition: transform 0.5s var(--spring);
 }
 
 .dashboard__tab {
   position: relative;
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 0.4375rem;
-  min-height: 2.875rem;
+  gap: 0.25rem;
+  min-height: 4.25rem;
   margin: 0;
-  padding: 0 1.125rem;
+  padding: 0.25rem;
   border: 0;
-  border-radius: 1.4375rem;
+  border-radius: 1.25rem;
   background: none;
   color: var(--ink);
   font: inherit;
-  font-size: 0.9375rem;
+  font-size: 0.875rem;
   font-weight: 600;
+  line-height: 1.2;
   cursor: pointer;
   transition: color 0.3s;
 }
@@ -94,8 +91,8 @@
 }
 
 .dashboard__icon {
-  width: 1.1875rem;
-  height: 1.1875rem;
+  width: 1.375rem;
+  height: 1.375rem;
   transition: transform 0.4s var(--spring);
 }
 
@@ -105,10 +102,11 @@
 
 .dashboard__tools {
   position: absolute;
-  bottom: 1rem;
-  left: 4.75rem;
+  bottom: 0.75rem;
+  left: 1.5rem;
   display: flex;
-  gap: 0.5rem;
+  flex-direction: column;
+  gap: 0.375rem;
 }
 
 .dashboard__panel {
@@ -118,19 +116,16 @@
   bottom: 1rem;
   display: flex;
   flex-direction: column;
-  width: 25rem;
+  width: min(25rem, 46vw);
   overflow: hidden;
   border-radius: 1.75rem;
   background: var(--paper);
   box-shadow: var(--raise);
-  animation: dashboard-slide 0.6s var(--settle);
 }
 
-@keyframes dashboard-slide {
-  from {
-    opacity: 0;
-    transform: translateX(2rem);
-  }
+/* Only a phone has a use for it. */
+.dashboard__grip {
+  display: none;
 }
 
 .dashboard__view {
@@ -216,9 +211,9 @@
 
 .dashboard__toast {
   position: absolute;
-  right: 28rem;
+  right: calc(min(25rem, 46vw) + 3rem);
   bottom: 1.25rem;
-  left: 12rem;
+  left: 10.5rem;
   display: flex;
   justify-content: center;
   pointer-events: none;
@@ -228,12 +223,6 @@
   display: flex;
   flex-direction: column;
   gap: 0.75rem;
-  box-sizing: border-box;
-  width: min(26rem, 100%);
-  padding: 1.75rem;
-  border-radius: 1.75rem;
-  background: var(--paper);
-  box-shadow: var(--raise);
 }
 
 .dashboard__heading {
@@ -264,100 +253,162 @@
   }
 }
 
-.dashboard__skeleton {
-  display: flex;
-  flex-direction: column;
-  gap: 1rem;
-  padding: 1.5rem 1.25rem;
-}
-
-/* Light that drifts unevenly, slower at its ends. */
-.dashboard__bone {
-  width: var(--width);
-  height: 2.5rem;
-  border-radius: 1.125rem;
-  background: linear-gradient(105deg, var(--mist) 30%, var(--mist-deep) 48%, var(--mist) 70%) 100% 0 / 280% 100%;
-  animation: dashboard-shimmer 2.1s cubic-bezier(0.45, 0.05, 0.4, 0.95) infinite;
-}
-
-/* The map above, the panel below. */
-@media (max-width: 1240px) {
-  .dashboard__brand {
-    display: none;
-  }
-
+/* A phone on its side. */
+@media (max-height: 520px) {
   .dashboard__bar {
-    padding-left: 0.3125rem;
+    padding: 0.375rem 0.375rem 6.75rem;
   }
-}
 
-/* Four names side by side need the icons above them. */
-@media (max-width: 980px) {
   .dashboard__tab {
-    flex-direction: column;
-    gap: 0.125rem;
-    padding: 0.25rem 0.75rem;
+    min-height: 3.25rem;
     font-size: 0.8125rem;
-    line-height: 1.2;
-  }
-}
-
-@media (max-width: 860px) {
-  .dashboard__map {
-    bottom: 56%;
-  }
-
-  .dashboard__bar {
-    top: max(0.625rem, env(safe-area-inset-top));
-    right: 0.625rem;
-    left: 0.625rem;
-  }
-
-  .dashboard__tabs {
-    flex: 1;
-  }
-
-  .dashboard__tab {
-    padding: 0.25rem 0.375rem;
   }
 
   .dashboard__tools {
-    right: 0.625rem;
-    bottom: calc(56% + 1.75rem);
-    left: auto;
-  }
-
-  .dashboard__panel {
-    top: 44%;
-    right: 0;
-    bottom: 0;
-    left: 0;
-    width: auto;
-    margin-top: -1.125rem;
-    border-radius: 1.5rem 1.5rem 0 0;
-    animation-name: dashboard-rise;
-  }
-
-  .dashboard__toast {
-    right: 1rem;
-    bottom: 5.5rem;
-    left: 1rem;
+    bottom: 0.375rem;
   }
 }
 
-@keyframes dashboard-rise {
+/* A phone: tabs along the bottom, and the panel as a sheet over the map. useSheet.ts knows these sizes too. */
+@media (max-width: 560px), (max-width: 860px) and (min-height: 480px) {
+  .dashboard__map {
+    inset: 0 0 calc(4rem + env(safe-area-inset-bottom));
+  }
+
+  .dashboard__bar {
+    inset: auto 0 0;
+    z-index: 2;
+    width: auto;
+    height: calc(4rem + env(safe-area-inset-bottom));
+    padding: 0.3125rem 0.5rem calc(0.3125rem + env(safe-area-inset-bottom));
+    overflow: visible;
+  }
+
+  .dashboard__bar--arriving {
+    animation-name: dashboard-arrive-below;
+  }
+
+  .dashboard__tabs {
+    grid-template-rows: 1fr;
+    grid-template-columns: repeat(4, 1fr);
+    flex: 1;
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 32rem;
+    margin: 0 auto;
+  }
+
+  .dashboard__glider {
+    inset: 0 auto 0 0;
+    width: calc(100% / 4);
+    height: auto;
+    border-radius: 1.125rem;
+    transform: translateX(calc(var(--at) * 100%));
+  }
+
+  .dashboard__tab {
+    gap: 0.125rem;
+    min-width: 0;
+    min-height: 0;
+    font-size: 0.75rem;
+  }
+
+  /* Over the map, clear of the sheet. */
+  .dashboard__tools {
+    top: max(0.625rem, env(safe-area-inset-top));
+    right: 0.625rem;
+    bottom: auto;
+    left: auto;
+    flex-direction: row;
+    gap: 0.125rem;
+    padding: 0.125rem;
+    border-radius: 1.5rem;
+    background: var(--paper);
+    box-shadow: var(--float);
+  }
+
+  .dashboard__panel {
+    top: auto;
+    right: 0;
+    bottom: calc(4rem + env(safe-area-inset-bottom));
+    left: 0;
+    /* So that what is in it can tell when only the title fits. */
+    container: sheet / size;
+    width: auto;
+    max-width: 40rem;
+    margin: 0 auto;
+    border-radius: 1.5rem 1.5rem 0 0;
+    transition: height 0.45s var(--settle);
+  }
+
+  .dashboard__panel--low {
+    height: 9.25rem;
+  }
+
+  .dashboard__panel--mid {
+    height: calc((100% - 4rem - env(safe-area-inset-bottom)) * 0.54);
+  }
+
+  .dashboard__panel--full {
+    height: calc(100% - 4rem - env(safe-area-inset-bottom) - max(0.75rem, env(safe-area-inset-top)));
+  }
+
+  .dashboard__grip {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 100%;
+    height: 1.5rem;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    cursor: grab;
+    touch-action: none;
+  }
+
+  .dashboard__grip:focus-visible {
+    outline: 2px solid var(--amber);
+    outline-offset: -3px;
+    border-radius: 1.5rem;
+  }
+
+  .dashboard__bead {
+    width: 2.5rem;
+    height: 0.25rem;
+    border-radius: 0.125rem;
+    background: var(--mist-deep);
+    transition:
+      width 0.35s var(--spring),
+      background-color 0.25s;
+  }
+
+  .dashboard__grip:active .dashboard__bead {
+    width: 3.25rem;
+    background: var(--ink-soft);
+  }
+
+  /* Above, where neither the sheet nor a keyboard hides it. */
+  .dashboard__toast {
+    top: calc(max(0.625rem, env(safe-area-inset-top)) + 4rem);
+    right: 1rem;
+    bottom: auto;
+    left: 1rem;
+    z-index: 3;
+  }
+}
+
+@keyframes dashboard-arrive-below {
   from {
-    opacity: 0;
-    transform: translateY(2rem);
+    transform: translateY(100%);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .dashboard__map,
-  .dashboard__panel,
+  .dashboard__bar--arriving,
   .dashboard__held,
-  .dashboard__text--shimmering,
-  .dashboard__bone {
+  .dashboard__text--shimmering {
     animation: none;
   }
 
@@ -367,7 +418,9 @@
 
   .dashboard__glider,
   .dashboard__icon,
-  .dashboard__action {
+  .dashboard__action,
+  .dashboard__panel,
+  .dashboard__bead {
     transition: none;
   }
 }

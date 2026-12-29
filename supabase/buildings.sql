@@ -1,9 +1,17 @@
 /*
- * Saving, swapping and combining buildings, for the dashboard. Run it after schema.sql. Running it again does no harm.
+ * Saving and swapping buildings, for the dashboard. Run it after schema.sql. Running it again does no harm.
  *
  * A building's row belongs to its place: its slug is the shape on the 3D model, and its point is where routes lead. So
  * what a swap moves is everything that is said about the building, and the row, shape, point and routes stay.
  */
+
+-- The icon its marker shows. Without one the marker shows the codes, or the icon of its use when there are none. The names
+-- are those in src/lib/landmarkIcons.ts, and one that the map does not know counts as none.
+alter table public.buildings add column if not exists icon text check (icon ~ '^[a-z][a-z0-9-]{0,39}$');
+grant insert (icon), update (icon) on public.buildings to authenticated;
+
+-- The one from before there were icons. Left in place, a call without an icon would fit both.
+drop function if exists public.save_building(uuid, text, jsonb, text, text, text, text, smallint, boolean, numeric, numeric);
 
 -- Saves a building with its codes and position together, or not at all. A new one without a position is on no map until it
 -- gets one, or is swapped with a building that has one.
@@ -19,7 +27,8 @@ create or replace function public.save_building(
   p_floors smallint default null,
   p_is_active boolean default true,
   p_x numeric default null,
-  p_y numeric default null
+  p_y numeric default null,
+  p_icon text default null
 ) returns uuid
 language plpgsql security invoker set search_path = ''
 as $$
@@ -27,12 +36,12 @@ declare
   v_id uuid;
 begin
   if p_id is null then
-    insert into public.buildings (name, detail, local_name, about, use, floors, is_active)
-    values (p_name, p_detail, p_local_name, p_about, p_use, p_floors, p_is_active)
+    insert into public.buildings (name, detail, local_name, about, use, floors, is_active, icon)
+    values (p_name, p_detail, p_local_name, p_about, p_use, p_floors, p_is_active, p_icon)
     returning id into v_id;
   else
     update public.buildings
-    set name = p_name, detail = p_detail, local_name = p_local_name, about = p_about, use = p_use, floors = p_floors, is_active = p_is_active
+    set name = p_name, detail = p_detail, local_name = p_local_name, about = p_about, use = p_use, floors = p_floors, is_active = p_is_active, icon = p_icon
     where id = p_id
     returning id into v_id;
     if v_id is null then
@@ -71,7 +80,7 @@ begin
   end if;
 
   update public.buildings b
-  set name = o.name, detail = o.detail, local_name = o.local_name, about = o.about, use = o.use, floors = o.floors, is_active = o.is_active
+  set name = o.name, detail = o.detail, local_name = o.local_name, about = o.about, use = o.use, floors = o.floors, is_active = o.is_active, icon = o.icon
   from public.buildings o
   where (b.id = p_one and o.id = p_other) or (b.id = p_other and o.id = p_one);
 
@@ -91,49 +100,17 @@ begin
   where building_id in (p_one, p_other) and room_id is null;
 end $$;
 
--- Moves the codes, rooms and sessions of one building into another. The emptied one is hidden, not deleted.
-create or replace function public.combine_buildings(p_into uuid, p_from uuid) returns void
-language plpgsql security invoker set search_path = ''
-as $$
-declare
-  v_room text;
-begin
-  if p_into is null or p_from is null or p_into = p_from then
-    raise exception 'Choose two different buildings';
-  end if;
-  if not (select public.is_admin()) or (select count(*) from public.buildings where id in (p_into, p_from)) <> 2 then
-    raise exception 'There is no such building, or you may not change it';
-  end if;
-  select a.number into v_room
-  from public.rooms a join public.rooms b on b.number = a.number and b.code_id is null and b.building_id = p_from
-  where a.building_id = p_into and a.code_id is null
-  limit 1;
-  if v_room is not null then
-    raise exception 'Both buildings have a room % without a code. Rename one of them first.', v_room;
-  end if;
-
-  update public.buildings b
-  set floors = greatest(b.floors, o.floors), about = coalesce(b.about, o.about)
-  from public.buildings o
-  where b.id = p_into and o.id = p_from;
-  update public.buildings set is_active = false where id = p_from;
-
-  -- The codes of the one that stays come first.
-  update public.building_codes
-  set building_id = p_into,
-    position = position + (select coalesce(max(c.position), 0) from public.building_codes c where c.building_id = p_into)
-  where building_id = p_from;
-  update public.rooms set building_id = p_into where building_id = p_from;
-  update public.activity_sessions set building_id = p_into where building_id = p_from;
-end $$;
+-- Combining two buildings was possible for a while.
+drop function if exists public.combine_buildings(uuid, uuid);
 
 revoke execute on function
-  public.save_building(uuid, text, jsonb, text, text, text, text, smallint, boolean, numeric, numeric),
-  public.swap_buildings(uuid, uuid),
-  public.combine_buildings(uuid, uuid)
+  public.save_building(uuid, text, jsonb, text, text, text, text, smallint, boolean, numeric, numeric, text),
+  public.swap_buildings(uuid, uuid)
 from public, anon, authenticated;
 grant execute on function
-  public.save_building(uuid, text, jsonb, text, text, text, text, smallint, boolean, numeric, numeric),
-  public.swap_buildings(uuid, uuid),
-  public.combine_buildings(uuid, uuid)
+  public.save_building(uuid, text, jsonb, text, text, text, text, smallint, boolean, numeric, numeric, text),
+  public.swap_buildings(uuid, uuid)
 to authenticated;
+
+-- Tells the API about the new column and parameter at once.
+notify pgrst, 'reload schema';

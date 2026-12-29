@@ -50,8 +50,6 @@ To set it up on a Supabase project:
 3. Under Authentication, add the admin as a user with a password, and turn off sign-ups for new users.
 4. Put them on the list, in the SQL editor: `insert into public.admins (user_id, email) select id, email from auth.users where email = 'admin@example.com';`
 
-Sign-in links by email also need the address of the dashboard under Authentication, URL Configuration. Supabase's own mail service only writes to members of the project's team, so other admins need a password or a mail service of your own.
-
 ## Editing the map
 
 - **Move or reshape a building:** edit `points` in `src/data/buildings.ts`. Buildings with a tile roof have their small jogs filled in (`src/lib/straighten.ts`), so that each gets one plain roof. Eaves shrink where buildings stand close, and walls that touch move back a little, so that no roof runs into another (`src/lib/eaves.ts`).

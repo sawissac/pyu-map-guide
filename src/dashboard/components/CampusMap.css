@@ -430,11 +430,19 @@
   transform: scale(0.8);
 }
 
-@media (max-width: 860px) {
+@media (max-width: 560px), (max-width: 860px) and (min-height: 480px) {
+  /* Along the top, since the sheet comes up from below. */
   .campus-map__tools {
-    /* The panel's round corners lie over the lower edge. */
-    bottom: 1.75rem;
+    top: max(0.625rem, env(safe-area-inset-top));
+    bottom: auto;
     left: 0.625rem;
+    flex-direction: row;
+  }
+
+  /* From the middle of the screen, where an opened building stands, to its edge. */
+  .campus-map__name {
+    max-width: calc(50vw - 3rem);
+    text-overflow: ellipsis;
   }
 }
 

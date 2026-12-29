@@ -28,7 +28,7 @@ export type CampusData = {
 }
 
 type Rows = {
-  buildings: { id: string; slug: string; name: string; detail: string; local_name: string | null; about: string | null; use: LandmarkUse; floors: number | null }[]
+  buildings: { id: string; slug: string; name: string; detail: string; local_name: string | null; about: string | null; use: LandmarkUse; floors: number | null; icon?: string | null }[]
   building_codes: { id: string; building_id: string; code: string; position: number }[]
   rooms: { id: string; building_id: string; code_id: string | null; floor: number; number: string; purpose: string | null }[]
   activities: { id: string; name: string; description: string }[]
@@ -84,6 +84,7 @@ function compose(rows: Rows, now = Date.now()): CampusData {
         detail: row.detail,
         localName: row.local_name ?? undefined,
         use: row.use,
+        icon: row.icon ?? undefined,
       },
     ]
   })
@@ -178,7 +179,8 @@ async function readAll(): Promise<Rows> {
   // One from yesterday can run on past midnight.
   const yesterday = new Date(Date.now() + 7 * 3_600_000 - 86_400_000).toISOString().slice(0, 10)
   const [buildings, building_codes, rooms, activities, activity_sessions, map_points, custom_routes, custom_route_stops] = await Promise.all([
-    read('buildings', 'id,slug,name,detail,local_name,about,use,floors'),
+    // All of it, as asking for a column that a database not yet updated lacks would fail.
+    read('buildings', '*'),
     read('building_codes', 'id,building_id,code,position'),
     read('rooms', 'id,building_id,code_id,floor,number,purpose'),
     read('activities', 'id,name,description'),

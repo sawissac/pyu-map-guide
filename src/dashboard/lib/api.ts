@@ -1,6 +1,6 @@
 import type { LandmarkUse } from '../../data/campus'
 import type { MapPoint } from '../../data/types'
-import { joined, type Campus, type Rows } from './campus'
+import { joined, type Building, type Campus, type Rows } from './campus'
 import { database } from './supabase'
 
 /** Supabase gives this many rows at a time unless told otherwise. */
@@ -66,6 +66,8 @@ export type BuildingDraft = {
   use: LandmarkUse
   floors: number | null
   is_active: boolean
+  /** Null to show the codes. */
+  icon: string | null
   /** Set when a spot was pressed. Without one a new building is on no map yet. */
   at: MapPoint | null
 }
@@ -84,6 +86,8 @@ export async function saveBuilding(draft: BuildingDraft): Promise<string> {
       p_is_active: draft.is_active,
       p_x: draft.at && Math.round(draft.at[0] * 100) / 100,
       p_y: draft.at && Math.round(draft.at[1] * 100) / 100,
+      // Left out it is none, which a database not yet updated takes as well.
+      ...(draft.icon && { p_icon: draft.icon }),
     }),
   ) as string
 }
@@ -91,9 +95,11 @@ export async function saveBuilding(draft: BuildingDraft): Promise<string> {
 export async function swapBuildings(one: string, other: string) {
   check(await database().rpc('swap_buildings', { p_one: one, p_other: other }))
 }
-/** Moves the codes, rooms and sessions of `from` into `into`, and hides `from`. */
-export async function combineBuildings(into: string, from: string) {
-  check(await database().rpc('combine_buildings', { p_into: into, p_from: from }))
+/** Gives a code to another building, after the ones it has. Rooms named with it stay where they are. */
+export async function moveCode(id: string, to: Building) {
+  const position = Math.max(0, ...to.codes.map((c) => c.position)) + 1
+  const moved = check(await database().from('building_codes').update({ building_id: to.id, position }).eq('id', id).select('id'))
+  if (!moved?.length) throw new Error('Your account may not change this.')
 }
 export const deleteBuilding = (id: string) => remove('buildings', id)
 

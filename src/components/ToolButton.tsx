@@ -11,15 +11,18 @@ type ToolButtonProps = Omit<ComponentProps<'button'>, 'children' | 'className'> 
   active?: boolean
   /** The one button that stands out. */
   prominent?: boolean
+  /** Side its name slides out on. The left, unless the button stands at the left edge. */
+  tipSide?: 'left' | 'right'
 }
 
 /** Round button with an icon only. Its name slides out beside it on hover and on keyboard focus. */
-export function ToolButton({ label, icon: Icon, activeIcon: ActiveIcon, active = false, prominent = false, ...props }: ToolButtonProps) {
+export function ToolButton({ label, icon: Icon, activeIcon: ActiveIcon, active = false, prominent = false, tipSide = 'left', ...props }: ToolButtonProps) {
   const className = [
     'tool-button',
     active && 'tool-button--active',
     prominent && 'tool-button--prominent',
     ActiveIcon && 'tool-button--swapping',
+    tipSide === 'right' && 'tool-button--tip-right',
   ]
     .filter(Boolean)
     .join(' ')

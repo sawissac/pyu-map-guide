@@ -8,11 +8,7 @@
 }
 
 .use-activity__card {
-  position: relative;
   animation: use-activity-deal 0.45s calc(min(var(--turn), 10) * 45ms) var(--settle) backwards;
-  transition:
-    margin 0.45s var(--settle),
-    scale 0.45s var(--settle);
 }
 
 @keyframes use-activity-deal {
@@ -20,17 +16,6 @@
     opacity: 0;
     transform: translateY(1rem);
   }
-}
-
-.use-activity__rows--stacked .use-activity__card:not(:first-child) {
-  margin-top: -2.25rem;
-  scale: 0.97;
-}
-
-.use-activity__rows--stacked:hover .use-activity__card,
-.use-activity__rows--stacked:focus-within .use-activity__card {
-  margin-top: 0;
-  scale: 1;
 }
 
 .use-activity__open {
@@ -45,8 +30,6 @@
   border: 0;
   border-radius: 1.25rem;
   background: var(--mist);
-  /* Sets each card of the stack apart from the one below. */
-  box-shadow: 0 0 0 0.125rem var(--paper);
   color: var(--ink);
   font: inherit;
   text-align: left;
@@ -106,18 +89,9 @@
   line-height: 1.5;
 }
 
-/* Nothing to point with, so nothing would ever spread it. */
-@media (hover: none) {
-  .use-activity__rows--stacked .use-activity__card:not(:first-child) {
-    margin-top: 0;
-    scale: 1;
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
   .use-activity__card {
     animation: none;
-    transition: none;
   }
 
   .use-activity__arrow {

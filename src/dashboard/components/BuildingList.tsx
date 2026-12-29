@@ -1,6 +1,7 @@
 import { IconChevronRight, IconHeartFilled } from '@tabler/icons-react'
 import { useState, type CSSProperties } from 'react'
-import { LANDMARK_ICONS } from '../../lib/landmarkIcons'
+import { SignIcon } from '../../components/SignIcon'
+import { lettersFor } from '../../lib/landmarkIcons'
 import type { Building } from '../lib/campus'
 import { useKept } from '../lib/kept'
 import './BuildingList.css'
@@ -32,14 +33,15 @@ export function BuildingList({ buildings, onPick, noteOf }: BuildingListProps) {
       ) : (
         <ul className="building-list__rows" data-testid="building-list-list">
           {found.map((building, i) => {
-            const Icon = LANDMARK_ICONS[building.use]
+            const codes = building.codes.map((c) => c.code)
+            const letters = lettersFor({ icon: building.icon, codes })
             return (
               <li key={building.id} className="building-list__row" style={{ '--turn': Math.min(i, 12) } as CSSProperties}>
                 <button type="button" className={building.is_active ? 'building-list__button' : 'building-list__button building-list__button--off'} data-testid={`building-list-item-${building.slug}`} onClick={() => onPick(building)}>
-                  <span className="building-list__sign">{building.codes.length > 0 ? <CodeStack codes={building.codes.map((c) => c.code)} /> : <Icon className="building-list__icon" stroke={1.75} aria-hidden="true" />}</span>
+                  <span className="building-list__sign">{letters.length > 0 ? <CodeStack codes={letters} /> : <SignIcon of={building} className="building-list__icon" stroke={1.75} />}</span>
                   <span className="building-list__text">
                     <span className="building-list__name">{building.name}</span>
-                    <span className="building-list__note">{building.is_active ? noteOf(building) : 'Hidden from students'}</span>
+                    <span className="building-list__note">{[...(letters.length > 0 ? [] : codes), building.is_active ? noteOf(building) : 'Hidden from students'].join(' · ')}</span>
                   </span>
                   {kept.includes(building.id) && <IconHeartFilled className="building-list__heart" aria-label="Kept at the top" />}
                   <IconChevronRight className="building-list__arrow" stroke={2} aria-hidden="true" />

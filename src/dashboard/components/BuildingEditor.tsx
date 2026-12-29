@@ -1,4 +1,4 @@
-import { IconArrowMerge, IconArrowRight, IconArrowsExchange, IconEye, IconMapPin, IconX } from '@tabler/icons-react'
+import { IconArrowRight, IconArrowsExchange, IconEye, IconMapPin, IconX } from '@tabler/icons-react'
 import { useEffect, useState, type FormEvent } from 'react'
 import type { MapPoint } from '../../data/types'
 import { deleteBuilding, saveBuilding, type BuildingDraft } from '../lib/api'
@@ -18,6 +18,7 @@ import { Picker } from './Picker'
 import { RemoveButton } from './RemoveButton'
 import { RoomList } from './RoomList'
 import { SaveButton } from './SaveButton'
+import { SignPicker } from './SignPicker'
 import { Tick } from './Tick'
 
 const USES = Object.entries(USE_NAMES).map(([id, label]) => ({ id, label }))
@@ -34,6 +35,7 @@ const draftOf = (b: Building | null): Draft => ({
   use: b?.use ?? 'hall',
   floors: b?.floors ?? null,
   is_active: b?.is_active ?? true,
+  icon: b?.icon ?? null,
 })
 
 type BuildingEditorProps = {
@@ -59,13 +61,16 @@ export function BuildingEditor({ tools, building, spot, onMove, placing, onBack,
   const [code, setCode] = useState('')
   const [codeProblem, setCodeProblem] = useState<string | null>(null)
   const [codeFault, setCodeFault] = useState(0)
-  /** The building to swap or combine with, and what was asked for. `join` comes from adding its code. */
+  /** The building to swap with, and whether that was asked for. */
   const [otherId, setOtherId] = useState<string | null>(null)
-  const [pairing, setPairing] = useState<'swap' | 'combine' | 'join' | null>(null)
+  const [swapping, setSwapping] = useState(false)
+  /** The code of another building that is about to move here. */
+  const [movingId, setMovingId] = useState<string | null>(null)
   const { state, problem, fault, run, fail, clear } = useSaving()
   const kept = useKept()
 
-  const dirty = spot !== null || code.trim() !== '' || JSON.stringify(draft) !== JSON.stringify(first)
+  const changed = spot !== null || JSON.stringify(draft) !== JSON.stringify(first)
+  const dirty = changed || code.trim() !== ''
   useEffect(() => {
     onDirty(dirty)
     return () => onDirty(false)
@@ -74,7 +79,8 @@ export function BuildingEditor({ tools, building, spot, onMove, placing, onBack,
   const set = (change: Partial<Draft>) => {
     clear()
     setCodeProblem(null)
-    setPairing(null)
+    setSwapping(false)
+    setMovingId(null)
     setDraft((d) => ({ ...d, ...change }))
   }
   const refuseCode = (text: string) => {
@@ -88,17 +94,26 @@ export function BuildingEditor({ tools, building, spot, onMove, placing, onBack,
     if (!typed) return draft.codes
     const other = campus.codes.find((c) => c.code === typed && c.building_id !== building?.id)
     if (other) {
-      refuseCode(`${typed} belongs to ${campus.buildings.find((b) => b.id === other.building_id)?.name ?? 'another building'}. Use another one here. Once this building is saved, the two can be combined.`)
+      refuseCode(`${typed} belongs to ${campus.buildings.find((b) => b.id === other.building_id)?.name ?? 'another building'}. ${building ? 'Press Add to move it here.' : 'Use another one, or leave this empty and add it once the building is saved.'}`)
       return null
     }
     // One that was taken off and is put back keeps its rooms.
     return [...draft.codes, first.codes.find((c) => c.code === typed) ?? { code: typed }]
   }
   const addCode = () => {
+    const theirs = campus.codes.find((c) => c.code === code.trim().toUpperCase() && c.building_id !== building?.id)
+    if (building && theirs) return bringCode(theirs.id)
     const codes = withTyped()
     if (!codes) return
     set({ codes })
     setCode('')
+  }
+  /** Asks before a code of another building moves here. */
+  const bringCode = (id: string) => {
+    if (!building) return refuseCode('Add this building first. Then the code can move here.')
+    if (changed) return refuseCode('Save your other changes first. Then the code can move here.')
+    setCodeProblem(null)
+    setMovingId(id)
   }
   const removeCode = ({ id, code: name }: Draft['codes'][number]) => {
     const rooms = campus.rooms.filter((r) => id && r.code_id === id).length
@@ -112,22 +127,15 @@ export function BuildingEditor({ tools, building, spot, onMove, placing, onBack,
   const takenOff = first.codes.filter((c) => !draft.codes.some((d) => d.code === c.code))
   const otherCodes = [
     ...takenOff.map((c) => ({ id: c.id ?? c.code, label: c.code, note: 'Taken off just now' })),
-    ...others.flatMap((b) => b.codes.map(({ id, code: label }) => ({ id, label, note: b.name }))),
+    ...others.flatMap((b) => b.codes.map(({ id, code: label }) => ({ id, label, note: b.name, also: `${b.detail} ${b.local_name ?? ''}` }))),
   ]
-  const joinCode = (id: string) => {
+  const pickCode = (id: string) => {
     const back = takenOff.find((c) => c.id === id)
     if (back) return set({ codes: [...draft.codes, back] })
-    const owner = others.find((b) => b.codes.some((c) => c.id === id))
-    if (!building || dirty) return refuseCode(`${building ? 'Save your changes' : 'Add this building'} first. The code brings its own building along.`)
-    if (!owner) return
-    setCodeProblem(null)
-    setOtherId(owner.id)
-    setPairing('join')
+    bringCode(id)
   }
-  const sheet = (testId: string) =>
-    building &&
-    other &&
-    pairing && <PairSheet key={`${pairing}-${other.id}`} tools={tools} kind={pairing} building={building} other={other} onCancel={() => setPairing(null)} onDone={onOpen} testId={testId} />
+  const moving = campus.codes.find((c) => c.id === movingId)
+  const owner = others.find((b) => b.id === moving?.building_id)
 
   const submit = (event: FormEvent) => {
     event.preventDefault()
@@ -144,7 +152,7 @@ export function BuildingEditor({ tools, building, spot, onMove, placing, onBack,
       setDraft(fresh)
       setCode('')
       onSaved(id)
-      say(building ? `${fresh.name} is saved.` : saved?.at ? `${fresh.name} is on the map. You can add its rooms now.` : `${fresh.name} is saved. Swap, combine or give it a spot to put it on the map.`)
+      say(building ? `${fresh.name} is saved.` : saved?.at ? `${fresh.name} is on the map. You can add its rooms now.` : `${fresh.name} is saved. Give it a spot, or swap it with a building on the map.`)
     })
   }
 
@@ -154,7 +162,7 @@ export function BuildingEditor({ tools, building, spot, onMove, placing, onBack,
   return (
     <Panel
       title={building?.name ?? 'New building'}
-      note={building ? building.codes.map((c) => c.code).join(', ') || USE_NAMES[building.use] : 'Fill in the form. A spot on the map can come later.'}
+      note={placing ? 'Press its spot on the map.' : building ? building.codes.map((c) => c.code).join(', ') || USE_NAMES[building.use] : 'Fill in the form. A spot on the map can come later.'}
       onBack={onBack}
       extra={building && <KeepButton key={building.id} kept={kept.includes(building.id)} onToggle={() => toggleKept(building.id)} />}
       testId="building-editor"
@@ -204,11 +212,10 @@ export function BuildingEditor({ tools, building, spot, onMove, placing, onBack,
           )}
           {draft.codes.length > 0 ? (
             <>
-              <Picker label="Add another code" placeholder="Choose an existing code" choices={otherCodes} value={null} onPick={joinCode} testId="building-editor-other-code" />
+              <Picker label="Add another code" placeholder="Choose an existing code" search="Code or building" choices={otherCodes} value={null} onPick={pickCode} testId="building-editor-other-code" />
               <p key={codeFault} className={codeProblem ? 'building-editor__hint building-editor__hint--problem' : 'building-editor__hint'} role="status" data-testid="building-editor-code-message">
-                {codeProblem ?? `Only a code of another building can be added.${draft.codes.length > 1 ? ' Press a code to make it the main one.' : ''}`}
+                {codeProblem ?? `Only a code that another building has can be added. It moves here.${draft.codes.length > 1 ? ' Press a code to make it the main one.' : ''}`}
               </p>
-              {pairing === 'join' && sheet('building-editor-join')}
             </>
           ) : (
             <div className="building-editor__line">
@@ -218,6 +225,7 @@ export function BuildingEditor({ tools, building, spot, onMove, placing, onBack,
                 onChange={(value) => {
                   setCode(value.toUpperCase())
                   setCodeProblem(null)
+                  setMovingId(null)
                 }}
                 problem={codeProblem}
                 fault={codeFault}
@@ -236,7 +244,12 @@ export function BuildingEditor({ tools, building, spot, onMove, placing, onBack,
               </button>
             </div>
           )}
+          {building && moving && owner && (
+            <PairSheet key={moving.id} tools={tools} building={building} other={owner} code={moving} onCancel={() => setMovingId(null)} onDone={onOpen} testId="building-editor-code-move" />
+          )}
         </div>
+
+        <SignPicker value={draft.icon} use={draft.use} code={draft.codes[0]?.code ?? code.trim()} onChange={(icon) => set({ icon })} testId="building-editor-sign" />
 
         <Field label="Building name on campus maps" value={draft.detail} onChange={(detail) => set({ detail })} data-testid="building-editor-detail-input" />
         <Field label="Thai name" lang="th" value={draft.local_name} onChange={(local_name) => set({ local_name })} data-testid="building-editor-local-name-input" />
@@ -264,7 +277,7 @@ export function BuildingEditor({ tools, building, spot, onMove, placing, onBack,
               <IconMapPin className="building-editor__icon" stroke={1.9} aria-hidden="true" />
               {placing ? 'Press the map, or here to cancel' : spot || building?.at ? 'Choose another spot on the map' : 'Choose a spot on the map'}
             </button>
-            {!spot && !building?.at && <p className="building-editor__hint">Not needed now. Without a spot, students do not see it until you swap or combine it with a building on the map.</p>}
+            {!spot && !building?.at && <p className="building-editor__hint">Not needed now. Without a spot, students do not see it until you swap it with a building on the map.</p>}
           </div>
         )}
       </form>
@@ -278,33 +291,30 @@ export function BuildingEditor({ tools, building, spot, onMove, placing, onBack,
               <IconArrowRight className="building-editor__icon building-editor__icon--leading" stroke={2} aria-hidden="true" />
             </button>
           </PanelPart>
-          <PanelPart title="Swap or combine">
+          <PanelPart title="Swap places">
             <div className="building-editor__pair">
               <Picker
                 label="With"
                 placeholder="Choose a building"
-                choices={others.map((b) => ({ id: b.id, label: b.name, note: b.codes.map((c) => c.code).join(', ') || b.detail }))}
+                search="Name or code"
+                choices={others.map((b) => ({ id: b.id, label: b.name, note: b.codes.map((c) => c.code).join(', ') || b.detail, also: `${b.detail} ${b.local_name ?? ''}` }))}
                 value={otherId}
                 onPick={(id) => {
                   setOtherId(id)
-                  setPairing(null)
+                  setSwapping(false)
                 }}
                 testId="building-editor-other"
               />
-              {other && (pairing === null || pairing === 'join') && (
-                <div className="building-editor__choices">
-                  <button type="button" className="building-editor__link" disabled={dirty} data-testid="building-editor-swap-button" onClick={() => setPairing('swap')}>
-                    <IconArrowsExchange className="building-editor__icon" stroke={1.9} aria-hidden="true" />
-                    Swap places
-                  </button>
-                  <button type="button" className="building-editor__link" disabled={dirty} data-testid="building-editor-combine-button" onClick={() => setPairing('combine')}>
-                    <IconArrowMerge className="building-editor__icon" stroke={1.9} aria-hidden="true" />
-                    Combine
-                  </button>
-                </div>
+              {other && !swapping && (
+                <button type="button" className="building-editor__link" disabled={dirty} data-testid="building-editor-swap-button" onClick={() => setSwapping(true)}>
+                  <IconArrowsExchange className="building-editor__icon" stroke={1.9} aria-hidden="true" />
+                  Swap places
+                </button>
               )}
               {other && dirty && <p className="building-editor__hint">Save your changes first.</p>}
-              {(pairing === 'swap' || pairing === 'combine') && sheet('building-editor-pair')}
+              {other && swapping && (
+                <PairSheet key={other.id} tools={tools} building={building} other={other} onCancel={() => setSwapping(false)} onDone={onOpen} testId="building-editor-swap" />
+              )}
             </div>
           </PanelPart>
           <RemoveButton

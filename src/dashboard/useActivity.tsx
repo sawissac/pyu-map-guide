@@ -103,7 +103,7 @@ export function useActivity(tools: Tools): TabView {
           )}
           {elsewhere.length > 0 && (
             <PanelPart title="Bring one in">
-              <Picker label="An activity that is there already" choices={elsewhere.map((a) => ({ id: a.id, label: a.name }))} value={null} placeholder="Choose an activity" onPick={(id) => go(id, true)} testId="activity-building-assign" />
+              <Picker label="An activity that is there already" choices={elsewhere.map((a) => ({ id: a.id, label: a.name }))} value={null} placeholder="Choose an activity" search="Name of the activity" onPick={(id) => go(id, true)} testId="activity-building-assign" />
             </PanelPart>
           )}
         </Panel>
@@ -115,8 +115,7 @@ export function useActivity(tools: Tools): TabView {
       <Panel title="Activity" note="Press the building where it goes on." testId="activity-panel">
         {next.length > 0 && (
           <PanelPart title="Coming up" note={<Count value={next.length} />}>
-            {/* Lies as a stack of cards, and spreads when pointed at. */}
-            <ul className={next.length > 1 ? 'use-activity__rows use-activity__rows--stacked' : 'use-activity__rows'} data-testid="activity-panel-list">
+            <ul className="use-activity__rows" data-testid="activity-panel-list">
               {next.sort((x, y) => x.sessions[0].on_date.localeCompare(y.sessions[0].on_date)).map(({ a, sessions }, i) => card(a, sessions, i))}
             </ul>
           </PanelPart>

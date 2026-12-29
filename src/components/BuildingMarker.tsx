@@ -1,9 +1,10 @@
 import { IconCalendarEvent, IconChevronRight, IconHeartFilled, IconInfoCircle } from '@tabler/icons-react'
 import type { RefObject } from 'react'
 import type { Landmark } from '../data/campus'
-import { LANDMARK_ICONS } from '../lib/landmarkIcons'
+import { lettersFor } from '../lib/landmarkIcons'
 import { useMarkerNode, type MarkerNodes } from '../lib/markerNodes'
 import { CodeGroup } from './CodeGroup'
+import { SignIcon } from './SignIcon'
 import './BuildingMarker.css'
 
 type BuildingMarkerProps = {
@@ -12,7 +13,7 @@ type BuildingMarkerProps = {
   active: boolean
   /** Under the pointer, here or on the model. */
   hovered: boolean
-  /** Shows the building's codes, or its icon if it has none. Otherwise the marker is hidden until the building is hovered. */
+  /** Shows the building's codes, or its icon if it has none or one was chosen. Otherwise the marker is hidden until the building is hovered. */
   showCode: boolean
   /** Among the saved places. Marked with a heart. */
   saved: boolean
@@ -32,16 +33,16 @@ type BuildingMarkerProps = {
 export function BuildingMarker({ building, active, hovered, showCode, saved, nameless, onPick, onHover, onShowActivity, onShowDetails, nodes }: BuildingMarkerProps) {
   const { id, name, codes = [] } = building
   const register = useMarkerNode(id, nodes)
-  const Icon = LANDMARK_ICONS[building.use]
+  const letters = lettersFor(building)
   // Under an activity a building always says which it is, even with codes switched off.
   const coded = showCode || onShowActivity !== undefined
-  const grouped = coded && codes.length > 1
+  const grouped = coded && letters.length > 1
   const className = [
     'building-marker',
     // Close up, the pointer nearly always rests on the picked building, which would keep its name open.
     !nameless && hovered && !active && 'building-marker--open',
     active && 'building-marker--active',
-    coded && codes.length > 0 && 'building-marker--coded',
+    coded && letters.length > 0 && 'building-marker--coded',
     grouped && 'building-marker--grouped',
     !coded && (!hovered || active) && 'building-marker--hidden',
   ]
@@ -67,8 +68,8 @@ export function BuildingMarker({ building, active, hovered, showCode, saved, nam
         onBlur={() => onHover(null)}
       >
         <span className="building-marker__face">
-          <Icon className="building-marker__icon" stroke={1.9} aria-hidden="true" />
-          {grouped ? <CodeGroup className="building-marker__codes" codes={codes} /> : codes.length > 0 && <span className="building-marker__code">{codes[0]}</span>}
+          <SignIcon of={building} className="building-marker__icon" stroke={1.9} />
+          {grouped ? <CodeGroup className="building-marker__codes" codes={letters} /> : letters.length > 0 && <span className="building-marker__code">{letters[0]}</span>}
         </span>
         <span className="building-marker__label">
           <span className="building-marker__name">{name}</span>

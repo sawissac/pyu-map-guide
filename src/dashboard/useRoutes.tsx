@@ -131,6 +131,7 @@ export function useRoutes(tools: Tools): TabView {
     },
     discard,
     select: () => {},
+    needsMap: draft !== null && !(from && to),
     panel: draft ? (
       <Panel
         title={title}

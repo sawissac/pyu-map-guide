@@ -1,17 +1,21 @@
 import { IconBuilding, IconBuildingPlus, IconCalendarEvent, IconLogout, IconMoon, IconRoute, IconSun, type TablerIcon } from '@tabler/icons-react'
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react'
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react'
 import { Toast, type ToastMessage } from '../components/Toast'
 import { ToolButton } from '../components/ToolButton'
 import { setTheme, useTheme } from '../lib/theme'
 import { CampusMap, type MapHandle } from './components/CampusMap'
+import { Gate } from './components/Gate'
 import { Reveal } from './components/Reveal'
 import { SignIn } from './components/SignIn'
+import { SignOutDialog } from './components/SignOutDialog'
+import { SkeletonMap, SkeletonPanel, SkeletonTabs } from './components/Skeleton'
 import './Dashboard.css'
 import { loadCampus } from './lib/api'
 import type { Campus } from './lib/campus'
 import { supabase } from './lib/supabase'
 import type { TabId, Tools } from './lib/tools'
 import { useAccess } from './lib/useAccess'
+import { freeOf, useSheet, useStacked, type Stop } from './lib/useSheet'
 import { useActivity } from './useActivity'
 import { useBuildings } from './useBuildings'
 import { useRoutes } from './useRoutes'
@@ -22,15 +26,14 @@ const TABS: { id: TabId; label: string; icon: TablerIcon }[] = [
   { id: 'routes', label: 'Routes', icon: IconRoute },
   { id: 'activity', label: 'Activity', icon: IconCalendarEvent },
 ]
-/** Matches Dashboard.css: the panel's width with the space beside it. */
-const PANEL = 26 * 16
-const wide = window.matchMedia('(min-width: 861px)')
-const subscribeWide = (listener: () => void) => {
-  wide.addEventListener('change', listener)
-  return () => wide.removeEventListener('change', listener)
-}
-
 const signOut = () => void supabase?.auth.signOut({ scope: 'local' })
+
+/** What a press on the panel's grip does, on a phone. */
+const GRIP: Record<Stop, { label: string; next: Stop }> = {
+  low: { label: 'Open the panel', next: 'mid' },
+  mid: { label: 'Make the panel taller', next: 'full' },
+  full: { label: 'Fold the panel, to see the map', next: 'low' },
+}
 
 /** The page at /dashboard. Only admins get past the sign-in, and the database checks every change again. */
 export function Dashboard() {
@@ -40,12 +43,13 @@ export function Dashboard() {
       <Message title="Not connected yet" text="Put the address and the publishable key of the Supabase project in .env, as VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY." />
     )
   }
+  if (access.state === 'checking' && access.signedIn) return <Loading />
   if (access.state === 'checking') return <Message title="One moment" text="Checking who you are." busy />
   if (access.state === 'out') {
     return (
-      <main className="dashboard dashboard--closed">
+      <Gate>
         <SignIn />
-      </main>
+      </Gate>
     )
   }
   if (access.state === 'stranger') {
@@ -59,7 +63,7 @@ type MessageProps = { title: string; text: string; busy?: boolean; action?: stri
 
 function Message({ title, text, busy = false, action, onAction }: MessageProps) {
   return (
-    <main className="dashboard dashboard--closed">
+    <Gate plain={busy}>
       <section className="dashboard__message" role="status" data-testid="dashboard-message-content">
         <h1 className="dashboard__heading">
           <Reveal text={title} />
@@ -71,7 +75,7 @@ function Message({ title, text, busy = false, action, onAction }: MessageProps) 
           </button>
         )}
       </section>
-    </main>
+    </Gate>
   )
 }
 
@@ -103,18 +107,21 @@ function Desk({ email }: { email: string }) {
       />
     )
   }
+  return <Loading />
+}
+
+/** The dashboard's own shape while it loads, so that nothing jumps when the campus comes in. */
+function Loading() {
   return (
     <main className="dashboard" aria-busy="true" data-testid="dashboard-loading-content">
-      <div className="dashboard__map dashboard__map--loading" />
-      <aside className="dashboard__panel">
-        <div className="dashboard__skeleton">
-          <p className="dashboard__text dashboard__text--shimmering" role="status">
-            Loading the campus
-          </p>
-          {[62, 88, 74, 81, 58, 77].map((width) => (
-            <span key={width} className="dashboard__bone" style={{ '--width': `${width}%` } as CSSProperties} />
-          ))}
-        </div>
+      <div className="dashboard__map">
+        <SkeletonMap />
+      </div>
+      <div className="dashboard__bar dashboard__bar--arriving">
+        <SkeletonTabs />
+      </div>
+      <aside className="dashboard__panel dashboard__panel--mid">
+        <SkeletonPanel />
       </aside>
     </main>
   )
@@ -126,10 +133,13 @@ function Board({ campus, onCampus, email }: { campus: Campus; onCampus: (campus:
   /** What to go on with once it is settled what happens to changes that are not saved. */
   const [held, setHeld] = useState<(() => void) | null>(null)
   const [nudge, setNudge] = useState(0)
+  /** Whether signing out is being asked about, and what it would cost. */
+  const [leaving, setLeaving] = useState<{ unsaved: boolean } | null>(null)
   const dirty = useRef(false)
   const map = useRef<MapHandle>(null)
   const theme = useTheme()
-  const beside = useSyncExternalStore(subscribeWide, () => wide.matches)
+  const beside = !useStacked()
+  const { stop, setStop, raise, lower, sheet, handlers } = useSheet()
 
   const onDirty = useCallback((is: boolean) => {
     dirty.current = is
@@ -164,7 +174,10 @@ function Board({ campus, onCampus, email }: { campus: Campus; onCampus: (campus:
     guard,
     onDirty,
     say,
-    show: (points) => map.current?.show(points),
+    show: (points) => {
+      lower()
+      map.current?.show(points)
+    },
     open: (goal, buildingId) =>
       guard(() => {
         views[tab].discard()
@@ -175,15 +188,38 @@ function Board({ campus, onCampus, email }: { campus: Campus; onCampus: (campus:
   const views = { buildings: useBuildings(tools), custom: useBuildings(tools, true), routes: useRoutes(tools), activity: useActivity(tools) }
   const view = views[tab]
   const at = TABS.findIndex((t) => t.id === tab)
+  const needsMap = view.needsMap ?? false
+  /** The panel makes way while something is to be pressed on the map, and comes back after. */
+  const [madeWay, setMadeWay] = useState(false)
+  if (needsMap !== madeWay) {
+    setMadeWay(needsMap)
+    setStop(needsMap ? 'low' : 'mid')
+  }
 
   return (
-    <main className="dashboard">
-      <div className="dashboard__map">
-        <CampusMap ref={map} buildings={campus.buildings} inset={beside ? PANEL : 0} {...view.map} />
+    <main className="dashboard" aria-label="Campus map dashboard">
+      <div className="dashboard__map" data-sheet-room>
+        <CampusMap
+          ref={map}
+          buildings={campus.buildings}
+          freeOf={freeOf}
+          {...view.map}
+          onPressBuilding={(building) => {
+            view.map.onPressBuilding(building)
+            if (!needsMap) raise()
+          }}
+          onPlace={
+            view.map.onPlace &&
+            ((spot) => {
+              view.map.onPlace?.(spot)
+              // The panel comes back, maybe right over it.
+              if (!beside) map.current?.show([spot])
+            })
+          }
+        />
       </div>
 
       <header className="dashboard__bar">
-        <h1 className="dashboard__brand">Campus map dashboard</h1>
         <nav className="dashboard__tabs" aria-label="What to change" style={{ '--at': at } as CSSProperties}>
           <span className="dashboard__glider" aria-hidden="true" />
           {TABS.map(({ id, label, icon: Icon }) => (
@@ -194,6 +230,7 @@ function Board({ campus, onCampus, email }: { campus: Campus; onCampus: (campus:
               aria-current={id === tab ? 'page' : undefined}
               data-testid={`dashboard-tab-button-${id}`}
               onClick={() => {
+                raise()
                 if (id === tab) return
                 guard(() => {
                   view.discard()
@@ -209,11 +246,14 @@ function Board({ campus, onCampus, email }: { campus: Campus; onCampus: (campus:
       </header>
 
       <div className="dashboard__tools" role="group" aria-label="You and the page">
-        <ToolButton label={theme === 'dark' ? 'Light theme' : 'Dark theme'} icon={IconMoon} activeIcon={IconSun} active={theme === 'dark'} data-testid="dashboard-theme-button" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')} />
-        <ToolButton label={`Sign out ${email}`} icon={IconLogout} data-testid="dashboard-sign-out-button" onClick={() => guard(signOut)} />
+        <ToolButton label={theme === 'dark' ? 'Light theme' : 'Dark theme'} icon={IconMoon} activeIcon={IconSun} active={theme === 'dark'} tipSide={beside ? 'right' : 'left'} data-testid="dashboard-theme-button" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')} />
+        <ToolButton label={`Sign out ${email}`} icon={IconLogout} tipSide={beside ? 'right' : 'left'} data-testid="dashboard-sign-out-button" aria-haspopup="dialog" onClick={() => setLeaving({ unsaved: dirty.current })} />
       </div>
 
-      <aside className="dashboard__panel" aria-label={TABS[at].label}>
+      <aside ref={sheet} className={`dashboard__panel dashboard__panel--${stop}`} aria-label={TABS[at].label} {...handlers}>
+        <button type="button" className="dashboard__grip" data-grip aria-label={GRIP[stop].label} data-testid="dashboard-grip-button" onClick={() => setStop(GRIP[stop].next)}>
+          <span className="dashboard__bead" aria-hidden="true" />
+        </button>
         <div key={tab} className="dashboard__view">
           {view.panel}
         </div>
@@ -240,6 +280,8 @@ function Board({ campus, onCampus, email }: { campus: Campus; onCampus: (campus:
           </div>
         )}
       </aside>
+
+      {leaving && <SignOutDialog email={email} unsaved={leaving.unsaved} onClose={() => setLeaving(null)} />}
 
       <div className="dashboard__toast">
         <Toast message={message} onDone={() => setMessage(null)} />

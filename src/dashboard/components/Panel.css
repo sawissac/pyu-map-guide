@@ -200,9 +200,18 @@
   outline-offset: 2px;
 }
 
-@media (max-width: 860px) {
+@media (max-width: 560px), (max-width: 860px) and (min-height: 480px) {
+  /* The sheet is dragged by it. */
   .panel__top {
-    padding-top: 0.875rem;
+    padding-top: 0.125rem;
+    touch-action: none;
+  }
+}
+
+/* The sheet is folded down to its title. */
+@container sheet (max-height: 11rem) {
+  .panel__foot {
+    display: none;
   }
 }
 

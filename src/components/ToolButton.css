@@ -88,6 +88,13 @@
     transform 0.28s var(--settle);
 }
 
+.tool-button--tip-right .tool-button__tip {
+  right: auto;
+  left: calc(100% + 0.75rem);
+  transform: translate(-0.5rem, -50%) scale(0.94);
+  transform-origin: left;
+}
+
 .tool-button:focus-visible .tool-button__tip {
   opacity: 1;
   transform: translate(0, -50%);

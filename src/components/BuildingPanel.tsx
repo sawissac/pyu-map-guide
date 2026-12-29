@@ -2,8 +2,9 @@ import { IconCheck, IconHeart, IconHeartFilled, IconSearch, IconX } from '@table
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import type { Landmark } from '../data/campus'
 import { answersTo, roomFor, useCampusData } from '../lib/campusData'
-import { LANDMARK_ICONS } from '../lib/landmarkIcons'
+import { lettersFor } from '../lib/landmarkIcons'
 import { CodeGroup } from './CodeGroup'
+import { SignIcon } from './SignIcon'
 import './BuildingPanel.css'
 
 /** Buildings with a code first, in the order of their main codes; the rest keep the campus map's order. */
@@ -174,7 +175,9 @@ export function BuildingPanel({
               {section.items.map((building) => {
                 const selected = building.id === selectedId
                 const saved = savedIds.includes(building.id)
-                const Icon = LANDMARK_ICONS[building.use]
+                const letters = lettersFor(building)
+                // With an icon in their place, the codes go with the text.
+                const detail = letters.length > 0 ? building.detail : [...(building.codes ?? []), building.detail].join(' · ')
                 const room = roomFor(data, building.id, query)
                 return (
                   <li
@@ -189,16 +192,16 @@ export function BuildingPanel({
                       data-testid={`building-panel-item-${building.id}`}
                       onClick={() => onSelect(building.id, room)}
                     >
-                      {building.codes && building.codes.length > 1 ? (
-                        <CodeGroup className="building-panel__codes" codes={building.codes} style={{ '--tint': building.roofColor } as CSSProperties} />
+                      {letters.length > 1 ? (
+                        <CodeGroup className="building-panel__codes" codes={letters} style={{ '--tint': building.roofColor } as CSSProperties} />
                       ) : (
                         <span className="building-panel__badge" style={{ borderColor: building.roofColor }}>
-                          {building.codes?.[0] ?? <Icon className="building-panel__badge-icon" stroke={1.75} aria-hidden="true" />}
+                          {letters[0] ?? <SignIcon of={building} className="building-panel__badge-icon" stroke={1.75} />}
                         </span>
                       )}
                       <span className="building-panel__names">
                         <span className="building-panel__name">{building.name}</span>
-                        <span className="building-panel__detail">{room ? `Room ${room} is here` : building.detail}</span>
+                        <span className="building-panel__detail">{room ? `Room ${room} is here` : detail}</span>
                       </span>
                     </button>
                     <button

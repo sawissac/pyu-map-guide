@@ -37,7 +37,7 @@ erDiagram
 
 | Table | Holds |
 | --- | --- |
-| `buildings` | `name`, `detail`, Thai name, about text, icon, floors, on/off. `slug` ties a row to its 3D model and cannot be edited. |
+| `buildings` | `name`, `detail`, Thai name, about text, use, floors, on/off. `icon` is set when an icon is to show in place of the codes, from the set in `src/lib/landmarkIcons.ts`. `slug` ties a row to its 3D model and cannot be edited. |
 | `building_codes` | The codes a building goes by, main one first. A building can have none, one or several. No two buildings share a code. |
 | `rooms` | The building the room is in, the code in its name, floor, number and purpose. The number is `101`, not `PC101`; the app puts the code in front, so a changed code changes every room name with it. |
 | `activities` | Name, description, on/off. Not tied to a building. |
@@ -86,13 +86,15 @@ The database enforces this (row level security), not just the dashboard's screen
 
 ## Dashboard screens
 
-**Sign in.** Email and password. Someone who signs in but is not an admin sees "You do not have access" and a sign-out button.
+**Sign in.** Email and password. Someone who signs in but is not an admin sees "Not an admin" and a sign-out button. Behind the sign-in is a screenshot of the student map, one for the light theme and one for the dark, in `src/dashboard/pictures`. Signing out asks first, and says so when changes would be lost. While the campus loads, a skeleton stands in for the tabs, the map and the panel.
+
+**On a phone.** The tabs are along the bottom and the map fills the width. The panel is a sheet over it, at three heights: its title, half the screen, or nearly all of it. It is dragged or pressed at its grip. It makes way while a spot or the ends of a route are to be pressed on the map, and rises for typing. A phone on its side gets the desktop layout, made smaller.
 
 **Buildings.**
 - List with search. Create, edit, delete, turn on or off.
 - Codes are a list inside the building: add, rename, remove, and choose the main one.
 - Rooms are edited inside their building, by floor. Each room has a code to choose. It starts on the building's main code, and any other building's code can be picked.
-- A new building needs no position. Without one it is on no map until the admin presses a spot, or swaps or combines it with a building that has one.
+- A new building needs no position. Without one it is on no map until the admin presses a spot, or swaps it with a building that has one.
 - A room's floor is chosen from the floors the building has.
 - Delete asks first, and says how many rooms, sessions and custom routes go with it.
 - A code that rooms elsewhere still use cannot be removed, and neither can its building. The dashboard lists those rooms, so they can be given another code first.
@@ -163,12 +165,12 @@ All of these are in the app, most of them in `src/lib/campusData.ts`. "Today" be
 | Renames a code | Every room with it is renamed, in any building | SQL |
 | Types a code in small letters | Saved in capitals | SQL |
 | Uses a code that is taken | Refused, and nothing is saved | SQL |
-| Moves a code to another building | Works | SQL |
+| Chooses an icon for a building with a code | The icon takes the code's place on both maps and in the lists. The code stays in the text beside it and can still be searched | SQL, app |
+| Goes back to the code, or never chose | The code shows, or the icon of its use when it has none | App |
 | Opens the Custom tab | Only buildings without a shape on the 3D model: added ones, and any that lost its shape in a swap | App |
-| Adds a second code to a building | Only one that exists. Its building comes along, with its codes, rooms and activities | SQL, app |
+| Adds a second code to a building | Only one that another building has. It moves, after a question | App |
 | Swaps two buildings, such as a new one with GK | Names, codes, rooms and activities trade places. Shapes and special routes stay. Swapping again puts them back | SQL, app |
-| Combines two buildings | One stays and gets the codes, rooms and activities of the other, which is hidden | SQL, app |
-| Combines two buildings that both have a room 1 without a code | Refused, and nothing changes | SQL |
+| Moves a code to another building | The code moves. Both buildings stay, with their rooms and activities, and rooms named with the code keep their names | App |
 | Removes a code that rooms use | Refused until those rooms get another code | SQL |
 | Adds a building without a position | Saved, but on no map until it gets a spot or is swapped | SQL, app |
 | Hides a building | Its rooms, sessions and pin are gone for students, and come back when it is shown again | SQL |
@@ -220,7 +222,6 @@ All of these are in the app, most of them in `src/lib/campusData.ts`. "Today" be
 - A custom route is used only for the exact pair it was made for. One from A1 to B10 does nothing for a student going from the PC building to the SR building, even if they pass A1 and B10. That pair needs its own.
 - A path cannot be closed for everybody. Each pair that uses it needs a custom route.
 - Swapping only the codes of two buildings, and nothing else, takes three saves, through a spare code, because no two may be the same at any moment.
-- Combining buildings cannot be undone with a button. The emptied one is only hidden, but its codes, rooms and activities have to be moved back by hand.
 - A place that a student saved stays with the shape on the map, not with the building that was swapped away from it.
 - When two admins edit the same thing, the last save wins. There is no history and no undo.
 - Students see changes when they next open the page or come back to its tab.
@@ -229,4 +230,4 @@ All of these are in the app, most of them in `src/lib/campusData.ts`. "Today" be
 
 ## SQL
 
-The tables, access rules and functions are in `supabase/schema.sql`, and today's data in `supabase/seed.sql`. Saving, swapping and combining buildings are in `supabase/buildings.sql`, to be run after the schema. New Supabase tables are closed to the API by default, so the grants at the end of the schema are needed.
+The tables, access rules and functions are in `supabase/schema.sql`, and today's data in `supabase/seed.sql`. Saving and swapping buildings are in `supabase/buildings.sql`, to be run after the schema. New Supabase tables are closed to the API by default, so the grants at the end of the schema are needed.

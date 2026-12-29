@@ -171,7 +171,7 @@ function RoomForm({ tools, building, room, floor, top, onDone, onCancel }: RoomF
   return (
     <form className="room-list__form" noValidate onSubmit={submit} data-testid="room-list-form-content">
       <div className="room-list__pair">
-        <Picker label="Code" choices={codes} value={draft.code_id ?? NO_CODE} onPick={(id) => set({ code_id: id === NO_CODE ? null : id })} testId="room-list-code" />
+        <Picker label="Code" search="Code or building" choices={codes} value={draft.code_id ?? NO_CODE} onPick={(id) => set({ code_id: id === NO_CODE ? null : id })} testId="room-list-code" />
         <Field label="Number" value={draft.number} onChange={(number) => set({ number })} autoFocus inputMode="text" autoComplete="off" placeholder={`${draft.floor}01`} data-testid="room-list-number-input" />
       </div>
       <div className="room-list__pair">

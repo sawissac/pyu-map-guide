@@ -2,10 +2,11 @@ import { IconAlertCircle, IconArrowsUpDown, IconCube, IconMap, IconSearch, IconX
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Landmark } from '../data/campus'
 import { answersTo, roomFor, useCampusData } from '../lib/campusData'
-import { LANDMARK_ICONS } from '../lib/landmarkIcons'
+import { lettersFor } from '../lib/landmarkIcons'
 import { JUNCTIONS, type Route, type RouteStop } from '../lib/routes'
 import { Confetti } from './Confetti'
 import { CodeGroup } from './CodeGroup'
+import { SignIcon } from './SignIcon'
 import './RoutePanel.css'
 
 /** One end of the route. */
@@ -137,20 +138,20 @@ export function RoutePanel({
   ] as const
 
   const option = (id: string, name: string, detail: string, badge: Landmark | null) => {
-    const Icon = badge && LANDMARK_ICONS[badge.use]
+    const letters = badge ? lettersFor(badge) : [id]
     return (
       <li key={id} className="route-panel__option">
         <button type="button" className="route-panel__option-button" data-testid={`route-panel-place-item-${id}`} onClick={() => pick(id)}>
-          {badge?.codes && badge.codes.length > 1 ? (
-            <CodeGroup className="route-panel__codes" codes={badge.codes} />
+          {letters.length > 1 ? (
+            <CodeGroup className="route-panel__codes" codes={letters} />
           ) : (
             <span className={badge ? 'route-panel__badge' : 'route-panel__badge route-panel__badge--junction'}>
-              {Icon && !badge.codes?.length ? <Icon className="route-panel__badge-icon" stroke={1.75} aria-hidden="true" /> : (badge?.codes?.[0] ?? id)}
+              {badge && letters.length === 0 ? <SignIcon of={badge} className="route-panel__badge-icon" stroke={1.75} /> : letters[0]}
             </span>
           )}
           <span className="route-panel__option-text">
             <span className="route-panel__option-name">{name}</span>
-            <span className="route-panel__option-detail">{detail}</span>
+            <span className="route-panel__option-detail">{letters.length === 0 && badge?.codes ? [...badge.codes, detail].join(' · ') : detail}</span>
           </span>
         </button>
       </li>

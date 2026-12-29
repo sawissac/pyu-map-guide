@@ -59,6 +59,7 @@ export function useBuildings(tools: Tools, custom = false): TabView {
     },
     discard,
     select,
+    needsMap: placing,
     panel:
       openId !== null && (building || openId === NEW) ? (
         <BuildingEditor
