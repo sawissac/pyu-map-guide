@@ -204,6 +204,11 @@
     height: 66%;
   }
 
+  /* The sheet comes from below here, so the buttons at the top keep their row. */
+  .app--sheet-open .app__theme {
+    flex-direction: row;
+  }
+
   /* Leaves half of the screen to the map. */
   .app__sheet--buildings,
   .app__sheet--activity {
