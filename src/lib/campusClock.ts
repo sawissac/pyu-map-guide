@@ -17,7 +17,3 @@ const hourName = (hour: number) => {
 }
 
 export const formatHours = ({ from, to }: Hours) => (to === undefined ? `From ${hourName(from)}` : `${hourName(from)} – ${hourName(to)}`)
-
-/** A day written as 2026-12-29, said as Tue, 29 Dec wherever it is read. */
-export const formatDate = (date: string) =>
-  new Date(`${date}T00:00:00Z`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' })

@@ -2,6 +2,7 @@ import { IconArrowRight, IconPencil } from '@tabler/icons-react'
 import { useState, type FormEvent } from 'react'
 import { CAMPUS_NAME } from '../../data/campus'
 import { database, linkProblem } from '../lib/supabase'
+import { CLOSED, standingOf } from '../lib/useAccess'
 import { useSaving } from '../lib/useSaving'
 import { Field } from './Field'
 import { Reveal } from './Reveal'
@@ -26,8 +27,13 @@ function Brand() {
   )
 }
 
+type SignInProps = {
+  /** They were just signed out because their account was turned off, which is said. */
+  closed: boolean
+}
+
 /** Asks for the email first, then opens into the password. */
-export function SignIn() {
+export function SignIn({ closed }: SignInProps) {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [step, setStep] = useState<'email' | 'password'>('email')
@@ -43,8 +49,12 @@ export function SignIn() {
     }
     if (!password) return signing.fail('Enter your password.')
     void signing.run(async () => {
-      const { error } = await database().auth.signInWithPassword({ email: email.trim(), password })
+      const { data, error } = await database().auth.signInWithPassword({ email: email.trim(), password })
       if (error) throw new Error(said(error))
+      if ((await standingOf(data.user.id)) === 'disabled') {
+        await database().auth.signOut({ scope: 'local' })
+        throw new Error(CLOSED)
+      }
     })
   }
 
@@ -54,6 +64,11 @@ export function SignIn() {
       <h1 className="sign-in__heading">
         <Reveal text="Campus map dashboard" />
       </h1>
+      {closed && step === 'email' && (
+        <p className="sign-in__closed" role="alert" data-testid="sign-in-closed-message">
+          {CLOSED}
+        </p>
+      )}
       <p className="sign-in__text">{linkProblem && step === 'email' ? `${linkProblem}. Sign in again.` : 'For the people who look after the map.'}</p>
       {step === 'email' ? (
         <Field

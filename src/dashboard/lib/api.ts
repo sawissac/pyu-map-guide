@@ -144,3 +144,11 @@ export async function saveActivity(activity: { id: string | null; name: string; 
   ) as string
 }
 export const deleteActivity = (id: string) => remove('activities', id)
+
+export type Showable = 'buildings' | 'activities' | 'custom_routes'
+
+/** Shows one of them to students or hides it, and leaves the rest of it as it is. */
+export async function showToStudents(table: Showable, id: string, is_active: boolean) {
+  const changed = check(await database().from(table).update({ is_active }).eq('id', id).select('id'))
+  if (!changed?.length) throw new Error('Your account may not change this, or it is gone.')
+}

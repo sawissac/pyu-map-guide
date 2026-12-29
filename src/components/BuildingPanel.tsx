@@ -2,6 +2,7 @@ import { IconCheck, IconHeart, IconHeartFilled, IconSearch, IconX } from '@table
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import type { Landmark } from '../data/campus'
 import { answersTo, roomFor, useCampusData } from '../lib/campusData'
+import { useHearts } from '../lib/hearts'
 import { lettersFor } from '../lib/landmarkIcons'
 import { CodeGroup } from './CodeGroup'
 import { SignIcon } from './SignIcon'
@@ -12,6 +13,9 @@ const listed = (buildings: Landmark[]) =>
   [...buildings].sort((a, b) =>
     a.codes?.length && b.codes?.length ? a.codes[0].localeCompare(b.codes[0]) : Number(Boolean(b.codes?.length)) - Number(Boolean(a.codes?.length)),
   )
+
+/** 1.2K rather than 1234, as there is little room under the heart. */
+const short = new Intl.NumberFormat('en', { notation: 'compact' })
 
 type BuildingPanelProps = {
   selectedId: string | null
@@ -49,6 +53,7 @@ export function BuildingPanel({
   const [query, setQuery] = useState('')
 
   const data = useCampusData()
+  const hearts = useHearts()
   const sections = useMemo(
     () => [
       { id: 'buildings', title: null, items: listed(data.buildings) },
@@ -175,6 +180,7 @@ export function BuildingPanel({
               {section.items.map((building) => {
                 const selected = building.id === selectedId
                 const saved = savedIds.includes(building.id)
+                const count = hearts?.[building.id] ?? 0
                 const letters = lettersFor(building)
                 // With an icon in their place, the codes go with the text.
                 const detail = letters.length > 0 ? building.detail : [...(building.codes ?? []), building.detail].join(' · ')
@@ -208,12 +214,17 @@ export function BuildingPanel({
                       type="button"
                       className={saved ? 'building-panel__save building-panel__save--saved' : 'building-panel__save'}
                       aria-pressed={saved}
-                      aria-label={`Save ${building.name}, ${building.detail}`}
+                      aria-label={`Save ${building.name}, ${building.detail}${count > 0 ? `, ${count} ${count === 1 ? 'heart' : 'hearts'}` : ''}`}
                       data-testid={`building-panel-save-button-${building.id}`}
                       onClick={() => onToggleSaved(building)}
                     >
                       <IconHeart className="building-panel__heart" stroke={1.75} aria-hidden="true" />
                       <IconHeartFilled className="building-panel__heart building-panel__heart--full" aria-hidden="true" />
+                      {count > 0 && (
+                        <span key={count} className="building-panel__count" aria-hidden="true" data-testid={`building-panel-heart-count-${building.id}`}>
+                          {short.format(count)}
+                        </span>
+                      )}
                     </button>
                   </li>
                 )

@@ -46,9 +46,9 @@ Admins change buildings, special routes and activities at `/dashboard`. The stud
 To set it up on a Supabase project:
 
 1. Put the project's address and publishable key in `.env`, as `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY`. Never the secret key.
-2. In the SQL editor of an empty project, run `supabase/schema.sql`, `supabase/buildings.sql` and `supabase/seed.sql`, in that order. Only `buildings.sql` can be run again, and has to be when it changes. `npm run seed` writes `seed.sql` anew from `src/data`. With the Supabase CLI signed in, `supabase db query --remote=<project ref> -f <file>` does the same.
+2. In the SQL editor of an empty project, run `supabase/schema.sql`, `supabase/buildings.sql` and `supabase/seed.sql`, in that order. Then run `supabase/hearts.sql` and `supabase/admins.sql`. These two and `buildings.sql` can be run again, and have to be when they change. `npm run seed` writes `seed.sql` anew from `src/data`. With the Supabase CLI signed in, `supabase db query --remote=<project ref> -f <file>` does the same.
 3. Under Authentication, add the admin as a user with a password, and turn off sign-ups for new users.
-4. Put them on the list, in the SQL editor: `insert into public.admins (user_id, email) select id, email from auth.users where email = 'admin@example.com';`
+4. Put them on the list, in the SQL editor: `insert into public.admins (user_id, email) select id, email from auth.users where email = 'admin@example.com';` To turn one off later, set `status` to `disabled` in the `admins` table in Supabase's Table Editor. They are signed out within seconds, and cannot sign in until it is `active` again.
 
 ## Editing the map
 
@@ -68,7 +68,7 @@ To set it up on a Supabase project:
 - **Birds:** `src/lib/birds.ts` sets the three kinds, where their flocks circle and where they stand.
 - **Gates, songthaew stops and cash machines:** `src/lib/amenities.ts`. Where the stops stand is a guess.
 - **Building details:** pick a building and press Details over it: description, floors, the rooms of each floor, with what each is for and a search by room number or name. Add to it in `src/data/buildingDetails.ts`. The Pentecost Building's rooms there are a made-up sample.
-- **Add an activity:** add it to `ACTIVITIES` in `src/data/activities.ts`, It is listed in the Activity sidebar under its building, with its room, date and hours. Pressing it there flies to its building and leaves its marker alone on the map, with an Activity chip on top, while the sidebar is open.
+- **Add an activity:** add it to `ACTIVITIES` in `src/data/activities.ts`, It is listed in the Activity sidebar under its building, with its room and hours. Pressing it there flies to its building and leaves its marker alone on the map, with an Activity chip on top, while the sidebar is open.
 - **Search:** the Buildings sidebar finds places by name, code or description.
 - **Road models:** in 3D each road has a tarred top, kerbs and painted lines (`src/lib/roadModels.ts`). Small lanes, parking aisles and footpaths in `src/data/lanes.ts` show in 3D only: the 2D map and the directions leave them out.
 - **Road curves:** `src/lib/smoothRoads.ts` rounds the bends of the traced roads and lanes, and moves the ends of roads that stop on another one along with its curve. `MAX_OFF` is how far a curve may leave its corner.

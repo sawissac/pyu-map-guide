@@ -241,7 +241,7 @@
   color: var(--amber);
 }
 
-.activity-panel__later {
+.activity-panel__others {
   margin-top: 0.125rem;
   font-size: 0.8125rem;
   line-height: 1.5;

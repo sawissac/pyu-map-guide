@@ -79,8 +79,8 @@ export function BuildingDetails({ building, room, onClose }: BuildingDetailsProp
         <div className="building-details__info">
           <p className="building-details__about">{about ?? 'No description added yet.'}</p>
           <ul className="building-details__facts">
-            <li className="building-details__fact">{floors ? `${floors} ${floors === 1 ? 'floor' : 'floors'}` : 'Floors not added'}</li>
-            <li className="building-details__fact">{roomCount ? `${roomCount} ${roomCount === 1 ? 'room' : 'rooms'}` : 'Rooms not added'}</li>
+            <li className="building-details__fact" style={{ '--turn': 0 } as CSSProperties}>{floors ? `${floors} ${floors === 1 ? 'floor' : 'floors'}` : 'Floors not added'}</li>
+            <li className="building-details__fact" style={{ '--turn': 1 } as CSSProperties}>{roomCount ? `${roomCount} ${roomCount === 1 ? 'room' : 'rooms'}` : 'Rooms not added'}</li>
           </ul>
           {elsewhere.length > 0 && (
             <p className="building-details__elsewhere" data-testid="building-details-elsewhere-message">
@@ -100,6 +100,7 @@ export function BuildingDetails({ building, room, onClose }: BuildingDetailsProp
                   key={i}
                   type="button"
                   className={i === floor ? 'building-details__floor building-details__floor--selected' : 'building-details__floor'}
+                  style={{ '--turn': i } as CSSProperties}
                   aria-label={`Floor ${i + 1}`}
                   aria-pressed={i === floor}
                   data-testid={`building-details-floor-button-${i + 1}`}

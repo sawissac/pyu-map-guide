@@ -28,7 +28,9 @@ export function toggleSaved(id: string): boolean {
   return add
 }
 
-function subscribe(listener: () => void) {
+export const savedPlaces = () => saved
+
+export function subscribeToSaved(listener: () => void) {
   listeners.add(listener)
   return () => {
     listeners.delete(listener)
@@ -37,5 +39,5 @@ function subscribe(listener: () => void) {
 
 /** Ids of the places the visitor has saved, oldest first. */
 export function useSavedPlaces(): readonly string[] {
-  return useSyncExternalStore(subscribe, () => saved)
+  return useSyncExternalStore(subscribeToSaved, savedPlaces)
 }

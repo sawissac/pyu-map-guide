@@ -45,7 +45,8 @@ erDiagram
 | `map_points` | The 60 junctions (A1, B10 and so on) with their position, and one point for each building. |
 | `custom_routes` | A route set by an admin: from, to, both ways or not, on/off. |
 | `custom_route_stops` | The junctions that route passes, in order. |
-| `admins` | Who may edit. |
+| `admins` | Who may edit. `status` is `active` or `disabled`, and is changed only in Supabase itself. |
+| `private.hearts` | One row for each heart a visitor gave a building, by a random id their browser made up. Closed to everybody; the total is in `buildings.hearts`. |
 
 ### More than one code in a building
 
@@ -86,7 +87,7 @@ The database enforces this (row level security), not just the dashboard's screen
 
 ## Dashboard screens
 
-**Sign in.** Email and password. Someone who signs in but is not an admin sees "Not an admin" and a sign-out button. Behind the sign-in is a screenshot of the student map, one for the light theme and one for the dark, in `src/dashboard/pictures`. Signing out asks first, and says so when changes would be lost. While the campus loads, a skeleton stands in for the tabs, the map and the panel. It stays for at least 1.2 seconds, so that a quick answer does not make it flash, and fades into the dashboard.
+**Sign in.** Email and password. An admin whose `status` in Supabase is `disabled` cannot sign in, and one who is signed in is signed out within about 10 seconds. The database refuses their changes at once. Someone who signs in but is not an admin sees "Not an admin" and a sign-out button. Behind the sign-in is a screenshot of the student map, one for the light theme and one for the dark, in `src/dashboard/pictures`. Signing out asks first, and says so when changes would be lost. While the campus loads, a skeleton stands in for the tabs, the map and the panel. It stays for at least 1.2 seconds, so that a quick answer does not make it flash, and fades into the dashboard.
 
 **On a phone.** The tabs are along the bottom and the map fills the width. The panel is a sheet over it, at three heights: its title, half the screen, or nearly all of it. It is dragged or pressed at its grip. It makes way while a spot or the ends of a route are to be pressed on the map, and rises for typing. A phone on its side gets the desktop layout, made smaller.
 
@@ -100,7 +101,7 @@ The database enforces this (row level security), not just the dashboard's screen
 - A code that rooms elsewhere still use cannot be removed, and neither can its building. The dashboard lists those rooms, so they can be given another code first.
 
 **Routes.**
-- List of custom routes, each with from, to and on/off.
+- List of custom routes, each with from, to and a switch for on/off. Buildings and activities have the same switch in their lists.
 - Editor: choose from and to, then press the junctions to pass, in order, on a flat map. The line and its length show at once, beside the default route for comparison.
 - Between two chosen junctions the line follows the roads, so an admin only picks enough junctions to force the way.
 
@@ -154,7 +155,7 @@ All of these are in the app, most of them in `src/lib/campusData.ts`. "Today" be
 | Goes from A1 to B10 with no custom route | Shortest path, 625 m | Today |
 | Goes from A1 to B10 with a custom route | The admin's route. It also works from B10 to A1 if it is set both ways | SQL, app |
 | Picks a building that was added in the dashboard | A pin, and directions to it | SQL, app |
-| Opens Activity | What is on now or later, soonest first, under each building it is in | SQL, app |
+| Opens Activity | Every activity, whatever its date, under each building it is in. Dates are not shown | SQL, app |
 | Opens the map while Supabase is down | The last data that browser read, or else the data in the code | App |
 | Opens the map from another time zone | Times are campus times | Built, not tried |
 
@@ -208,7 +209,7 @@ All of these are in the app, most of them in `src/lib/campusData.ts`. "Today" be
 
 ## Assumed unless you say otherwise
 
-- A session leaves the student map once it is over.
+- An activity stays on the student map after its date, until it is hidden or deleted in the dashboard.
 - A building with several codes still has one name, one description and one pin. The codes do not have names of their own.
 - Deleting a building also deletes its rooms, its sessions and any custom route that starts or ends there. The activities stay. To only hide it, turn it off.
 - Every admin can do everything.
@@ -222,7 +223,8 @@ All of these are in the app, most of them in `src/lib/campusData.ts`. "Today" be
 - A custom route is used only for the exact pair it was made for. One from A1 to B10 does nothing for a student going from the PC building to the SR building, even if they pass A1 and B10. That pair needs its own.
 - A path cannot be closed for everybody. Each pair that uses it needs a custom route.
 - Swapping only the codes of two buildings, and nothing else, takes three saves, through a spare code, because no two may be the same at any moment.
-- A place that a student saved stays with the shape on the map, not with the building that was swapped away from it.
+- Hearts are counted once for each browser, without a sign-in. Somebody who clears their browser, or sets out to cheat, can give more.
+- A place that a student saved, and its hearts, stay with the shape on the map, not with the building that was swapped away from it.
 - When two admins edit the same thing, the last save wins. There is no history and no undo.
 - Students see changes when they next open the page or come back to its tab.
 - No password reset by email in this version. The owner deletes the user in Supabase, adds them again with a new password, and runs the SQL for adding an admin again.
@@ -230,4 +232,4 @@ All of these are in the app, most of them in `src/lib/campusData.ts`. "Today" be
 
 ## SQL
 
-The tables, access rules and functions are in `supabase/schema.sql`, and today's data in `supabase/seed.sql`. Saving and swapping buildings are in `supabase/buildings.sql`, to be run after the schema. New Supabase tables are closed to the API by default, so the grants at the end of the schema are needed.
+The tables, access rules and functions are in `supabase/schema.sql`, and today's data in `supabase/seed.sql`. Saving and swapping buildings are in `supabase/buildings.sql`, the hearts in `supabase/hearts.sql`, and turning admins off in `supabase/admins.sql`, to be run after the schema in that order. New Supabase tables are closed to the API by default, so the grants at the end of the schema are needed.

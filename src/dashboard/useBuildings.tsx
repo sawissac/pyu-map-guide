@@ -7,6 +7,7 @@ import { AddButton, Panel } from './components/Panel'
 import { isCustom } from './lib/campus'
 import { some } from './lib/some'
 import type { Tools, TabView } from './lib/tools'
+import { useShowing } from './lib/useShowing'
 
 const NEW = 'new'
 
@@ -23,6 +24,7 @@ export function useBuildings(tools: Tools, custom = false): TabView {
   const [spot, setSpot] = useState<MapPoint | null>(null)
   /** Goes up when another building is opened, so that its form starts anew. Saving a new one keeps the form. */
   const [turn, setTurn] = useState(0)
+  const showing = useShowing('buildings', tools)
   const building = campus.buildings.find((b) => b.id === openId) ?? null
   const listed = custom ? campus.buildings.filter(isCustom) : campus.buildings
   const waiting = listed.filter((b) => !b.at).length
@@ -48,7 +50,7 @@ export function useBuildings(tools: Tools, custom = false): TabView {
   return {
     map: {
       selectedIds: building ? [building.id] : [],
-      onPressBuilding: (b) => b.id !== openId && guard(() => select(b.id)),
+      onPressBuilding: (b) => b.id !== openId && !showing.isBusy(b) && guard(() => select(b.id)),
       onPlace: placing
         ? (at) => {
             setSpot(at)
@@ -102,6 +104,7 @@ export function useBuildings(tools: Tools, custom = false): TabView {
             <BuildingList
               buildings={listed}
               onPick={(b) => select(b.id)}
+              showing={showing}
               noteOf={(b) => [!b.at && 'Not on the map yet', b.floors && some(b.floors, 'floor'), b.rooms.length > 0 && some(b.rooms.length, 'room')].filter(Boolean).join(' · ') || b.detail}
             />
           )}

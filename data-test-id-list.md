@@ -30,6 +30,7 @@ One line per id: `<testid>` — Component / element.
 - `building-panel-list` — BuildingPanel / list container
 - `building-panel-item-<building id>` — BuildingPanel / building button
 - `building-panel-save-button-<building id>` — BuildingPanel / heart that saves a place
+- `building-panel-heart-count-<building id>` — BuildingPanel / how many visitors gave it a heart
 
 ## RoutePanel
 - `route-panel-open-button` — App / button that opens and closes directions
@@ -188,6 +189,7 @@ Ids come from the caller.
 - `building-list-item-<slug>` — BuildingList
 - `building-list-list` — BuildingList
 - `building-list-search-input` — BuildingList
+- `building-list-shown-switch-<slug>` — BuildingList / shows the building to students, or hides it
 
 ## CampusMap (dashboard)
 - `campus-map-building-item-<slug>` — CampusMap
@@ -237,6 +239,7 @@ Ids come from the caller.
 ## SignIn (dashboard)
 - `sign-in-change-button` — SignIn
 - `sign-in-content` — SignIn
+- `sign-in-closed-message` — SignIn / says that the account was turned off
 - `sign-in-email-input` — SignIn
 - `sign-in-map-link` — SignIn
 - `sign-in-password-input` — SignIn
@@ -251,6 +254,7 @@ Ids come from the caller.
 - `activity-building-list` — useActivity
 - `activity-building-…` — the shared part inside adds its own ending
 - `activity-panel-item-<id>` — useActivity
+- `activity-panel-shown-switch-<id>` — useActivity / shows the activity to students, or hides it
 - `activity-panel-list` — useActivity
 - `activity-panel-…` — the shared part inside adds its own ending
 
@@ -275,5 +279,6 @@ Ids come from the caller.
 - `routes-panel-add-button` — useRoutes
 - `routes-panel-empty-message` — useRoutes
 - `routes-panel-item-<id>` — useRoutes
+- `routes-panel-shown-switch-<id>` — useRoutes / shows the route to students, or hides it
 - `routes-panel-list` — useRoutes
 - `routes-panel-…` — the shared part inside adds its own ending

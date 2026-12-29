@@ -25,10 +25,12 @@ export type CampusData = {
   details: Record<string, BuildingDetail>
   activities: Activity[]
   routes: SpecialRoute[]
+  /** How many visitors gave each a heart. Left out when that is not known. */
+  hearts?: Record<string, number>
 }
 
 type Rows = {
-  buildings: { id: string; slug: string; name: string; detail: string; local_name: string | null; about: string | null; use: LandmarkUse; floors: number | null; icon?: string | null }[]
+  buildings: { id: string; slug: string; name: string; detail: string; local_name: string | null; about: string | null; use: LandmarkUse; floors: number | null; icon?: string | null; hearts?: number }[]
   building_codes: { id: string; building_id: string; code: string; position: number }[]
   rooms: { id: string; building_id: string; code_id: string | null; floor: number; number: string; purpose: string | null }[]
   activities: { id: string; name: string; description: string }[]
@@ -111,9 +113,17 @@ function compose(rows: Rows, now = Date.now()): CampusData {
     }
   }
 
+  // All of them, whatever their date: first what is still to come, soonest first, then what was, latest first.
+  const listed = new Set<string>()
   const activities = rows.activity_sessions
-    .filter((s) => endOf(s) > now)
-    .sort((a, b) => `${a.on_date} ${a.start_time ?? ''}`.localeCompare(`${b.on_date} ${b.start_time ?? ''}`))
+    .map((session) => ({ session, end: endOf(session) }))
+    .sort((a, b) => Number(b.end > now) - Number(a.end > now) || (a.end > now ? a.end - b.end : b.end - a.end))
+    .map(({ session }) => session)
+    // No dates are shown, so the same hours in the same room are said once.
+    .filter((s) => {
+      const key = [s.activity_id, s.building_id, s.room_id, s.start_time, s.end_time].join(' ')
+      return !listed.has(key) && listed.add(key)
+    })
     .flatMap((s): Activity[] => {
       const activity = rows.activities.find((a) => a.id === s.activity_id)
       const landmarkId = slugOf.get(s.building_id)
@@ -125,7 +135,6 @@ function compose(rows: Rows, now = Date.now()): CampusData {
           name: activity.name,
           detail: activity.description,
           room: room && nameOf(room),
-          date: s.on_date,
           hours: s.start_time ? { from: hourOf(s.start_time), to: s.end_time ? hourOf(s.end_time) : undefined } : undefined,
           landmarkId,
         },
@@ -149,7 +158,9 @@ function compose(rows: Rows, now = Date.now()): CampusData {
     // With a point gone from the map the walk would not be the one that was chosen.
     return from && to && via.length > 0 && via.every((id) => id !== undefined) ? [{ from, to, via, bothWays: r.both_ways }] : []
   })
-  return { landmarks: [...buildings, ...places], buildings, places, details, activities, routes }
+  // A database that is not updated yet has no such column.
+  const hearts = rows.buildings.every((b) => b.hearts !== undefined) ? Object.fromEntries(rows.buildings.map((b) => [b.slug, b.hearts ?? 0])) : undefined
+  return { landmarks: [...buildings, ...places], buildings, places, details, activities, routes, hearts }
 }
 
 const STORE_KEY = 'campus-map-data-1'
@@ -161,10 +172,10 @@ const PAGE = 1000
 /** Coming back to the page reads again, but not more often than this. */
 const REST = 10_000
 
-async function read<T extends keyof Rows>(table: T, columns: string, order = 'id', filter = ''): Promise<Rows[T]> {
+async function read<T extends keyof Rows>(table: T, columns: string, order = 'id'): Promise<Rows[T]> {
   const all: unknown[] = []
   for (;;) {
-    const answer = await fetch(`${URL_BASE}/rest/v1/${table}?select=${columns}&order=${order}&limit=${PAGE}&offset=${all.length}${filter}`, {
+    const answer = await fetch(`${URL_BASE}/rest/v1/${table}?select=${columns}&order=${order}&limit=${PAGE}&offset=${all.length}`, {
       headers: { apikey: KEY ?? '' },
       signal: AbortSignal.timeout(12_000),
     })
@@ -176,15 +187,13 @@ async function read<T extends keyof Rows>(table: T, columns: string, order = 'id
 }
 
 async function readAll(): Promise<Rows> {
-  // One from yesterday can run on past midnight.
-  const yesterday = new Date(Date.now() + 7 * 3_600_000 - 86_400_000).toISOString().slice(0, 10)
   const [buildings, building_codes, rooms, activities, activity_sessions, map_points, custom_routes, custom_route_stops] = await Promise.all([
     // All of it, as asking for a column that a database not yet updated lacks would fail.
     read('buildings', '*'),
     read('building_codes', 'id,building_id,code,position'),
     read('rooms', 'id,building_id,code_id,floor,number,purpose'),
     read('activities', 'id,name,description'),
-    read('activity_sessions', 'id,activity_id,building_id,room_id,on_date,start_time,end_time', 'id', `&on_date=gte.${yesterday}`),
+    read('activity_sessions', 'id,activity_id,building_id,room_id,on_date,start_time,end_time'),
     read('map_points', 'id,building_id,x,y'),
     read('custom_routes', 'id,from_point_id,to_point_id,both_ways'),
     read('custom_route_stops', 'route_id,position,point_id', 'route_id,position'),
@@ -236,14 +245,14 @@ document.addEventListener('visibilitychange', () => {
 
 export const campusData = () => current
 
-function subscribe(listener: () => void) {
+export function subscribeToCampus(listener: () => void) {
   listeners.add(listener)
   return () => {
     listeners.delete(listener)
   }
 }
 
-export const useCampusData = () => useSyncExternalStore(subscribe, campusData)
+export const useCampusData = () => useSyncExternalStore(subscribeToCampus, campusData)
 
 /** The walk to show between two ends: the one an admin chose for them, or else the shortest. */
 export function walkBetween({ landmarks, routes }: CampusData, from: string, to: string): Route | null {

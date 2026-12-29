@@ -54,7 +54,7 @@ export function Dashboard() {
   if (access.state === 'out') {
     return (
       <Gate>
-        <SignIn />
+        <SignIn closed={access.closed} />
       </Gate>
     )
   }

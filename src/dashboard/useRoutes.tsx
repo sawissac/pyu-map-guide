@@ -6,11 +6,13 @@ import { Field } from './components/Field'
 import { AddButton, Panel, PanelPart } from './components/Panel'
 import { RemoveButton } from './components/RemoveButton'
 import { SaveButton } from './components/SaveButton'
+import { Switch } from './components/Switch'
 import { Tick } from './components/Tick'
 import { deleteRoute, saveRoute, type RouteDraft } from './lib/api'
 import type { Campus, CustomRoute, Place } from './lib/campus'
 import type { Tools, TabView } from './lib/tools'
 import { useSaving } from './lib/useSaving'
+import { useShowing } from './lib/useShowing'
 import './useRoutes.css'
 
 const EMPTY: RouteDraft = { id: null, from: null, to: null, stops: [], both_ways: true, note: '', is_active: true }
@@ -32,6 +34,7 @@ export function useRoutes(tools: Tools): TabView {
   const [draft, setDraft] = useState<RouteDraft | null>(null)
   const [first, setFirst] = useState<RouteDraft>(EMPTY)
   const { state, problem, fault, run, fail, clear } = useSaving()
+  const showing = useShowing('custom_routes', tools)
 
   const dirty = draft !== null && JSON.stringify(draft) !== JSON.stringify(first)
   useEffect(() => {
@@ -230,14 +233,21 @@ export function useRoutes(tools: Tools): TabView {
               const [a, b] = [placeIn(campus, route.from_point_id), placeIn(campus, route.to_point_id)]
               return (
                 <li key={route.id} className="use-routes__row" style={{ '--turn': Math.min(i, 12) } as CSSProperties}>
-                  <button type="button" className={route.is_active ? 'use-routes__open' : 'use-routes__open use-routes__open--off'} data-testid={`routes-panel-item-${route.id}`} onClick={() => open(draftOf(route))}>
+                  <button type="button" disabled={showing.isBusy(route)} className={showing.isOn(route) ? 'use-routes__open' : 'use-routes__open use-routes__open--off'} data-testid={`routes-panel-item-${route.id}`} onClick={() => open(draftOf(route))}>
                     <span className="use-routes__pair">
                       {a?.label ?? '?'}
                       {route.both_ways ? <IconArrowsExchange className="use-routes__icon" stroke={2} aria-label="and back to" /> : <IconArrowDown className="use-routes__icon use-routes__icon--onward" stroke={2} aria-label="to" />}
                       {b?.label ?? '?'}
                     </span>
-                    <span className="use-routes__via">{route.is_active ? `Past ${route.stops.flatMap((id) => placeIn(campus, id)?.label ?? []).join(', ')}` : 'Hidden from students'}</span>
+                    <span className="use-routes__via">{showing.isOn(route) ? `Past ${route.stops.flatMap((id) => placeIn(campus, id)?.label ?? []).join(', ')}` : 'Hidden from students'}</span>
                   </button>
+                  <Switch
+                    label={`Show the route from ${a?.label ?? '?'} to ${b?.label ?? '?'} to students`}
+                    on={showing.isOn(route)}
+                    busy={showing.isBusy(route)}
+                    onChange={(on) => void showing.turn(route, on, `the route from ${a?.label ?? '?'} to ${b?.label ?? '?'}`)}
+                    data-testid={`routes-panel-shown-switch-${route.id}`}
+                  />
                 </li>
               )
             })}

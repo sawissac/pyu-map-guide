@@ -1,7 +1,7 @@
 import { IconCalendarEvent, IconClock, IconDoor, IconSearch, IconX } from '@tabler/icons-react'
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import type { Activity } from '../data/activities'
-import { formatDate, formatHours } from '../lib/campusClock'
+import { formatHours } from '../lib/campusClock'
 import { useCampusData } from '../lib/campusData'
 import './ActivityPanel.css'
 
@@ -13,20 +13,20 @@ type ActivityPanelProps = {
   onClose: () => void
 }
 
-/** How many later dates of an activity are written out. */
-const MOST_DATES = 3
+/** How many other times of an activity are written out. */
+const MOST_TIMES = 3
 
-/** Puts the times of one activity together: the next one, and the dates after it. */
-function byName(activities: Activity[]): { activity: Activity; later: Activity[] }[] {
+/** Puts the times of one activity together: the first one, and its other hours and rooms. */
+function byName(activities: Activity[]): { activity: Activity; others: Activity[] }[] {
   const groups = new Map<string, Activity[]>()
   for (const activity of activities) groups.set(activity.name, [...(groups.get(activity.name) ?? []), activity])
-  return [...groups.values()].map(([activity, ...later]) => ({ activity, later }))
+  return [...groups.values()].map(([activity, ...others]) => ({ activity, others }))
 }
 
-const laterText = (later: Activity[]) => {
-  const dates = later.slice(0, MOST_DATES).map((a) => formatDate(a.date ?? '') + (a.room !== later[0].room && a.room ? ` in ${a.room}` : ''))
-  const left = later.length - dates.length
-  return `Also ${dates.join('; ')}${left > 0 ? `; and ${left} more` : ''}`
+const othersText = (others: Activity[]) => {
+  const times = others.slice(0, MOST_TIMES).map((a) => `${a.hours ? formatHours(a.hours) : 'All day'}${a.room ? ` in ${a.room}` : ''}`)
+  const left = others.length - times.length
+  return `Also ${times.join('; ')}${left > 0 ? `; and ${left} more` : ''}`
 }
 
 /** Sidebar with what goes on around the campus. Fills the box its parent gives it. */
@@ -95,14 +95,14 @@ export function ActivityPanel({ selectedId, onSelect, open, onClose }: ActivityP
       <div className="activity-panel__list" data-testid="activity-panel-list">
         {found.length === 0 && (
           <p className="activity-panel__empty" data-testid="activity-panel-empty-message">
-            {busy.length === 0 ? 'Nothing is coming up at the moment.' : `Nothing matches “${query.trim()}”.`}
+            {busy.length === 0 ? 'There are no activities yet.' : `Nothing matches “${query.trim()}”.`}
           </p>
         )}
         {found.map(({ place, activities }) => (
           <section key={place.id} className="activity-panel__section">
             <h3 className="activity-panel__section-title">{[...(place.codes ?? []), place.detail].join(' · ')}</h3>
             <ul className="activity-panel__items">
-              {byName(activities).map(({ activity, later }, order) => {
+              {byName(activities).map(({ activity, others }, order) => {
                 const selected = activity.id === selectedId
                 return (
                   <li
@@ -129,19 +129,13 @@ export function ActivityPanel({ selectedId, onSelect, open, onClose }: ActivityP
                             Room {activity.room}
                           </span>
                         )}
-                        {activity.date && (
-                          <span className="activity-panel__when">
-                            <IconCalendarEvent className="activity-panel__when-icon" stroke={2} aria-hidden="true" />
-                            {formatDate(activity.date)}
-                          </span>
-                        )}
                         {activity.hours && (
                           <span className="activity-panel__when">
                             <IconClock className="activity-panel__when-icon" stroke={2} aria-hidden="true" />
                             {formatHours(activity.hours)}
                           </span>
                         )}
-                        {later.length > 0 && <span className="activity-panel__later">{laterText(later)}</span>}
+                        {others.length > 0 && <span className="activity-panel__others">{othersText(others)}</span>}
                       </span>
                     </button>
                   </li>

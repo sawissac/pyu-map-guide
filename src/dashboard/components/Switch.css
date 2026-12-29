@@ -1,0 +1,84 @@
+/* Larger than what is seen, for fingers. */
+.switch {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 3.75rem;
+  height: 2.75rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 1.375rem;
+  background: none;
+  cursor: pointer;
+}
+
+.switch__track {
+  box-sizing: border-box;
+  width: 2.75rem;
+  height: 1.625rem;
+  padding: 0.1875rem;
+  border-radius: 0.8125rem;
+  background: var(--ink-soft);
+  transition: background-color 0.3s;
+}
+
+.switch--on .switch__track {
+  background: var(--amber);
+}
+
+.switch__knob {
+  display: block;
+  width: 1.25rem;
+  height: 1.25rem;
+  border-radius: 0.625rem;
+  background: var(--paper);
+  transition:
+    transform 0.4s var(--spring),
+    width 0.25s var(--settle);
+}
+
+.switch--on .switch__knob {
+  background: var(--on-amber);
+  transform: translateX(1.125rem);
+}
+
+/* Stretches under the finger. */
+.switch:active .switch__knob {
+  width: 1.5rem;
+}
+
+.switch--on:active .switch__knob {
+  transform: translateX(0.875rem);
+}
+
+.switch--busy {
+  cursor: progress;
+}
+
+.switch--busy .switch__knob {
+  animation: switch-wait 0.7s ease-in-out infinite alternate;
+}
+
+@keyframes switch-wait {
+  to {
+    opacity: 0.45;
+  }
+}
+
+.switch:focus-visible {
+  outline: 2px solid var(--amber);
+  outline-offset: -2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .switch__track,
+  .switch__knob {
+    transition: none;
+  }
+
+  .switch--busy .switch__knob {
+    animation: none;
+    opacity: 0.6;
+  }
+}

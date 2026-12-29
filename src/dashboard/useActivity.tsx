@@ -5,9 +5,11 @@ import { BuildingList } from './components/BuildingList'
 import { Count } from './components/Count'
 import { AddButton, Panel, PanelPart } from './components/Panel'
 import { Picker } from './components/Picker'
+import { Switch } from './components/Switch'
 import { roomName, type Activity, type Session } from './lib/campus'
 import { timeText, today } from './lib/times'
 import type { Tools, TabView } from './lib/tools'
+import { useShowing } from './lib/useShowing'
 import './useActivity.css'
 
 const NEW = 'new'
@@ -18,16 +20,22 @@ export function useActivity(tools: Tools): TabView {
   const [buildingId, setBuildingId] = useState<string | null>(null)
   /** The activity that is open, or `new`. `fresh` gives it a time in the building right away. */
   const [open, setOpen] = useState<{ id: string; fresh: boolean; turn: number } | null>(null)
+  const showing = useShowing('activities', tools)
   const building = campus.buildings.find((b) => b.id === buildingId) ?? null
   const activity = campus.activities.find((a) => a.id === open?.id) ?? null
 
   const now = today()
-  const coming = campus.activities.flatMap((a) => a.sessions.filter((s) => s.on_date >= now).map((session) => ({ activity: a, session }))).sort((a, b) => a.session.on_date.localeCompare(b.session.on_date))
+  /** How many activities each building has, whatever their dates. */
   const counts = new Map<string, number>()
-  for (const { session } of coming) counts.set(session.building_id, (counts.get(session.building_id) ?? 0) + 1)
+  for (const a of campus.activities) for (const id of new Set(a.sessions.map((s) => s.building_id))) counts.set(id, (counts.get(id) ?? 0) + 1)
+  /** The times still to come, or all of them once it is over. */
+  const timesOf = (sessions: Session[]) => {
+    const next = sessions.filter((s) => s.on_date >= now)
+    return next.length > 0 ? next : sessions
+  }
 
   const here = campus.activities.filter((a) => a.sessions.some((s) => s.building_id === buildingId))
-  const elsewhere = campus.activities.filter((a) => !here.includes(a))
+  const elsewhere = campus.activities.filter((a) => !here.includes(a) && !showing.isBusy(a))
   const roomOf = (session: Session) => {
     const room = campus.rooms.find((r) => r.id === session.room_id)
     return room ? roomName(room, campus.codes) : null
@@ -48,7 +56,8 @@ export function useActivity(tools: Tools): TabView {
     <li key={a.id} className="use-activity__card" style={{ '--turn': i } as CSSProperties}>
       <button
         type="button"
-        className={a.is_active ? 'use-activity__open' : 'use-activity__open use-activity__open--off'}
+        disabled={showing.isBusy(a)}
+        className={showing.isOn(a) ? 'use-activity__open' : 'use-activity__open use-activity__open--off'}
         data-testid={`activity-panel-item-${a.id}`}
         onClick={() => {
           if (!building && sessions[0]) select(sessions[0].building_id)
@@ -58,7 +67,7 @@ export function useActivity(tools: Tools): TabView {
         <span className="use-activity__text">
           <span className="use-activity__name">{a.name}</span>
           <span className="use-activity__when">
-            {!a.is_active
+            {!showing.isOn(a)
               ? 'Hidden from students'
               : sessions[0]
                 ? [timeText(sessions[0].start_time, sessions[0].end_time), roomOf(sessions[0]), sessions.length > 1 && `${sessions.length} times`].filter(Boolean).join(' · ')
@@ -67,6 +76,7 @@ export function useActivity(tools: Tools): TabView {
         </span>
         <IconChevronRight className="use-activity__arrow" stroke={2} aria-hidden="true" />
       </button>
+      <Switch label={`Show ${a.name} to students`} on={showing.isOn(a)} busy={showing.isBusy(a)} onChange={(on) => void showing.turn(a, on, a.name)} data-testid={`activity-panel-shown-switch-${a.id}`} />
     </li>
   )
 
@@ -94,11 +104,7 @@ export function useActivity(tools: Tools): TabView {
             </p>
           ) : (
             <ul className="use-activity__rows" data-testid="activity-building-list">
-              {here.map((a, i) => {
-                const sessions = a.sessions.filter((s) => s.building_id === building.id)
-                const next = sessions.filter((s) => s.on_date >= now)
-                return card(a, next.length > 0 ? next : sessions, i)
-              })}
+              {here.map((a, i) => card(a, timesOf(a.sessions.filter((s) => s.building_id === building.id)), i))}
             </ul>
           )}
           {elsewhere.length > 0 && (
@@ -109,14 +115,14 @@ export function useActivity(tools: Tools): TabView {
         </Panel>
       )
     }
-    const next = campus.activities.map((a) => ({ a, sessions: a.sessions.filter((s) => s.on_date >= now) })).filter(({ sessions }) => sessions.length > 0)
+    const placed = campus.activities.filter((a) => a.sessions.length > 0).sort((a, b) => a.name.localeCompare(b.name))
     const homeless = campus.activities.filter((a) => a.sessions.length === 0)
     return (
       <Panel title="Activity" note="Press the building where it goes on." testId="activity-panel">
-        {next.length > 0 && (
-          <PanelPart title="Coming up" note={<Count value={next.length} />}>
+        {placed.length > 0 && (
+          <PanelPart title="Activities" note={<Count value={placed.length} />}>
             <ul className="use-activity__rows" data-testid="activity-panel-list">
-              {next.sort((x, y) => x.sessions[0].on_date.localeCompare(y.sessions[0].on_date)).map(({ a, sessions }, i) => card(a, sessions, i))}
+              {placed.map((a, i) => card(a, timesOf(a.sessions), i))}
             </ul>
           </PanelPart>
         )}
@@ -126,7 +132,7 @@ export function useActivity(tools: Tools): TabView {
           </p>
         )}
         <PanelPart title="Buildings">
-          <BuildingList buildings={campus.buildings} onPick={(b) => select(b.id)} noteOf={(b) => (counts.get(b.id) ? `${counts.get(b.id)} coming up` : 'Nothing coming up')} />
+          <BuildingList buildings={campus.buildings} onPick={(b) => select(b.id)} noteOf={(b) => (counts.get(b.id) === 1 ? '1 activity' : counts.get(b.id) ? `${counts.get(b.id)} activities` : 'No activities')} />
         </PanelPart>
       </Panel>
     )
