@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { CAR_PARKS, COURTS, TRACK, type CarPark, type Court } from '../data/campus'
+import { LANES_3D } from '../data/lanes'
 import { ROADS } from '../data/roads'
 import type { MapPoint } from '../data/types'
 import { sampleGround } from './groundField'
@@ -108,7 +109,7 @@ function drawCarPark(ctx: CanvasRenderingContext2D, { lot, bays }: (typeof BAYS)
   ctx.globalCompositeOperation = 'destination-out'
   ctx.lineCap = 'round'
   ctx.lineJoin = 'round'
-  for (const road of ROADS) {
+  for (const road of [...ROADS, ...LANES_3D]) {
     trace(ctx, road.points)
     ctx.lineWidth = road.width + 4
     ctx.stroke()

@@ -58,6 +58,7 @@ The directions panel switches between the model and a 2D map. The 2D map is the 
 - **Building details:** pick a building and press Details over it: description, floors, the rooms of each floor, with a search by room number. Add to it in `src/data/buildingDetails.ts`. The Pentecost Building's rooms there are a made-up sample.
 - **Add an activity:** add it to `ACTIVITIES` in `src/data/activities.ts`, It is listed in the Activity sidebar under its building, with its room, date and hours. Pressing it there flies to its building and leaves its marker alone on the map, with an Activity chip on top, while the sidebar is open.
 - **Search:** the Buildings sidebar finds places by name, code or description.
+- **Road models:** in 3D each road has a tarred top, kerbs and painted lines (`src/lib/roadModels.ts`). Small lanes, parking aisles and footpaths in `src/data/lanes.ts` show in 3D only: the 2D map and the directions leave them out.
 - **Road curves:** `src/lib/smoothRoads.ts` rounds the bends of the traced roads.
 - **Bridges:** `src/lib/bridges.ts` puts a bridge wherever a road or footpath in `roads.ts` crosses water: stone under roads, wood under footpaths.
 - **Change the chapel:** it has a model of its own, `src/lib/chapel.ts`, made after photographs. `CHAPEL` in `src/data/campus.ts` sets where it stands, how big it is and where its entrance points.

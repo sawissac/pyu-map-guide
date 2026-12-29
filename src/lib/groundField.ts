@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { CAR_PARKS, COURTS, PONDS, TRACK } from '../data/campus'
+import { LANES_3D } from '../data/lanes'
 import { ROADS, WATERWAYS } from '../data/roads'
 import type { MapPoint } from '../data/types'
 import { BUILDINGS } from './plainBuildings'
@@ -84,7 +85,7 @@ const intoField = (channel: number) => (index: number, d: number) => {
   if (d < field[slot]) field[slot] = d
 }
 
-for (const road of ROADS) {
+for (const road of [...ROADS, ...LANES_3D]) {
   bakeLine(road.points, road.width, intoField(road.kind === 'service' || road.kind === 'path' ? LANE : ROAD))
 }
 for (const water of WATERWAYS) bakeLine(water.points, water.width, intoField(WATER))

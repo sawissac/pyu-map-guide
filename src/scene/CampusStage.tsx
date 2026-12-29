@@ -31,6 +31,7 @@ import { Desk } from './Desk'
 import { Fences } from './Fences'
 import { Birds } from './Birds'
 import { Bridges } from './Bridges'
+import { Roads } from './Roads'
 import { Flagpole } from './Flagpole'
 import { Garden } from './Garden'
 import { Ground } from './Ground'
@@ -168,6 +169,7 @@ export default function CampusStage({
       {pathsPressable && <PathPressArea onPress={onPressBuilding} onHover={onHoverBuilding} />}
       <Scenery hidden={flat}>
         <GroundPaint />
+        <Roads />
         <SportField />
         <Stores />
         <Meadow culler={culler} />
