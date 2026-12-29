@@ -241,6 +241,12 @@
   color: var(--amber);
 }
 
+.activity-panel__later {
+  margin-top: 0.125rem;
+  font-size: 0.8125rem;
+  line-height: 1.5;
+}
+
 .activity-panel__item--selected .activity-panel__detail {
   color: inherit;
   opacity: 0.82;

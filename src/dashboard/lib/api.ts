@@ -1,0 +1,140 @@
+import type { LandmarkUse } from '../../data/campus'
+import type { MapPoint } from '../../data/types'
+import { joined, type Campus, type Rows } from './campus'
+import { database } from './supabase'
+
+/** Supabase gives this many rows at a time unless told otherwise. */
+const PAGE = 1000
+
+type Problem = { code?: string; message: string }
+
+/** What went wrong, in words for the person at the screen. */
+function said({ code, message }: Problem): string {
+  if (message.includes('building_codes_code_key')) return 'Another building already has that code.'
+  if (message.includes('rooms_code_id_number_key') || message.includes('rooms_building_id_number')) return 'That room number is already there.'
+  if (message.includes('custom_routes_from_point_id_to_point_id')) return 'There is already a route between these two.'
+  if (message.includes('rooms_code_id_fkey')) return 'Rooms still use this code. Give them another one first.'
+  if (code === 'PGRST202' || message.includes('needs a position')) return 'The database does not know this yet. Run supabase/buildings.sql in the Supabase SQL editor.'
+  if (code === '42501' || message.includes('may not change it')) return 'Your account may not change this.'
+  if (/fetch|network|load failed/i.test(message)) return 'The database cannot be reached. Check your connection and try again.'
+  return message
+}
+
+function check<T>({ data, error }: { data: T; error: Problem | null }): T {
+  if (error) throw new Error(said(error))
+  return data
+}
+
+async function readAll<T>(table: string, order: string[]): Promise<T[]> {
+  const all: T[] = []
+  for (;;) {
+    let query = database().from(table).select('*')
+    for (const column of order) query = query.order(column)
+    const page = (check(await query.range(all.length, all.length + PAGE - 1)) ?? []) as T[]
+    all.push(...page)
+    if (page.length < PAGE) return all
+  }
+}
+
+export async function loadCampus(): Promise<Campus> {
+  const [buildings, codes, rooms, activities, sessions, points, routes, stops] = await Promise.all([
+    readAll<Rows['buildings'][number]>('buildings', ['id']),
+    readAll<Rows['codes'][number]>('building_codes', ['id']),
+    readAll<Rows['rooms'][number]>('rooms', ['id']),
+    readAll<Rows['activities'][number]>('activities', ['id']),
+    readAll<Rows['sessions'][number]>('activity_sessions', ['id']),
+    readAll<Rows['points'][number]>('map_points', ['id']),
+    readAll<Rows['routes'][number]>('custom_routes', ['id']),
+    readAll<Rows['stops'][number]>('custom_route_stops', ['route_id', 'position']),
+  ])
+  return joined({ buildings, codes, rooms, activities, sessions, points, routes, stops })
+}
+
+/** Row level security answers a refused delete with no rows, not with an error. */
+async function remove(table: string, id: string) {
+  const gone = check(await database().from(table).delete().eq('id', id).select('id'))
+  if (!gone?.length) throw new Error('Your account may not delete this, or it is already gone.')
+}
+
+export type BuildingDraft = {
+  id: string | null
+  name: string
+  codes: { id?: string; code: string }[]
+  detail: string
+  local_name: string
+  about: string
+  use: LandmarkUse
+  floors: number | null
+  is_active: boolean
+  /** Set when a spot was pressed. Without one a new building is on no map yet. */
+  at: MapPoint | null
+}
+
+export async function saveBuilding(draft: BuildingDraft): Promise<string> {
+  return check(
+    await database().rpc('save_building', {
+      p_id: draft.id,
+      p_name: draft.name.trim(),
+      p_codes: draft.codes,
+      p_detail: draft.detail.trim(),
+      p_local_name: draft.local_name.trim() || null,
+      p_about: draft.about.trim() || null,
+      p_use: draft.use,
+      p_floors: draft.floors,
+      p_is_active: draft.is_active,
+      p_x: draft.at && Math.round(draft.at[0] * 100) / 100,
+      p_y: draft.at && Math.round(draft.at[1] * 100) / 100,
+    }),
+  ) as string
+}
+/** Two buildings trade places, with all that is said about them. */
+export async function swapBuildings(one: string, other: string) {
+  check(await database().rpc('swap_buildings', { p_one: one, p_other: other }))
+}
+/** Moves the codes, rooms and sessions of `from` into `into`, and hides `from`. */
+export async function combineBuildings(into: string, from: string) {
+  check(await database().rpc('combine_buildings', { p_into: into, p_from: from }))
+}
+export const deleteBuilding = (id: string) => remove('buildings', id)
+
+export type RoomDraft = { id: string | null; building_id: string; code_id: string | null; floor: number; number: string; purpose: string }
+
+export async function saveRoom({ id, ...room }: RoomDraft) {
+  const row = { ...room, number: room.number.trim(), purpose: room.purpose.trim() || null }
+  const table = database().from('rooms')
+  const saved = check(await (id ? table.update(row).eq('id', id) : table.insert(row)).select('id'))
+  if (!saved?.length) throw new Error('Your account may not change this.')
+}
+export const deleteRoom = (id: string) => remove('rooms', id)
+
+export type RouteDraft = { id: string | null; from: string | null; to: string | null; stops: string[]; both_ways: boolean; note: string; is_active: boolean }
+
+export async function saveRoute(draft: RouteDraft): Promise<string> {
+  return check(
+    await database().rpc('save_custom_route', {
+      p_id: draft.id,
+      p_from: draft.from,
+      p_to: draft.to,
+      p_stops: draft.stops,
+      p_both_ways: draft.both_ways,
+      p_note: draft.note.trim() || null,
+      p_is_active: draft.is_active,
+    }),
+  ) as string
+}
+export const deleteRoute = (id: string) => remove('custom_routes', id)
+
+export type SessionDraft = { id?: string; building_id: string; room_id: string | null; on_date: string; start_time: string | null; end_time: string | null }
+
+export async function saveActivity(activity: { id: string | null; name: string; description: string; is_active: boolean; sessions: SessionDraft[] }): Promise<string> {
+  return check(
+    await database().rpc('save_activity', {
+      p_id: activity.id,
+      p_name: activity.name.trim(),
+      p_description: activity.description.trim(),
+      p_is_active: activity.is_active,
+      p_sessions: activity.sessions,
+    }),
+  ) as string
+}
+export const deleteActivity = (id: string) => remove('activities', id)

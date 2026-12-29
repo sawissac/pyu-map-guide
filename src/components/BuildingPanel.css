@@ -256,6 +256,8 @@
 }
 
 .building-panel__item {
+  --rim: var(--paper);
+
   display: flex;
   align-items: center;
   border-radius: 1rem;
@@ -263,11 +265,15 @@
 }
 
 .building-panel__item:hover {
+  --rim: var(--mist);
+
   background: var(--mist);
 }
 
 .building-panel__item--selected,
 .building-panel__item--selected:hover {
+  --rim: var(--ink);
+
   background: var(--ink);
   color: var(--paper);
 }
@@ -315,6 +321,15 @@
 
 .building-panel__button:hover .building-panel__badge {
   transform: scale(1.08) rotate(-3deg);
+}
+
+/* Several codes, in the roof's own colour too. Two take no more room than a badge, so that the names stay in line. */
+.building-panel__codes {
+  --tint-share: 55%;
+
+  flex: none;
+  margin: 0 -0.325rem;
+  font-size: 0.7rem;
 }
 
 .building-panel__badge-icon {
@@ -492,6 +507,10 @@
     font-size: 0.875rem;
   }
 
+  .building-panel__codes {
+    margin: 0 -0.45rem;
+  }
+
   /* Folded, only the picked building is left of the list. */
   .building-panel--folded .building-panel__list {
     flex: none;
@@ -507,6 +526,8 @@
 
   .building-panel--folded .building-panel__item--selected,
   .building-panel--folded .building-panel__item--selected:hover {
+    --rim: var(--mist);
+
     display: flex;
     background: var(--mist);
     color: var(--ink);

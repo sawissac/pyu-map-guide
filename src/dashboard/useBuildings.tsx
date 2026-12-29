@@ -1,0 +1,93 @@
+import { useState } from 'react'
+import type { MapPoint } from '../data/types'
+import { BuildingEditor } from './components/BuildingEditor'
+import { BuildingList } from './components/BuildingList'
+import { Count } from './components/Count'
+import { AddButton, Panel } from './components/Panel'
+import { some } from './lib/some'
+import type { Tools, TabView } from './lib/tools'
+
+const NEW = 'new'
+
+/** The Buildings tab: press a building to change it, or add one with the form alone. A spot on the map can come later. */
+export function useBuildings(tools: Tools): TabView {
+  const { campus, guard, show } = tools
+  /** The one that is open, or `new`. */
+  const [openId, setOpenId] = useState<string | null>(null)
+  /** Whether a press on the map puts the open building there. */
+  const [placing, setPlacing] = useState(false)
+  const [spot, setSpot] = useState<MapPoint | null>(null)
+  /** Goes up when another building is opened, so that its form starts anew. Saving a new one keeps the form. */
+  const [turn, setTurn] = useState(0)
+  const building = campus.buildings.find((b) => b.id === openId) ?? null
+
+  const discard = () => {
+    setOpenId(null)
+    setPlacing(false)
+    setSpot(null)
+  }
+  const add = () => {
+    setOpenId(NEW)
+    setTurn((n) => n + 1)
+  }
+  const select = (id: string) => {
+    const goal = campus.buildings.find((b) => b.id === id)
+    setPlacing(false)
+    setSpot(null)
+    setOpenId(id)
+    setTurn((n) => n + 1)
+    if (goal?.at) show([goal.at])
+  }
+
+  return {
+    map: {
+      selectedIds: building ? [building.id] : [],
+      onPressBuilding: (b) => b.id !== openId && guard(() => select(b.id)),
+      onPlace: placing
+        ? (at) => {
+            setSpot(at)
+            setPlacing(false)
+          }
+        : undefined,
+      pin: spot,
+    },
+    discard,
+    select,
+    panel:
+      openId !== null && (building || openId === NEW) ? (
+        <BuildingEditor
+          key={turn}
+          tools={tools}
+          building={building}
+          spot={spot}
+          // A shape on the map cannot be moved from here, so its name should not be either.
+          onMove={building && building.shapes.length > 0 ? undefined : () => setPlacing((was) => !was)}
+          placing={placing}
+          onBack={() => guard(discard)}
+          onOpen={select}
+          onSaved={(id) => {
+            setSpot(null)
+            setPlacing(false)
+            setOpenId(id)
+          }}
+        />
+      ) : (
+        <Panel
+          title="Buildings"
+          note={
+            <>
+              <Count value={campus.buildings.length} /> in all. Press one to change it.
+            </>
+          }
+          testId="buildings-panel"
+        >
+          <AddButton label="Add a building" onPress={add} testId="buildings-panel-add-button" />
+          <BuildingList
+            buildings={campus.buildings}
+            onPick={(b) => select(b.id)}
+            noteOf={(b) => [!b.at && 'Not on the map yet', b.floors && some(b.floors, 'floor'), b.rooms.length > 0 && some(b.rooms.length, 'room')].filter(Boolean).join(' · ') || b.detail}
+          />
+        </Panel>
+      ),
+  }
+}

@@ -1,0 +1,117 @@
+.save-button {
+  position: relative;
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  min-height: 2.875rem;
+  margin: 0;
+  padding: 0.5rem 1.375rem;
+  border: 0;
+  border-radius: 1.4375rem;
+  background: var(--amber);
+  color: var(--on-amber);
+  font: inherit;
+  font-size: 0.9375rem;
+  font-weight: 640;
+  cursor: pointer;
+  transition:
+    background-color 0.3s,
+    color 0.3s,
+    opacity 0.3s,
+    transform 0.35s var(--spring);
+}
+
+.save-button:hover {
+  background: color-mix(in srgb, var(--amber) 88%, var(--ink));
+}
+
+.save-button:active {
+  transform: scale(0.96);
+}
+
+.save-button:focus-visible {
+  outline: 2px solid var(--amber);
+  outline-offset: 3px;
+}
+
+.save-button:disabled {
+  background: var(--mist);
+  color: var(--ink-soft);
+  cursor: default;
+}
+
+.save-button--busy {
+  cursor: progress;
+}
+
+.save-button--done,
+.save-button--done:hover {
+  background: light-dark(#2c7a46, #7fd39a);
+  color: light-dark(#ffffff, #0d2415);
+}
+
+/* All in one cell, so the button is as wide as the longest and does not jump. */
+.save-button__words {
+  display: flex;
+  grid-area: 1 / 1;
+  align-items: center;
+  gap: 0.375rem;
+  opacity: 0;
+  filter: blur(4px);
+  transform: translateY(0.625rem);
+  transition:
+    opacity 0.25s,
+    filter 0.25s,
+    transform 0.35s var(--settle);
+}
+
+.save-button__words--shown {
+  opacity: 1;
+  filter: none;
+  transform: none;
+}
+
+.save-button__text--shimmering {
+  background: linear-gradient(100deg, var(--on-amber) 35%, color-mix(in srgb, var(--on-amber) 40%, transparent) 50%, var(--on-amber) 65%) 100% 0 / 250% 100%;
+  background-clip: text;
+  color: transparent;
+  animation: save-button-shimmer 1.3s linear infinite;
+}
+
+@keyframes save-button-shimmer {
+  to {
+    background-position: -150% 0;
+  }
+}
+
+.save-button__tick {
+  width: 1.25rem;
+  height: 1.25rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.save-button__line {
+  stroke-dasharray: 1 1;
+  stroke-dashoffset: 1;
+}
+
+.save-button--done .save-button__line {
+  stroke-dashoffset: 0;
+  transition: stroke-dashoffset 0.4s 0.15s var(--settle);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .save-button,
+  .save-button__words,
+  .save-button--done .save-button__line {
+    transition: none;
+  }
+
+  .save-button__text--shimmering {
+    animation: none;
+  }
+}

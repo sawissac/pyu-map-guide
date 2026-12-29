@@ -39,11 +39,25 @@ The directions panel switches between the model and a 2D map. The 2D map is the 
 | `src/components/` | HTML interface: labels over buildings, building sidebar, directions, round buttons, loading screen. Colours are tokens in `src/index.css`, with a dark set beside the light one. Icons are [Tabler Icons](https://tabler.io/icons) (MIT). |
 | `.claude/skills/threejs-*` | three.js skills from [cloudai-x/threejs-skills](https://github.com/cloudai-x/threejs-skills) (MIT). |
 
+## Dashboard
+
+Admins change buildings, special routes and activities at `/dashboard`. The student map reads them from the database (`src/lib/campusData.ts`) without a sign-in, when it is opened and when somebody comes back to its tab. If the database cannot be reached it shows the last copy that browser read, or else the data in `src/data`. The 3D shapes always come from the code. `docs/plan.md` has the whole plan.
+
+To set it up on a Supabase project:
+
+1. Put the project's address and publishable key in `.env`, as `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY`. Never the secret key.
+2. In the SQL editor of an empty project, run `supabase/schema.sql`, `supabase/buildings.sql` and `supabase/seed.sql`, in that order. Only `buildings.sql` can be run again, and has to be when it changes. `npm run seed` writes `seed.sql` anew from `src/data`. With the Supabase CLI signed in, `supabase db query --remote=<project ref> -f <file>` does the same.
+3. Under Authentication, add the admin as a user with a password, and turn off sign-ups for new users.
+4. Put them on the list, in the SQL editor: `insert into public.admins (user_id, email) select id, email from auth.users where email = 'admin@example.com';`
+
+Sign-in links by email also need the address of the dashboard under Authentication, URL Configuration. Supabase's own mail service only writes to members of the project's team, so other admins need a password or a mail service of your own.
+
 ## Editing the map
 
 - **Move or reshape a building:** edit `points` in `src/data/buildings.ts`. Buildings with a tile roof have their small jogs filled in (`src/lib/straighten.ts`), so that each gets one plain roof. Eaves shrink where buildings stand close, and walls that touch move back a little, so that no roof runs into another (`src/lib/eaves.ts`).
 - **Correct a height:** the reference map is flat, so every `height` (map pixels) and `roof` is an estimate. Change them in the same file.
 - **Rename a building, or change its code or roof colour:** edit `CAMPUS_BUILDINGS` in `src/data/campus.ts`. The sidebar and the model both follow it.
+- **Give a building a second code:** add it to `codes` there, main one first. The map and the sidebars show the codes as circles that overlap, like a group of avatars, with `+2` and so on in the last one past three (`src/components/CodeGroup.tsx`). Searching for any of them finds the building. Lettering on the walls of the models does not follow.
 - **Move or reshape a pond or car park:** edit `PONDS` or `CAR_PARKS` in the same file. The campus maps are illustrations, so these shapes are fitted by eye.
 - **Change what can be pressed on the model:** every entry in `LANDMARKS` with a footprint is pressable, through `src/scene/BuildingPressAreas.tsx`.
 - **Add a place that is not a campus building:** add it to `PLACES` in `src/data/campus.ts`. The sidebar, the map and the directions all pick it up.

@@ -91,6 +91,31 @@
   transform: none;
 }
 
+/* Circles as high as the tag, which is seen as the rim around them. */
+.building-marker__codes {
+  --rim: var(--marker);
+
+  grid-area: 1 / 1;
+  font-size: 0.75rem;
+  animation: building-marker-gather 0.35s var(--spring);
+}
+
+.building-marker--active .building-marker__codes {
+  --rim: var(--ink);
+}
+
+@keyframes building-marker-gather {
+  from {
+    opacity: 0;
+    transform: scale(0.5);
+  }
+}
+
+/* The circles reach the edge of the tag, so the name keeps its own distance. */
+.building-marker--grouped .building-marker__name {
+  text-indent: 0.375rem;
+}
+
 /* A grid track can grow to the width of its content, which width itself cannot. */
 .building-marker__label {
   display: grid;
@@ -244,6 +269,10 @@
     padding: 0 0.3125rem;
     font-size: 0.8125rem;
   }
+
+  .building-marker__codes {
+    font-size: 0.65rem;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -259,6 +288,7 @@
     transition: none;
   }
 
+  .building-marker__codes,
   .building-marker__heart,
   .building-marker__chip-arrow {
     animation: none;

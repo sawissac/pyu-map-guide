@@ -1,9 +1,11 @@
 import { IconAlertCircle, IconArrowsUpDown, IconCube, IconMap, IconSearch, IconX } from '@tabler/icons-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { LANDMARKS, type Landmark } from '../data/campus'
+import type { Landmark } from '../data/campus'
+import { answersTo, roomFor, useCampusData } from '../lib/campusData'
 import { LANDMARK_ICONS } from '../lib/landmarkIcons'
 import { JUNCTIONS, type Route, type RouteStop } from '../lib/routes'
 import { Confetti } from './Confetti'
+import { CodeGroup } from './CodeGroup'
 import './RoutePanel.css'
 
 /** One end of the route. */
@@ -51,9 +53,9 @@ const TURNS: Record<RouteStop['turn'], string> = {
   straight: 'Go straight on',
 }
 
-function placeName(id: string | null): string | null {
+function placeName(landmarks: Landmark[], id: string | null): string | null {
   if (!id) return null
-  const landmark = LANDMARKS.find((l) => l.id === id)
+  const landmark = landmarks.find((l) => l.id === id)
   if (!landmark) return `Point ${id}`
   // Shops, stops and cash machines share names, so say which.
   return ['store', 'stop', 'atm'].includes(landmark.use) ? `${landmark.name}, ${landmark.detail}` : landmark.name
@@ -99,11 +101,14 @@ export function RoutePanel({
   const [cleared, setCleared] = useState<string | null>(null)
   const search = useRef<HTMLInputElement>(null)
 
+  const data = useCampusData()
+  const { landmarks } = data
+
   const places = useMemo(() => {
-    const found = LANDMARKS.filter((l) => matches(`${l.code ?? ''} ${l.name} ${l.detail}`, query))
+    const found = data.landmarks.filter((l) => answersTo(data, l, query))
     // Saved places first; otherwise in the campus map's order.
     return [...found].sort((a, b) => Number(savedIds.includes(b.id)) - Number(savedIds.includes(a.id)))
-  }, [query, savedIds])
+  }, [data, query, savedIds])
   const junctions = useMemo(() => JUNCTIONS.filter((j) => matches(`point ${j.id}`, query)), [query])
 
   useEffect(() => {
@@ -127,8 +132,8 @@ export function RoutePanel({
     .join(' ')
   const heading = choosing ? PROMPTS[choosing] : route ? 'Follow the blue line' : 'Plan a walk'
   const ends = [
-    { end: 'from', label: 'Start', value: placeName(from) },
-    { end: 'to', label: 'Destination', value: placeName(to) },
+    { end: 'from', label: 'Start', value: placeName(landmarks, from) },
+    { end: 'to', label: 'Destination', value: placeName(landmarks, to) },
   ] as const
 
   const option = (id: string, name: string, detail: string, badge: Landmark | null) => {
@@ -136,9 +141,13 @@ export function RoutePanel({
     return (
       <li key={id} className="route-panel__option">
         <button type="button" className="route-panel__option-button" data-testid={`route-panel-place-item-${id}`} onClick={() => pick(id)}>
-          <span className={badge ? 'route-panel__badge' : 'route-panel__badge route-panel__badge--junction'}>
-            {Icon && !badge.code ? <Icon className="route-panel__badge-icon" stroke={1.75} aria-hidden="true" /> : (badge?.code ?? id)}
-          </span>
+          {badge?.codes && badge.codes.length > 1 ? (
+            <CodeGroup className="route-panel__codes" codes={badge.codes} />
+          ) : (
+            <span className={badge ? 'route-panel__badge' : 'route-panel__badge route-panel__badge--junction'}>
+              {Icon && !badge.codes?.length ? <Icon className="route-panel__badge-icon" stroke={1.75} aria-hidden="true" /> : (badge?.codes?.[0] ?? id)}
+            </span>
+          )}
           <span className="route-panel__option-text">
             <span className="route-panel__option-name">{name}</span>
             <span className="route-panel__option-detail">{detail}</span>
@@ -238,7 +247,7 @@ export function RoutePanel({
               type="text"
               className="route-panel__input"
               value={query}
-              placeholder="Name, code or point"
+              placeholder="Name, code, room or point"
               aria-label="Search places"
               autoComplete="off"
               spellCheck={false}
@@ -262,7 +271,10 @@ export function RoutePanel({
           </div>
           <div className="route-panel__options" data-testid="route-panel-place-list">
             {!query && <p className="route-panel__hint">Or press a building, a point such as A4, or any path on the map.</p>}
-            <ul className="route-panel__group">{places.map((l) => option(l.id, l.name, l.detail, l))}</ul>
+            <ul className="route-panel__group">{places.map((l) => {
+              const room = roomFor(data, l.id, query)
+              return option(l.id, l.name, room ? `Room ${room} is here` : l.detail, l)
+            })}</ul>
             {junctions.length > 0 && (
               <>
                 <h3 className="route-panel__group-title">Points on the map</h3>
@@ -303,7 +315,7 @@ export function RoutePanel({
             ))}
             <li className="route-panel__step" style={{ animationDelay: `${0.3 + Math.min(route.stops.length, 9) * 0.05}s` }}>
               <span className="route-panel__stop route-panel__stop--end" aria-hidden="true" />
-              <span className="route-panel__step-text">Arrive at {placeName(route.to)}</span>
+              <span className="route-panel__step-text">Arrive at {placeName(landmarks, route.to)}</span>
               <span className="route-panel__step-distance">{route.metres} m</span>
             </li>
           </ol>

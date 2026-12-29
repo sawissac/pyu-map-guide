@@ -1,0 +1,137 @@
+.activity-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.activity-editor__state {
+  flex: 1;
+  min-width: 7rem;
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 0.875rem;
+  line-height: 1.4;
+}
+
+.activity-editor__state--wrong {
+  color: var(--alert);
+  animation: activity-editor-shake 0.42s;
+}
+
+@keyframes activity-editor-shake {
+  25% {
+    transform: translateX(-0.4375rem);
+  }
+
+  50% {
+    transform: translateX(0.3125rem);
+  }
+
+  75% {
+    transform: translateX(-0.1875rem);
+  }
+}
+
+.activity-editor__time {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  min-width: 0;
+  margin: 0;
+  padding: 0.25rem 0.875rem 0.75rem;
+  border: 0.0625rem solid var(--mist-deep);
+  border-radius: 1.25rem;
+  animation: activity-editor-open 0.45s var(--spring);
+}
+
+@keyframes activity-editor-open {
+  from {
+    opacity: 0;
+    transform: translateY(-0.75rem) scale(0.95);
+  }
+}
+
+.activity-editor__legend {
+  padding: 0 0.375rem;
+  color: var(--ink-soft);
+  font-size: 0.8125rem;
+  font-weight: 560;
+}
+
+.activity-editor__pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.625rem;
+}
+
+.activity-editor__note {
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 0.875rem;
+  line-height: 1.45;
+  animation: activity-editor-note 0.35s var(--settle);
+}
+
+.activity-editor__note--clash {
+  color: var(--alert);
+}
+
+@keyframes activity-editor-note {
+  from {
+    opacity: 0;
+    transform: translateY(-0.375rem);
+  }
+}
+
+.activity-editor__row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.25rem;
+}
+
+.activity-editor__small {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-height: 2.25rem;
+  margin: 0;
+  padding: 0 0.625rem;
+  border: 0;
+  border-radius: 1.125rem;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 560;
+  cursor: pointer;
+  transition: background-color 0.25s;
+}
+
+.activity-editor__small:hover {
+  background: var(--mist);
+}
+
+.activity-editor__small:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.activity-editor__small:focus-visible {
+  outline: 2px solid var(--amber);
+  outline-offset: -2px;
+}
+
+.activity-editor__icon {
+  width: 1.0625rem;
+  height: 1.0625rem;
+  color: var(--ink-soft);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .activity-editor__state--wrong,
+  .activity-editor__time,
+  .activity-editor__note {
+    animation: none;
+  }
+}

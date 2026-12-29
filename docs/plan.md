@@ -1,0 +1,231 @@
+# Admin dashboard plan
+
+Status: built. The tables and starting data are in the Supabase project since 29 December 2026, and the student map and `/dashboard` both use them. The first admin is on the list. Still to do: turn off sign-ups, and deploy.
+
+## Goal
+
+Admins sign in to a dashboard and manage three things: buildings, routes and activities. The student map reads them from Supabase instead of from files in the code.
+
+The 3D map keeps its look. Shapes, roof colours and camera angles stay in the code. The database holds plain data only.
+
+## Decisions
+
+| Topic | Decision | Why |
+| --- | --- | --- |
+| Where the dashboard lives | This repo, as its own page at `/dashboard` (`dashboard.html`, a second Vite entry) | The route editor needs the same map points and path finding as the student map. A second page keeps admin code out of what students download. |
+| Backend | Supabase: database, sign-in and API | No server of our own. The site stays static files on Cloudflare. |
+| Reading on the student map | Plain `fetch` to the Supabase API | Four small reads do not need the whole client library. |
+| Reading and writing in the dashboard | `@supabase/supabase-js`, version pinned | It handles sign-in and sessions. |
+| If Supabase cannot be reached | The map shows the last data that browser read, or else the data built into the code | Students always get a working map. |
+
+## Tables
+
+```mermaid
+erDiagram
+  buildings ||--o{ building_codes : "goes by"
+  buildings ||--o{ rooms : "holds"
+  building_codes |o--o{ rooms : "is in the name of"
+  buildings ||--o{ activity_sessions : hosts
+  buildings |o--o| map_points : "is at"
+  activities ||--o{ activity_sessions : runs
+  rooms |o--o{ activity_sessions : "takes place in"
+  map_points ||--o{ custom_routes : "from, to"
+  map_points ||--o{ custom_route_stops : passes
+  custom_routes ||--o{ custom_route_stops : "in order"
+  auth_users ||--o| admins : "may edit"
+```
+
+| Table | Holds |
+| --- | --- |
+| `buildings` | `name`, `detail`, Thai name, about text, icon, floors, on/off. `slug` ties a row to its 3D model and cannot be edited. |
+| `building_codes` | The codes a building goes by, main one first. A building can have none, one or several. No two buildings share a code. |
+| `rooms` | The building the room is in, the code in its name, floor, number and purpose. The number is `101`, not `PC101`; the app puts the code in front, so a changed code changes every room name with it. |
+| `activities` | Name, description, on/off. Not tied to a building. |
+| `activity_sessions` | One time an activity runs: building, room, date, start and end. An activity can have many, in different buildings. |
+| `map_points` | The 60 junctions (A1, B10 and so on) with their position, and one point for each building. |
+| `custom_routes` | A route set by an admin: from, to, both ways or not, on/off. |
+| `custom_route_stops` | The junctions that route passes, in order. |
+| `admins` | Who may edit. |
+
+### More than one code in a building
+
+One building, with its one 3D model, can hold rooms under different codes. There are two ways this happens, and both work:
+
+| Case | Example | How it is stored |
+| --- | --- | --- |
+| The building has two codes of its own | The Pentecost Building goes by PC and PE, with rooms PC101 and PE101 | Two rows in `building_codes` for that building |
+| A room carries another building's code | SR201 is a room inside the PC building | The room's building is PC, its code is SR |
+
+So a room says two things separately: where it is, and which code is in its name. Directions and activities always use where it is.
+
+PC and PE are the only pair in the app today, as `codes: ['PC', 'PE']` in `src/data/campus.ts`. The room numbers here are examples.
+
+**How it looks.** One marker with a circle for each code, side by side and slightly overlapping, main code first: (PC)(PE). Past three codes the last circle says `+2` and so on. The sidebars show the same group, and the details pop-up shows every code. This is `src/components/CodeGroup.tsx`. The order comes from `position` in `building_codes`.
+
+## Who can do what
+
+| | Student, not signed in | Signed in, not in `admins` | Admin |
+| --- | --- | --- | --- |
+| Read rows that are on | Yes | Yes | Yes |
+| Read rows that are off | No | No | Yes |
+| Create, edit, delete | No | No | Yes |
+| Change the `admins` list | No | No | No, only in Supabase itself |
+
+The database enforces this (row level security), not just the dashboard's screens.
+
+### Adding an admin
+
+1. In Supabase, turn off public sign-ups. Do this once.
+2. Under Authentication, add the user with their email and a password.
+3. In the SQL editor, run this with their email:
+
+   ```sql
+   insert into public.admins (user_id, email)
+   select id, email from auth.users where email = 'admin@example.com';
+   ```
+
+## Dashboard screens
+
+**Sign in.** Email and password. Someone who signs in but is not an admin sees "You do not have access" and a sign-out button.
+
+**Buildings.**
+- List with search. Create, edit, delete, turn on or off.
+- Codes are a list inside the building: add, rename, remove, and choose the main one.
+- Rooms are edited inside their building, by floor. Each room has a code to choose. It starts on the building's main code, and any other building's code can be picked.
+- A new building needs no position. Without one it is on no map until the admin presses a spot, or swaps or combines it with a building that has one.
+- A room's floor is chosen from the floors the building has.
+- Delete asks first, and says how many rooms, sessions and custom routes go with it.
+- A code that rooms elsewhere still use cannot be removed, and neither can its building. The dashboard lists those rooms, so they can be given another code first.
+
+**Routes.**
+- List of custom routes, each with from, to and on/off.
+- Editor: choose from and to, then press the junctions to pass, in order, on a flat map. The line and its length show at once, beside the default route for comparison.
+- Between two chosen junctions the line follows the roads, so an admin only picks enough junctions to force the way.
+
+**Activities.**
+- List with search. Create, edit, delete, turn on or off.
+- Sessions are edited inside their activity: building, then a room of that building, date, start and end.
+- An activity without sessions is marked "Not on the map yet".
+- "Repeat every week until" makes one session for each week, so a club is entered once a term.
+- If the room is already taken at that time, the dashboard warns and names the other activity. It can still be saved.
+- An end time before the start time is shown as "ends the next day".
+
+## How a route is chosen
+
+When a student picks A1 to B10:
+
+1. An active custom route from A1 to B10: show it.
+2. Otherwise an active custom route from B10 to A1 that works both ways: show it reversed.
+3. Otherwise the default shortest path, as today (625 m for this pair).
+
+## Changes to the student map
+
+All of these are in the app, most of them in `src/lib/campusData.ts`. "Today" below means before that.
+
+- **Names and codes.** `LANDMARKS` in `src/data/campus.ts` stays for the 3D model. Database rows are laid over it by `slug`. Used by the markers, sidebars, details pop-up, directions and the names on the 2D map (`src/lib/paperMap.ts`).
+- **Buildings with several codes.** Already in the app: the markers, sidebars, details, search and directions all read a `codes` list, and typing `101` finds every room 101 in the building. The list only has to come from the database.
+- **Rooms with another building's code.** Not in the app yet. A room shows its own code, whichever building it is in, and the details of the SR building say that SR201 is in the PC building.
+- **Search.** Typing a room such as PC101, or a Thai name, finds nothing in the Buildings and Directions sidebars today. Both have to search rooms and Thai names. Picking a room opens its building on the right floor, or walks to that building.
+- **Lists.** The sidebars and the names on the 2D map are made once, when the page loads. They have to be made again when the data arrives.
+- **Places nearby.** A new building goes in the main list, unless its use is a gate, stop, ATM, store or sport.
+- **Activities.** `ActivityPanel.tsx` and `App.tsx` expect one building per activity. They change to sessions, so one activity can be listed under several buildings.
+- **Past activities.** Everything is listed today, whatever its date. Sessions that are over have to be left out, and the rest sorted by date.
+- **Reading.** The API gives at most 1,000 rows at a time by default. Only sessions from today on are asked for, and rooms are read in pages.
+- **Last good copy.** The browser keeps the last data it read. If Supabase cannot be reached, that copy is used, and the data in the code only when there is none.
+- **Times.** `formatHours` in `src/lib/campusClock.ts` only writes whole hours. It must also write 9:30.
+- **Routes.** `src/lib/routes.ts` gets a function that joins the shortest paths between the chosen junctions into one route.
+- **Points.** Junction names come from the code and can shift when a road is added. Saved points are matched to the map by position, not by name. A route whose point no longer exists is skipped, and the dashboard flags it.
+- **New buildings.** They show as a pin, and directions reach them from the nearest path.
+
+## Scenarios
+
+"Today" was tried in the app. "SQL" was tried with `supabase/schema.sql` on a local Postgres. "App" was tried in the browser, with the same SQL on a local stand-in for Supabase.
+
+### Students
+
+| When a student | What happens | Status |
+| --- | --- | --- |
+| Searches PC or PE | Both find the Pentecost Building | Today |
+| Searches PC101, or a Thai name, under Buildings or Directions | Finds the building. Picking a room under Buildings opens its floor | App |
+| Searches 101 inside the building's details | Finds every room 101 there | Today |
+| Looks for SR201, which is in the PC building | Is sent to the PC building | SQL, app |
+| Goes from A1 to B10 with no custom route | Shortest path, 625 m | Today |
+| Goes from A1 to B10 with a custom route | The admin's route. It also works from B10 to A1 if it is set both ways | SQL, app |
+| Picks a building that was added in the dashboard | A pin, and directions to it | SQL, app |
+| Opens Activity | What is on now or later, soonest first, under each building it is in | SQL, app |
+| Opens the map while Supabase is down | The last data that browser read, or else the data in the code | App |
+| Opens the map from another time zone | Times are campus times | Built, not tried |
+
+### Admins
+
+| When an admin | What happens | Status |
+| --- | --- | --- |
+| Renames a code | Every room with it is renamed, in any building | SQL |
+| Types a code in small letters | Saved in capitals | SQL |
+| Uses a code that is taken | Refused, and nothing is saved | SQL |
+| Moves a code to another building | Works | SQL |
+| Adds a second code to a building | Only one that exists. Its building comes along, with its codes, rooms and activities | SQL, app |
+| Swaps two buildings, such as a new one with GK | Names, codes, rooms and activities trade places. Shapes and special routes stay. Swapping again puts them back | SQL, app |
+| Combines two buildings | One stays and gets the codes, rooms and activities of the other, which is hidden | SQL, app |
+| Combines two buildings that both have a room 1 without a code | Refused, and nothing changes | SQL |
+| Removes a code that rooms use | Refused until those rooms get another code | SQL |
+| Adds a building without a position | Saved, but on no map until it gets a spot or is swapped | SQL, app |
+| Hides a building | Its rooms, sessions and pin are gone for students, and come back when it is shown again | SQL |
+| Deletes a building | Its codes, rooms, sessions and custom routes go. Activities stay | SQL |
+| Moves a room to another building | Its sessions move with it | SQL |
+| Deletes a room | Its sessions stay, without a room | SQL |
+| Runs one activity in several buildings | One activity, one session for each | SQL |
+| Enters a weekly club for a term | One entry, one session a week | SQL, app |
+| Enters an event from 22:00 to 01:00 | Ends the next day | SQL |
+| Enters an all-day event, or one without a room | Works | SQL |
+| Books a room that is taken | A warning, but it can be saved | App |
+| Sets a route between two buildings | Works, and the way back can have its own | SQL |
+| Turns a custom route off | The default comes back | SQL, app |
+| Is taken off the admin list while signed in | Can no longer change anything, at once | SQL |
+| Signs in without being an admin | Can change nothing | SQL |
+
+## Build steps
+
+| Step | Work | Done when |
+| --- | --- | --- |
+| 1 | Create the Supabase project, run `supabase/schema.sql` and `supabase/buildings.sql`, add the first admin | The admin can edit, a signed-in non-admin and a visitor cannot |
+| 2 | Write a script that turns today's data into seed rows | 31 buildings, 15 codes, 28 rooms, 91 map points, 2 activities and 2 sessions are in the database |
+| 3 | Student map reads from Supabase, with the last good copy and the built-in data as fallback. Room and Thai name search | A code changed in Supabase shows after a reload, PC101 finds its building, and the map still works when Supabase cannot be reached |
+| 4 | `/dashboard` page: sign-in and the empty three-tab layout | Only an admin gets past sign-in, the student download has no admin code in it, and search engines are told to leave the page out |
+| 5 | Buildings tab, with codes and rooms | Create, edit, delete and on/off all show on the student map, and one building shows rooms under two codes |
+| 6 | Activities tab, with sessions | One activity runs in two buildings and shows under both |
+| 7 | Routes tab, and custom routes on the student map | A1 to B10 follows the admin's route, and turning it off brings the default back |
+| 8 | Check on phone and desktop, update `README.md` and `data-test-id-list.md`, deploy | `npm run build` and `npm run lint` pass, and the live site works |
+
+## Needed before step 1
+
+- A Supabase project, and its URL and publishable key (`sb_publishable_...`). Both are safe in the browser and go in `.env`.
+- The secret key (`sb_secret_...`) must never go in `.env`: that file is in git, and `VITE_` values end up in the page.
+- The first admin's email.
+
+## Assumed unless you say otherwise
+
+- A session leaves the student map once it is over.
+- A building with several codes still has one name, one description and one pin. The codes do not have names of their own.
+- Deleting a building also deletes its rooms, its sessions and any custom route that starts or ends there. The activities stay. To only hide it, turn it off.
+- Every admin can do everything.
+- The rooms of the Pentecost Building in the code are made-up samples. They are copied over as they are, to be corrected in the dashboard.
+
+## Limits
+
+- A building added in the dashboard is a pin. A 3D shape for it still needs code.
+- Deleting or hiding a building takes away its label and details. Its 3D shape stays on the map.
+- Lettering on the walls of the 3D models, such as "GITTIKOON GK" and "VIVORN VV", is drawn in code. Changing a code in the dashboard does not change it.
+- A custom route is used only for the exact pair it was made for. One from A1 to B10 does nothing for a student going from the PC building to the SR building, even if they pass A1 and B10. That pair needs its own.
+- A path cannot be closed for everybody. Each pair that uses it needs a custom route.
+- Swapping only the codes of two buildings, and nothing else, takes three saves, through a spare code, because no two may be the same at any moment.
+- Combining buildings cannot be undone with a button. The emptied one is only hidden, but its codes, rooms and activities have to be moved back by hand.
+- A place that a student saved stays with the shape on the map, not with the building that was swapped away from it.
+- When two admins edit the same thing, the last save wins. There is no history and no undo.
+- Students see changes when they next open the page or come back to its tab.
+- No password reset by email in this version. The owner deletes the user in Supabase, adds them again with a new password, and runs the SQL for adding an admin again.
+- Supabase pauses projects on its free plan after about a week with little use, for example in a long break. It emails the owner about a week before, and a paused project can be resumed for a year. Paid plans are not paused.
+
+## SQL
+
+The tables, access rules and functions are in `supabase/schema.sql`, and today's data in `supabase/seed.sql`. Saving, swapping and combining buildings are in `supabase/buildings.sql`, to be run after the schema. New Supabase tables are closed to the API by default, so the grants at the end of the schema are needed.

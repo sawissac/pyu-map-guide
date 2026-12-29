@@ -2,6 +2,7 @@ import type { Hours } from '../lib/campusClock'
 
 /** Something that goes on at a place on the campus. */
 export type Activity = {
+  /** One for every time it is on. */
   id: string
   name: string
   /** What sort of thing it is. */

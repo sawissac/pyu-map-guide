@@ -1,0 +1,19 @@
+.reveal__word {
+  display: inline-block;
+  white-space: pre;
+  animation: reveal-rise 0.5s calc(min(var(--turn), 12) * 45ms) var(--settle) backwards;
+}
+
+@keyframes reveal-rise {
+  from {
+    opacity: 0;
+    filter: blur(4px);
+    transform: translateY(0.5em);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reveal__word {
+    animation: none;
+  }
+}

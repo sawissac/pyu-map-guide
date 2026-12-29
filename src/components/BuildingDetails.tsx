@@ -1,21 +1,24 @@
 import { IconX } from '@tabler/icons-react'
-import { useEffect, useRef, useState } from 'react'
-import { BUILDING_DETAILS } from '../data/buildingDetails'
+import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import type { Landmark } from '../data/campus'
+import { useCampusData } from '../lib/campusData'
 import { LANDMARK_ICONS } from '../lib/landmarkIcons'
+import { CodeGroup } from './CodeGroup'
 import { FloorPlan } from './FloorPlan'
 import './BuildingDetails.css'
 
 type BuildingDetailsProps = {
   building: Landmark
+  /** The room to open on, marked as found. Otherwise it opens on the ground floor. */
+  room?: string
   onClose: () => void
 }
 
 /** Pop-up about one building: what it is, its floors, their rooms on a map, and what goes on there. */
-export function BuildingDetails({ building, onClose }: BuildingDetailsProps) {
+export function BuildingDetails({ building, room, onClose }: BuildingDetailsProps) {
   const dialog = useRef<HTMLDialogElement>(null)
-  const [floor, setFloor] = useState(0)
-  const { about, floors, rooms, uses } = BUILDING_DETAILS[building.id] ?? {}
+  const { about, floors, rooms, uses, elsewhere = [] } = useCampusData().details[building.id] ?? {}
+  const [floor, setFloor] = useState(() => Math.max(0, rooms?.findIndex((list) => room !== undefined && list.includes(room)) ?? 0))
   const onFloor = rooms?.[floor] ?? []
   const roomCount = rooms?.reduce((sum, list) => sum + list.length, 0)
   const Icon = LANDMARK_ICONS[building.use]
@@ -48,9 +51,14 @@ export function BuildingDetails({ building, onClose }: BuildingDetailsProps) {
     >
       <div className="building-details__body">
         <header className="building-details__top">
-          <span className="building-details__badge" style={{ borderColor: building.roofColor }} aria-hidden="true">
-            {building.code ?? <Icon className="building-details__badge-icon" stroke={1.75} />}
-          </span>
+          {building.codes && building.codes.length > 1 ? (
+            // The one place that shows every code, however many there are.
+            <CodeGroup className="building-details__codes" codes={building.codes} most={building.codes.length} style={{ '--tint': building.roofColor } as CSSProperties} />
+          ) : (
+            <span className="building-details__badge" style={{ borderColor: building.roofColor }} aria-hidden="true">
+              {building.codes?.[0] ?? <Icon className="building-details__badge-icon" stroke={1.75} />}
+            </span>
+          )}
           <div className="building-details__titles">
             <h2 id="building-details-name" className="building-details__name">
               {building.name}
@@ -69,9 +77,14 @@ export function BuildingDetails({ building, onClose }: BuildingDetailsProps) {
         <div className="building-details__info">
           <p className="building-details__about">{about ?? 'No description added yet.'}</p>
           <ul className="building-details__facts">
-            <li className="building-details__fact">{floors ? `${floors} floors` : 'Floors not added'}</li>
-            <li className="building-details__fact">{roomCount ? `${roomCount} rooms` : 'Rooms not added'}</li>
+            <li className="building-details__fact">{floors ? `${floors} ${floors === 1 ? 'floor' : 'floors'}` : 'Floors not added'}</li>
+            <li className="building-details__fact">{roomCount ? `${roomCount} ${roomCount === 1 ? 'room' : 'rooms'}` : 'Rooms not added'}</li>
           </ul>
+          {elsewhere.length > 0 && (
+            <p className="building-details__elsewhere" data-testid="building-details-elsewhere-message">
+              {elsewhere.map(({ room, building: other, floor: on }) => `${room} is in ${other}, on floor ${on}.`).join(' ')}
+            </p>
+          )}
         </div>
 
         {floors && (
@@ -95,7 +108,7 @@ export function BuildingDetails({ building, onClose }: BuildingDetailsProps) {
               ))}
             </div>
             {rooms && onFloor.length > 0 ? (
-              <FloorPlan floors={rooms} uses={uses} floor={floor} onFloorChange={setFloor} />
+              <FloorPlan floors={rooms} uses={uses} floor={floor} wanted={room} onFloorChange={setFloor} />
             ) : (
               <p className="building-details__empty">Rooms are not added yet.</p>
             )}

@@ -39,8 +39,8 @@ export type LandmarkUse =
 /** Somewhere on the map that can be picked, labelled and walked to. */
 export type Landmark = {
   id: string
-  /** Code on the campus map, where the building has one. */
-  code?: string
+  /** Codes the building goes by, as many as there are. The main one, which is on the campus map, comes first. */
+  codes?: string[]
   name: string
   /** Name of the building in English, as OpenStreetMap or the campus map spells it. For other places, where they are. */
   detail: string
@@ -50,6 +50,8 @@ export type Landmark = {
   /** Footprints in buildings.ts that belong to it. */
   footprints: string[]
   roofColor: string
+  /** Where it stands, for one that was added in the dashboard and has no shape on the model. */
+  at?: MapPoint
   /** Where the close-up looks from, in degrees around it, for a building whose front faces away from the usual side. 0 looks due north. */
   azimuth?: number
 }
@@ -57,32 +59,32 @@ export type Landmark = {
 export const CAMPUS_BUILDINGS: Landmark[] = [
   { id: 'arena', name: 'Saithantham Arena', detail: 'Sports and events hall', localName: 'อาคารสายธารธรรม', use: 'arena', footprints: ['b94'], roofColor: '#ecc06a', azimuth: -60 },
   { id: 'student-development', name: 'Student Development', detail: 'Pantagorn Building', localName: 'อาคารพันธกร', use: 'students', footprints: ['b72'], roofColor: '#b8743f', azimuth: 24 },
-  { id: 'ec', code: 'EC', name: 'Religious Affairs', detail: 'Eksampan Building', localName: 'อาคารเอกสัมพันธ์', use: 'faith', footprints: ['b76'], roofColor: '#64824f', azimuth: -38 },
-  { id: 'pc', code: 'PC', name: 'Graduate and International Studies', detail: 'Pentecost Building', localName: 'อาคารเพ็นเทคอสต์', use: 'graduate', footprints: ['b87'], roofColor: '#e8745f', azimuth: 50 },
+  { id: 'ec', codes: ['EC'], name: 'Religious Affairs', detail: 'Eksampan Building', localName: 'อาคารเอกสัมพันธ์', use: 'faith', footprints: ['b76'], roofColor: '#64824f', azimuth: -38 },
+  { id: 'pc', codes: ['PC'], name: 'Graduate and International Studies', detail: 'Pentecost Building', localName: 'อาคารเพ็นเทคอสต์', use: 'graduate', footprints: ['b87'], roofColor: '#e8745f', azimuth: 50 },
   { id: 'chapel', name: 'Henry R. Luce Chapel', detail: 'University chapel', localName: 'โบสถ์เฮนรี่ ลูซ', use: 'chapel', footprints: ['b68'], roofColor: '#d8694a' },
-  { id: 'sr', code: 'SR', name: 'Sirindhorn Learning Resource Center', detail: 'University library', localName: 'อาคารศูนย์ทรัพยากรการเรียนรู้สิรินธร', use: 'library', footprints: ['b123', 'b73'], roofColor: '#8465b8', azimuth: -2 },
-  { id: 'vv', code: 'VV', name: 'Information Technology', detail: 'Vivorn Building', localName: 'อาคารวิวรณ์', use: 'computing', footprints: ['b66', 'vv-hall', 'b67'], roofColor: '#a08142', azimuth: -160 },
+  { id: 'sr', codes: ['SR'], name: 'Sirindhorn Learning Resource Center', detail: 'University library', localName: 'อาคารศูนย์ทรัพยากรการเรียนรู้สิรินธร', use: 'library', footprints: ['b123', 'b73'], roofColor: '#8465b8', azimuth: -2 },
+  { id: 'vv', codes: ['VV'], name: 'Information Technology', detail: 'Vivorn Building', localName: 'อาคารวิวรณ์', use: 'computing', footprints: ['b66', 'vv-hall', 'b67'], roofColor: '#a08142', azimuth: -160 },
   { id: 'pete-cafe', name: 'Pete Cafe', detail: 'Coffee shop', localName: 'Pete Cafe', use: 'shop', footprints: ['pete'], roofColor: '#9a5a48', azimuth: -25 },
   { id: 'canteen', name: 'Canteen', detail: 'University canteen', localName: 'โรงอาหาร', use: 'shop', footprints: ['b119'], roofColor: '#a8665a', azimuth: 65 },
   { id: 'boonnak-shop', name: 'Boonnak Shop', detail: 'Campus shop', localName: 'บุนนาคช็อป', use: 'shop', footprints: ['b56'], roofColor: '#b0763c' },
   { id: 'panyajarn', name: 'Panyajarn', detail: 'Panyajarn Building', localName: 'อาคารปัญญาจารย์', use: 'office', footprints: ['b49'], roofColor: '#a58a45', azimuth: 158 },
-  { id: 'pg', code: 'PG', name: 'Office of the President', detail: 'Patomgarn Building', localName: 'อาคารปฐมกาล', use: 'president', footprints: ['b58'], roofColor: '#93884a', azimuth: -112 },
-  { id: 'ch', code: 'CH', name: 'Chaloem Prakiat', detail: 'Chaloem Prakiat Building', localName: 'อาคารเฉลิมพระเกียรติ', use: 'hall', footprints: ['b59'], roofColor: '#b9673c', azimuth: 158 },
-  { id: 'cp', code: 'CP', name: 'Science and Technology', detail: 'Chumpon Building', localName: 'อาคารชุมพล', use: 'science', footprints: ['b122'], roofColor: '#b9673c', azimuth: 158 },
+  { id: 'pg', codes: ['PG'], name: 'Office of the President', detail: 'Patomgarn Building', localName: 'อาคารปฐมกาล', use: 'president', footprints: ['b58'], roofColor: '#93884a', azimuth: -112 },
+  { id: 'ch', codes: ['CH'], name: 'Chaloem Prakiat', detail: 'Chaloem Prakiat Building', localName: 'อาคารเฉลิมพระเกียรติ', use: 'hall', footprints: ['b59'], roofColor: '#b9673c', azimuth: 158 },
+  { id: 'cp', codes: ['CP'], name: 'Science and Technology', detail: 'Chumpon Building', localName: 'อาคารชุมพล', use: 'science', footprints: ['b122'], roofColor: '#b9673c', azimuth: 158 },
   { id: 'nehemiah', name: 'Nehemiah', detail: 'Nehemiah Building', localName: 'อาคารเนหะมีห์', use: 'hall', footprints: ['b46'], roofColor: '#a98438' },
-  { id: 'pt', code: 'PT', name: 'Social Science', detail: 'Pantasanya Building', localName: 'อาคารพันธสัญญา', use: 'society', footprints: ['b45'], roofColor: '#d4453a', azimuth: 62 },
-  { id: 'bb', code: 'BB', name: 'Humanities', detail: 'Benjaban Building', localName: 'อาคารเบญจบรรณ', use: 'humanities', footprints: ['b117'], roofColor: '#d4453a', azimuth: 62 },
-  { id: 'tr', code: 'TR', name: 'Business Administration', detail: 'Trinity Building', localName: 'อาคารทรินิตี้', use: 'business', footprints: ['b114'], roofColor: '#d4453a', azimuth: 62 },
-  { id: 'pv', code: 'PV', name: 'Faculty of Law', detail: 'Puvinichchai (Judges) Building', localName: 'อาคารวินิจฉัย', use: 'law', footprints: ['e1'], roofColor: '#b8743f', azimuth: -136 },
-  { id: 'ps', code: 'PS', name: 'Communication Arts', detail: 'Pragasoke Building', localName: 'อาคารประกาศก', use: 'media', footprints: ['b25'], roofColor: '#ea7250', azimuth: -158 },
-  { id: 'gk', code: 'GK', name: 'Classrooms', detail: 'Gittikoon Building', localName: 'อาคารกิตติคุณ', use: 'classrooms', footprints: ['b18'], roofColor: '#ea7250', azimuth: 150 },
+  { id: 'pt', codes: ['PT'], name: 'Social Science', detail: 'Pantasanya Building', localName: 'อาคารพันธสัญญา', use: 'society', footprints: ['b45'], roofColor: '#d4453a', azimuth: 62 },
+  { id: 'bb', codes: ['BB'], name: 'Humanities', detail: 'Benjaban Building', localName: 'อาคารเบญจบรรณ', use: 'humanities', footprints: ['b117'], roofColor: '#d4453a', azimuth: 62 },
+  { id: 'tr', codes: ['TR'], name: 'Business Administration', detail: 'Trinity Building', localName: 'อาคารทรินิตี้', use: 'business', footprints: ['b114'], roofColor: '#d4453a', azimuth: 62 },
+  { id: 'pv', codes: ['PV'], name: 'Faculty of Law', detail: 'Puvinichchai (Judges) Building', localName: 'อาคารวินิจฉัย', use: 'law', footprints: ['e1'], roofColor: '#b8743f', azimuth: -136 },
+  { id: 'ps', codes: ['PS'], name: 'Communication Arts', detail: 'Pragasoke Building', localName: 'อาคารประกาศก', use: 'media', footprints: ['b25'], roofColor: '#ea7250', azimuth: -158 },
+  { id: 'gk', codes: ['GK'], name: 'Classrooms', detail: 'Gittikoon Building', localName: 'อาคารกิตติคุณ', use: 'classrooms', footprints: ['b18'], roofColor: '#ea7250', azimuth: 150 },
 ]
 
 /** Places people walk to that are not campus buildings. Positions from OpenStreetMap. */
 export const PLACES: Landmark[] = [
   { id: 'sport-field', name: 'Sport field', detail: 'Track, football pitch and courts', use: 'sport', footprints: [], roofColor: '#d97c4f' },
-  { id: 'v-residence-a', code: 'A', name: 'V Residence, Building A', detail: 'Condominium, north of the campus', use: 'hall', footprints: ['vres-north'], roofColor: '#cfc6b4', azimuth: 70 },
-  { id: 'v-residence-b', code: 'B', name: 'V Residence, Building B', detail: 'Condominium, north of the campus', use: 'hall', footprints: ['b103'], roofColor: '#cfc6b4', azimuth: 70 },
+  { id: 'v-residence-a', codes: ['A'], name: 'V Residence, Building A', detail: 'Condominium, north of the campus', use: 'hall', footprints: ['vres-north'], roofColor: '#cfc6b4', azimuth: 70 },
+  { id: 'v-residence-b', codes: ['B'], name: 'V Residence, Building B', detail: 'Condominium, north of the campus', use: 'hall', footprints: ['b103'], roofColor: '#cfc6b4', azimuth: 70 },
   { id: 'main-gate', name: 'Main Gate', detail: 'By the highway', use: 'gate', footprints: ['gate-main'], roofColor: '#8a8f93' },
   { id: 'west-gate-house', name: 'West Gate', detail: 'By the river', use: 'gate', footprints: ['gate-west'], roofColor: '#6f8794' },
   { id: 'stop-main', name: 'Songthaew Stop', detail: 'Inside the Main Gate', use: 'stop', footprints: ['stop-main'], roofColor: '#c22f28' },

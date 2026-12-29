@@ -196,6 +196,10 @@ const network = buildNetwork()
 
 export const JUNCTIONS: Junction[] = [...network.junctions].sort((a, b) => a.id.localeCompare(b.id, 'en', { numeric: true }))
 
+/** A saved junction is the one at the same spot. Adding a road can give it another name. */
+const SAME_SPOT = 6
+export const junctionAt = (p: MapPoint): Junction | undefined => JUNCTIONS.find(({ at }) => distance(at, p) < SAME_SPOT)
+
 /** How far beside the middle of a path a press still counts, in reference pixels. */
 const PATH_REACH = 17
 
@@ -255,37 +259,53 @@ export type Route = {
   minutes: number
 }
 
-function placeOf(id: string): { node: number; door: MapPoint | null } | null {
+function placeOf(id: string | MapPoint): { node: number; door: MapPoint | null } | null {
+  if (typeof id !== 'string') {
+    let node = -1
+    network.nodes.forEach(({ at, links }, i) => {
+      if (links.length > 0 && (node < 0 || distance(at, id) < distance(network.nodes[node].at, id))) node = i
+    })
+    return node < 0 ? null : { node, door: id }
+  }
   const door = network.doors.get(id)
   if (door) return { node: network.nodeAt(door.stop), door: door.door }
   const node = network.nodes.findIndex((n) => n.junction === id)
   return node < 0 ? null : { node, door: null }
 }
 
-/** Dijkstra's algorithm. The network is small enough for a plain search of the open list. */
-function shortest(from: number, to: number): number[] | null {
+/**
+ * Dijkstra's algorithm. The network is small enough for a plain search of the open list. With junctions to pass, a spot
+ * is a node together with how many of them are behind it, so that any arm of a wide junction counts as passing it.
+ */
+function shortest(from: number, to: number, via: readonly string[]): number[] | null {
   const { nodes } = network
-  const best = new Array<number>(nodes.length).fill(Infinity)
-  const back = new Array<number>(nodes.length).fill(-1)
-  const open = new Set([from])
-  best[from] = 0
+  const n = nodes.length
+  const best = new Array<number>(n * (via.length + 1)).fill(Infinity)
+  const back = new Array<number>(best.length).fill(-1)
+  /** The spot at a node, once the junction there has been counted. */
+  const spotAt = (node: number, passed: number) => (nodes[node].junction !== undefined && nodes[node].junction === via[passed] ? passed + 1 : passed) * n + node
+  const start = spotAt(from, 0)
+  const goal = via.length * n + to
+  const open = new Set([start])
+  best[start] = 0
   while (open.size > 0) {
     let here = -1
     for (const i of open) if (here < 0 || best[i] < best[here]) here = i
-    if (here === to) break
+    if (here === goal) break
     open.delete(here)
-    for (const { to: next, length } of nodes[here].links) {
+    for (const { to: next, length } of nodes[here % n].links) {
+      const spot = spotAt(next, Math.floor(here / n))
       const total = best[here] + length
-      if (total >= best[next]) continue
-      best[next] = total
-      back[next] = here
-      open.add(next)
+      if (total >= best[spot]) continue
+      best[spot] = total
+      back[spot] = here
+      open.add(spot)
     }
   }
-  if (best[to] === Infinity) return null
-  const path = [to]
-  while (path[0] !== from) path.unshift(back[path[0]])
-  return path
+  if (best[goal] === Infinity) return null
+  const path = [goal]
+  while (path[0] !== start) path.unshift(back[path[0]])
+  return path.map((spot) => spot % n)
 }
 
 /** Rounds each bend, so the line flows round corners. */
@@ -336,12 +356,15 @@ export function junctionsAlong(route: Route) {
   return route.stops.filter((stop, i) => route.stops.findIndex(({ id }) => id === stop.id) === i)
 }
 
-/** Shortest walk between two landmarks or junctions, or null when there is none. */
-export function findRoute(from: string, to: string): Route | null {
-  const a = placeOf(from)
-  const b = placeOf(to)
+/**
+ * Shortest walk between two landmarks or junctions, or null when there is none. It passes the junctions of `via` in their
+ * order. An end that the network does not know, such as a building without a 3D model, is given a place in `places`.
+ */
+export function findRoute(from: string, to: string, via: readonly string[] = [], places: Record<string, MapPoint> = {}): Route | null {
+  const a = placeOf(from) ?? (places[from] ? placeOf(places[from]) : null)
+  const b = placeOf(to) ?? (places[to] ? placeOf(places[to]) : null)
   if (!a || !b || from === to) return null
-  const path = shortest(a.node, b.node)
+  const path = shortest(a.node, b.node, via)
   if (!path) return null
 
   const points = path.map((i) => network.nodes[i].at)

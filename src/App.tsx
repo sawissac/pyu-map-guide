@@ -42,10 +42,11 @@ import { StageLoading } from './components/StageLoading'
 import { StopMarker } from './components/StopMarker'
 import { Toast, type ToastMessage } from './components/Toast'
 import { ToolButton } from './components/ToolButton'
-import { ACTIVITIES, type Activity } from './data/activities'
-import { CAMPUS_BUILDINGS, CAMPUS_NAME, LANDMARKS, type Landmark } from './data/campus'
+import type { Activity } from './data/activities'
+import { CAMPUS_NAME, type Landmark } from './data/campus'
+import { useCampusData, walkBetween } from './lib/campusData'
 import type { MarkerNodes } from './lib/markerNodes'
-import { JUNCTIONS, findRoute, junctionsAlong } from './lib/routes'
+import { JUNCTIONS, junctionsAlong } from './lib/routes'
 import { toggleSaved, useSavedPlaces } from './lib/savedPlaces'
 import { mapUnder, useDragThrough } from './lib/dragThrough'
 import { SHOTS, type DragMode, type ShotId } from './lib/shots'
@@ -133,6 +134,8 @@ export default function App() {
   const camera = useRef<CameraHandle>(null)
   /** The building whose details are popped up. */
   const [detailsId, setDetailsId] = useState<string | null>(null)
+  /** The room its details open on, if one was searched for. */
+  const [wantedRoom, setWantedRoom] = useState<string>()
   /** The activity last pressed in the list, or on the map. */
   const [activityId, setActivityId] = useState<string | null>(null)
   /** On a phone, the directions fold down to a small bar, which leaves the map free. */
@@ -148,7 +151,11 @@ export default function App() {
   const theme = useTheme()
   const savedIds = useSavedPlaces()
 
-  const route = useMemo(() => (ends.from && ends.to ? findRoute(ends.from, ends.to) : null), [ends])
+  const data = useCampusData()
+  const { landmarks, activities } = data
+  const isShown = (id: string) => landmarks.some((l) => l.id === id) || JUNCTIONS.some((j) => j.id === id)
+
+  const route = useMemo(() => (ends.from && ends.to ? walkBetween(data, ends.from, ends.to) : null), [data, ends])
   const routing = panel === 'route'
   /** The flat map, a drawn map laid on the board and seen from straight above, is only there for directions. */
   const flat = routing && mapType === '2d'
@@ -156,11 +163,11 @@ export default function App() {
   /** On a phone the sidebar buttons ride in the pill of camera views, wherever that pill is showing. */
   const docked = narrow && !flat && !roaming
   /** Shows over its building, while the list is open and the camera is still on it. */
-  const shownActivity = ACTIVITIES.find((a) => panel === 'activity' && a.id === activityId && a.landmarkId === buildingId)
+  const shownActivity = activities.find((a) => panel === 'activity' && a.id === activityId && a.landmarkId === buildingId)
   /** While an activity shows, its building has the only marker on the map. */
   const onlyId = shownActivity ? buildingId : null
   /** Beside directions, buildings show no more than their codes. Any building can still be pressed on the model. */
-  const markedIds = useMemo(() => (onlyId ? [onlyId] : LANDMARKS.filter((l) => !routing || l.code).map((l) => l.id)), [onlyId, routing])
+  const markedIds = useMemo(() => (onlyId ? [onlyId] : landmarks.filter((l) => !routing || l.codes?.length).map((l) => l.id)), [landmarks, onlyId, routing])
   /** Every point is on the map while an end is being chosen. After that, only the chosen ones are. */
   const choosingOnMap = routing && choosing !== null
   const pointIds = useMemo(
@@ -193,13 +200,13 @@ export default function App() {
       }
       if (id === 'closeup') {
         rememberView()
-        setBuildingId((current) => current ?? CLOSE_UP_DEFAULT)
+        setBuildingId((current) => current ?? (landmarks.find((l) => l.id === CLOSE_UP_DEFAULT) ?? landmarks[0]).id)
       }
       // The list helps to go to the next building. On a phone it would cover the map.
       if (id !== 'campus' && !narrowQuery.matches) setPanel((current) => current ?? 'buildings')
       frame(id)
     },
-    [frame, rememberView],
+    [frame, landmarks, rememberView],
   )
 
   /** Picks a building, from the sidebar or the model, and shows it in the sidebar. Picking the same one again goes back to how it was. */
@@ -220,6 +227,14 @@ export default function App() {
       setListFolded(true)
       frame('closeup')
     }
+  }
+
+  /** Picks a building in the list. Where a room was searched for, its details open on the floor of that room. */
+  const pickListed = (id: string, room?: string) => {
+    if (!room || id !== buildingId) toggleBuilding(id)
+    if (!room) return
+    setWantedRoom(room)
+    setDetailsId(id)
   }
 
   /** Flies to where an activity is, with the list of activities beside it. */
@@ -249,7 +264,7 @@ export default function App() {
     setEnds(next)
     setChoosing(next[other] ? null : other)
     if (!next.from || !next.to) return
-    if (findRoute(next.from, next.to)) {
+    if (walkBetween(data, next.from, next.to)) {
       setBuildingId(null)
       setFolded(true)
       frame('route')
@@ -358,10 +373,23 @@ export default function App() {
     say(saved ? `${building.name} saved. It comes first when you plan a walk.` : `${building.name} is no longer saved.`)
   }
 
+  // Fresh data can take away what is picked.
+  const [laidOut, setLaidOut] = useState(landmarks)
+  if (laidOut !== landmarks) {
+    setLaidOut(landmarks)
+    if ([ends.from, ends.to].some((id) => id && !isShown(id))) clearRoute()
+    if (buildingId && !isShown(buildingId)) {
+      setBuildingId(null)
+      if (shotId === 'closeup') frame('campus')
+    }
+  }
+
   /** On the map, a press picks an end of the route while one is being chosen, and a building otherwise. */
   const press = (id: string) => {
     // A tap while rolling would throw the camera off the ball.
     if (roaming) return
+    // A building that admins have hidden still stands on the model, but answers to nothing.
+    if (!isShown(id)) return
     if (routing && choosing) pickEnd(id)
     else if (!route) toggleBuilding(id)
   }
@@ -438,7 +466,7 @@ export default function App() {
               route={route}
               theme={theme}
               onPressBuilding={press}
-              onHoverBuilding={setHoveredId}
+              onHoverBuilding={(id) => setHoveredId(id && isShown(id) ? id : null)}
               onReframe={() => {
                 setReframed(true)
                 setFolded(true)
@@ -463,7 +491,7 @@ export default function App() {
                   </div>
                 )
               })}
-              {LANDMARKS.filter((l) => markedIds.includes(l.id)).map((building) => {
+              {landmarks.filter((l) => markedIds.includes(l.id)).map((building) => {
                 const active = activeIds.includes(building.id)
                 const hovered = hoveredId === building.id
                 return (
@@ -480,8 +508,11 @@ export default function App() {
                       nameless={routing}
                       onShowActivity={shownActivity?.landmarkId === building.id ? () => pickActivity(shownActivity) : undefined}
                       onShowDetails={
-                        building.id === buildingId && !routing && !roaming && panel !== 'activity' && CAMPUS_BUILDINGS.includes(building)
-                          ? () => setDetailsId(building.id)
+                        building.id === buildingId && !routing && !roaming && panel !== 'activity' && data.buildings.includes(building)
+                          ? () => {
+                              setWantedRoom(undefined)
+                              setDetailsId(building.id)
+                            }
                           : undefined
                       }
                       onPick={press}
@@ -538,7 +569,7 @@ export default function App() {
                 <div className="app__sheet app__sheet--buildings">
                   <BuildingPanel
                     selectedId={buildingId}
-                    onSelect={toggleBuilding}
+                    onSelect={pickListed}
                     savedIds={savedIds}
                     onToggleSaved={saveBuilding}
                     open={panel === 'buildings'}
@@ -673,8 +704,8 @@ export default function App() {
                   )}
                 </div>
 
-                {LANDMARKS.filter((l) => l.id === detailsId).map((building) => (
-                  <BuildingDetails key={building.id} building={building} onClose={() => setDetailsId(null)} />
+                {landmarks.filter((l) => l.id === detailsId).map((building) => (
+                  <BuildingDetails key={building.id} building={building} room={wantedRoom} onClose={() => setDetailsId(null)} />
                 ))}
 
                 <div className="app__toast">

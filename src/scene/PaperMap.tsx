@@ -1,5 +1,6 @@
 import { useThree } from '@react-three/fiber'
 import { useEffect, useMemo } from 'react'
+import { useCampusData } from '../lib/campusData'
 import { createPaperMap } from '../lib/paperMap'
 import { WORLD_D, WORLD_W } from '../lib/space'
 import type { Theme } from '../lib/theme'
@@ -10,7 +11,8 @@ const LIFT = 0.02
 /** The flat map, laid on the board in place of the model. No light or shadow falls on it. */
 export function PaperMap({ theme }: { theme: Theme }) {
   const invalidate = useThree((state) => state.invalidate)
-  const map = useMemo(() => createPaperMap(theme), [theme])
+  const { landmarks } = useCampusData()
+  const map = useMemo(() => createPaperMap(theme, landmarks), [theme, landmarks])
 
   useEffect(() => {
     invalidate()

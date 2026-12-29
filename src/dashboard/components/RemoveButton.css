@@ -1,0 +1,135 @@
+.remove-button {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 0.5rem;
+  min-height: 2.5rem;
+  margin: 0;
+  padding: 0.375rem 1rem 0.375rem 0.75rem;
+  border: 0;
+  border-radius: 1.25rem;
+  background: none;
+  color: var(--alert);
+  font: inherit;
+  font-size: 0.9375rem;
+  font-weight: 560;
+  cursor: pointer;
+  transition: background-color 0.25s;
+}
+
+.remove-button--small {
+  align-self: center;
+  justify-content: center;
+  width: 2.5rem;
+  padding: 0;
+}
+
+.remove-button:hover {
+  background: color-mix(in srgb, var(--alert) 12%, transparent);
+}
+
+.remove-button:focus-visible {
+  outline: 2px solid var(--amber);
+  outline-offset: -2px;
+}
+
+.remove-button__icon {
+  width: 1.125rem;
+  height: 1.125rem;
+  transition: rotate 0.35s var(--spring);
+}
+
+.remove-button:hover .remove-button__icon {
+  rotate: -12deg;
+}
+
+.remove-button__sheet {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 0.875rem 1rem;
+  border-radius: 1.25rem;
+  background: color-mix(in srgb, var(--alert) 10%, var(--paper));
+  color: var(--ink);
+  animation: remove-button-open 0.4s var(--settle);
+}
+
+.remove-button__sheet--shaking {
+  animation: remove-button-shake 0.42s;
+}
+
+@keyframes remove-button-open {
+  from {
+    opacity: 0;
+    clip-path: inset(0 60% 60% 0 round 1.25rem);
+  }
+
+  to {
+    clip-path: inset(0 0 0 0 round 1.25rem);
+  }
+}
+
+@keyframes remove-button-shake {
+  25% {
+    transform: translateX(-0.4375rem);
+  }
+
+  50% {
+    transform: translateX(0.3125rem);
+  }
+
+  75% {
+    transform: translateX(-0.1875rem);
+  }
+}
+
+.remove-button__question {
+  margin: 0 0 0.75rem;
+  font-size: 0.9375rem;
+  line-height: 1.45;
+}
+
+.remove-button__row {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.remove-button__choice {
+  min-height: 2.5rem;
+  margin: 0;
+  padding: 0.375rem 1.125rem;
+  border: 0;
+  border-radius: 1.25rem;
+  background: var(--mist);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.25s;
+}
+
+.remove-button__choice:hover {
+  background: var(--mist-deep);
+}
+
+.remove-button__choice--final,
+.remove-button__choice--final:hover {
+  background: var(--alert);
+  color: light-dark(#ffffff, #2a0d06);
+}
+
+.remove-button__choice:focus-visible {
+  outline: 2px solid var(--amber);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .remove-button__sheet,
+  .remove-button__sheet--shaking {
+    animation: none;
+  }
+
+  .remove-button__icon {
+    transition: none;
+  }
+}

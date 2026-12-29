@@ -1,0 +1,15 @@
+.code-stack {
+  display: inline-flex;
+  flex: none;
+  transition: scale 0.4s var(--spring);
+}
+
+.code-stack:hover {
+  scale: 1.12;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .code-stack {
+    transition: none;
+  }
+}

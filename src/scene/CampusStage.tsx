@@ -57,7 +57,7 @@ import { createView, type CameraHandle } from './view'
  * Corners of every building with a code, which the flat map opens on. Without the faculty east of the highway, which
  * would leave the rest too small to read.
  */
-const MAIN_CAMPUS: MapPoint[] = LANDMARKS.filter((l) => l.code)
+const MAIN_CAMPUS: MapPoint[] = LANDMARKS.filter((l) => l.codes?.length)
   .flatMap((l) => BUILDINGS.filter((b) => l.footprints.includes(b.id)).flatMap((b) => b.points))
   .filter(([x]) => x < 1900)
 

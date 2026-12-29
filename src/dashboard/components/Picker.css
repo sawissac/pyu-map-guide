@@ -1,0 +1,167 @@
+.picker {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3125rem;
+  min-width: 0;
+}
+
+.picker__label {
+  color: var(--ink-soft);
+  font-size: 0.8125rem;
+  font-weight: 560;
+}
+
+.picker__button {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 2.75rem;
+  margin: 0;
+  padding: 0.5rem 0.75rem 0.5rem 0.875rem;
+  border: 0;
+  border-radius: 0.875rem;
+  background: var(--mist);
+  color: var(--ink);
+  font: inherit;
+  font-size: 1rem;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.25s;
+}
+
+.picker__button:hover {
+  background: var(--mist-deep);
+}
+
+.picker__button:focus-visible {
+  outline: 2px solid var(--amber);
+  outline-offset: 2px;
+}
+
+.picker__value {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  animation: picker-swap 0.32s var(--settle);
+}
+
+.picker__value--empty {
+  color: var(--ink-soft);
+}
+
+@keyframes picker-swap {
+  from {
+    opacity: 0;
+    filter: blur(3px);
+    transform: translateY(0.5rem);
+  }
+}
+
+.picker__arrow {
+  flex: none;
+  width: 1.125rem;
+  height: 1.125rem;
+  color: var(--ink-soft);
+  transition: rotate 0.35s var(--spring);
+}
+
+.picker--open .picker__arrow {
+  rotate: 180deg;
+}
+
+.picker__list {
+  position: absolute;
+  z-index: 5;
+  top: 100%;
+  right: 0;
+  left: 0;
+  box-sizing: border-box;
+  max-height: 16rem;
+  margin-top: 0.25rem;
+  padding: 0.3125rem;
+  overflow-y: auto;
+  border-radius: 1.125rem;
+  background: var(--paper);
+  box-shadow: var(--raise);
+  /* Out of the button's own shape. */
+  animation: picker-grow 0.38s var(--settle);
+}
+
+@keyframes picker-grow {
+  from {
+    opacity: 0.4;
+    clip-path: inset(0 0 calc(100% - 2.75rem) 0 round 0.875rem);
+    transform: translateY(-2.75rem);
+  }
+
+  to {
+    clip-path: inset(0 0 0 0 round 1.125rem);
+  }
+}
+
+.picker__option {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 2.5rem;
+  margin: 0;
+  padding: 0.375rem 0.625rem;
+  border: 0;
+  border-radius: 0.8125rem;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.9375rem;
+  text-align: left;
+  cursor: pointer;
+  animation: picker-swap 0.3s calc(var(--turn) * 22ms) var(--settle) backwards;
+}
+
+.picker__option:hover,
+.picker__option:focus-visible {
+  outline: none;
+  background: var(--mist);
+}
+
+.picker__option--selected {
+  font-weight: 640;
+}
+
+.picker__text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.picker__note {
+  color: var(--ink-soft);
+  font-size: 0.8125rem;
+  font-weight: 400;
+}
+
+.picker__tick {
+  flex: none;
+  width: 1.125rem;
+  height: 1.125rem;
+  color: var(--amber);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .picker__value,
+  .picker__list,
+  .picker__option {
+    animation: none;
+  }
+
+  .picker__arrow {
+    transition: none;
+  }
+}

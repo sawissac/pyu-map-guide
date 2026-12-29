@@ -1,0 +1,249 @@
+.use-routes__ends,
+.use-routes__stops,
+.use-routes__rows {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.use-routes__end,
+.use-routes__stop {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  min-height: 2.75rem;
+  padding: 0 0.25rem 0 0.625rem;
+  border-radius: 1rem;
+  background: var(--mist);
+  color: var(--ink-soft);
+  transition: color 0.3s;
+}
+
+.use-routes__end--set,
+.use-routes__stop {
+  color: var(--ink);
+}
+
+.use-routes__stop {
+  animation: use-routes-pop 0.42s var(--spring);
+}
+
+@keyframes use-routes-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.85);
+  }
+}
+
+.use-routes__letter {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 1.625rem;
+  height: 1.625rem;
+  border-radius: 50%;
+  background: var(--mist-deep);
+  color: var(--ink);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  transition:
+    background-color 0.3s,
+    color 0.3s;
+}
+
+.use-routes__letter--stop,
+.use-routes__end--set .use-routes__letter {
+  background: var(--route);
+  color: light-dark(#ffffff, #0b0c0e);
+}
+
+.use-routes__place {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 0.9375rem;
+  font-weight: 560;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  animation: use-routes-swap 0.35s var(--settle);
+}
+
+@keyframes use-routes-swap {
+  from {
+    opacity: 0;
+    filter: blur(3px);
+    transform: translateY(0.5rem);
+  }
+}
+
+.use-routes__icon-button {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--ink-soft);
+  cursor: pointer;
+  transition:
+    background-color 0.2s,
+    color 0.2s,
+    transform 0.35s var(--spring);
+}
+
+.use-routes__icon-button:hover {
+  background: var(--mist-deep);
+  color: var(--ink);
+}
+
+.use-routes__icon-button:active {
+  transform: scale(0.82);
+}
+
+.use-routes__icon-button:disabled {
+  opacity: 0.35;
+  background: none;
+  cursor: default;
+}
+
+.use-routes__icon {
+  flex: none;
+  width: 1.0625rem;
+  height: 1.0625rem;
+}
+
+.use-routes__icon--onward {
+  rotate: -90deg;
+}
+
+.use-routes__sums {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1rem;
+  animation: use-routes-swap 0.4s var(--settle);
+}
+
+.use-routes__sum {
+  display: flex;
+  flex-direction: column;
+  color: var(--ink-soft);
+  font-size: 0.8125rem;
+  line-height: 1.4;
+}
+
+.use-routes__figure {
+  color: var(--ink);
+  font-family: 'Mitr', 'Anuphan Variable', sans-serif;
+  font-size: 1.375rem;
+  line-height: 1.4;
+}
+
+.use-routes__sum--special .use-routes__figure {
+  color: var(--route);
+}
+
+.use-routes__empty {
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 0.9375rem;
+  line-height: 1.5;
+}
+
+.use-routes__state {
+  flex: 1;
+  min-width: 7rem;
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 0.875rem;
+  line-height: 1.4;
+}
+
+.use-routes__state--wrong {
+  color: var(--alert);
+  animation: use-routes-shake 0.42s;
+}
+
+@keyframes use-routes-shake {
+  25% {
+    transform: translateX(-0.4375rem);
+  }
+
+  50% {
+    transform: translateX(0.3125rem);
+  }
+
+  75% {
+    transform: translateX(-0.1875rem);
+  }
+}
+
+.use-routes__row {
+  animation: use-routes-pop 0.42s calc(var(--turn) * 30ms) var(--settle) backwards;
+}
+
+.use-routes__open {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 3.5rem;
+  margin: 0;
+  padding: 0.5rem 0.75rem;
+  border: 0;
+  border-radius: 1.125rem;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.2s;
+}
+
+.use-routes__open:hover {
+  background: var(--mist);
+}
+
+.use-routes__open--off {
+  color: var(--ink-soft);
+}
+
+.use-routes__pair {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 1rem;
+  font-weight: 640;
+}
+
+.use-routes__via {
+  color: var(--ink-soft);
+  font-size: 0.8125rem;
+  line-height: 1.5;
+}
+
+.use-routes__icon-button:focus-visible,
+.use-routes__open:focus-visible {
+  outline: 2px solid var(--amber);
+  outline-offset: -2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .use-routes__stop,
+  .use-routes__place,
+  .use-routes__sums,
+  .use-routes__state--wrong,
+  .use-routes__row {
+    animation: none;
+  }
+
+  .use-routes__icon-button {
+    transition: none;
+  }
+}

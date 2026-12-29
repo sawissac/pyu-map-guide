@@ -1,8 +1,8 @@
 import { IconCalendarEvent, IconClock, IconDoor, IconSearch, IconX } from '@tabler/icons-react'
-import { useEffect, useRef, useState, type CSSProperties } from 'react'
-import { ACTIVITIES, type Activity } from '../data/activities'
-import { LANDMARKS } from '../data/campus'
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import type { Activity } from '../data/activities'
 import { formatDate, formatHours } from '../lib/campusClock'
+import { useCampusData } from '../lib/campusData'
 import './ActivityPanel.css'
 
 type ActivityPanelProps = {
@@ -13,21 +13,38 @@ type ActivityPanelProps = {
   onClose: () => void
 }
 
-/** The buildings with something going on, each with its activities. */
-const PLACES = LANDMARKS.map((place) => ({
-  place,
-  activities: ACTIVITIES.filter((a) => a.landmarkId === place.id),
-})).filter(({ activities }) => activities.length > 0)
+/** How many later dates of an activity are written out. */
+const MOST_DATES = 3
+
+/** Puts the times of one activity together: the next one, and the dates after it. */
+function byName(activities: Activity[]): { activity: Activity; later: Activity[] }[] {
+  const groups = new Map<string, Activity[]>()
+  for (const activity of activities) groups.set(activity.name, [...(groups.get(activity.name) ?? []), activity])
+  return [...groups.values()].map(([activity, ...later]) => ({ activity, later }))
+}
+
+const laterText = (later: Activity[]) => {
+  const dates = later.slice(0, MOST_DATES).map((a) => formatDate(a.date ?? '') + (a.room !== later[0].room && a.room ? ` in ${a.room}` : ''))
+  const left = later.length - dates.length
+  return `Also ${dates.join('; ')}${left > 0 ? `; and ${left} more` : ''}`
+}
 
 /** Sidebar with what goes on around the campus. Fills the box its parent gives it. */
 export function ActivityPanel({ selectedId, onSelect, open, onClose }: ActivityPanelProps) {
   const close = useRef<HTMLButtonElement>(null)
   const [query, setQuery] = useState('')
 
+  const data = useCampusData()
+  /** The buildings with something going on, each with its activities. */
+  const busy = useMemo(
+    () => data.landmarks.map((place) => ({ place, activities: data.activities.filter((a) => a.landmarkId === place.id) })).filter(({ activities }) => activities.length > 0),
+    [data],
+  )
+
   const words = query.trim().toLowerCase()
-  const found = PLACES.map(({ place, activities }) => ({
+  const found = busy.map(({ place, activities }) => ({
     place,
-    activities: activities.filter((a) => `${a.name} ${a.detail} ${a.room ?? ''} ${place.code ?? ''} ${place.name} ${place.detail}`.toLowerCase().includes(words)),
+    activities: activities.filter((a) => `${a.name} ${a.detail} ${a.room ?? ''} ${place.codes?.join(' ') ?? ''} ${place.name} ${place.detail}`.toLowerCase().includes(words)),
   })).filter(({ activities }) => activities.length > 0)
 
   useEffect(() => {
@@ -78,14 +95,14 @@ export function ActivityPanel({ selectedId, onSelect, open, onClose }: ActivityP
       <div className="activity-panel__list" data-testid="activity-panel-list">
         {found.length === 0 && (
           <p className="activity-panel__empty" data-testid="activity-panel-empty-message">
-            Nothing matches “{query.trim()}”.
+            {busy.length === 0 ? 'Nothing is coming up at the moment.' : `Nothing matches “${query.trim()}”.`}
           </p>
         )}
         {found.map(({ place, activities }) => (
           <section key={place.id} className="activity-panel__section">
-            <h3 className="activity-panel__section-title">{[place.code, place.detail].filter(Boolean).join(' · ')}</h3>
+            <h3 className="activity-panel__section-title">{[...(place.codes ?? []), place.detail].join(' · ')}</h3>
             <ul className="activity-panel__items">
-              {activities.map((activity, order) => {
+              {byName(activities).map(({ activity, later }, order) => {
                 const selected = activity.id === selectedId
                 return (
                   <li
@@ -124,6 +141,7 @@ export function ActivityPanel({ selectedId, onSelect, open, onClose }: ActivityP
                             {formatHours(activity.hours)}
                           </span>
                         )}
+                        {later.length > 0 && <span className="activity-panel__later">{laterText(later)}</span>}
                       </span>
                     </button>
                   </li>

@@ -1,0 +1,265 @@
+import { useSyncExternalStore } from 'react'
+import { ACTIVITIES, type Activity } from '../data/activities'
+import { BUILDING_DETAILS, type BuildingDetail } from '../data/buildingDetails'
+import { CAMPUS_BUILDINGS, LANDMARKS, PLACES, type Landmark, type LandmarkUse } from '../data/campus'
+import type { MapPoint } from '../data/types'
+import { findRoute, junctionAt, type Route } from './routes'
+
+/*
+ * What the map says about the campus: names, codes, rooms, activities and special routes. Admins keep it in the
+ * database, at /dashboard, and it is laid over what the code knows by landmark id. Shapes and places of the 3D model
+ * always come from the code. When the database cannot be reached the last copy read is used, and without one the data in
+ * src/data. Anybody may read it, so nobody has to sign in.
+ */
+
+/** A walk that an admin chose for these two ends, past these junctions. */
+type SpecialRoute = { from: string; to: string; via: string[]; bothWays: boolean }
+
+export type CampusData = {
+  /** Everything that can be picked, buildings before places. */
+  landmarks: Landmark[]
+  /** Those of the university itself. */
+  buildings: Landmark[]
+  /** Gates, stops and shops around it. */
+  places: Landmark[]
+  details: Record<string, BuildingDetail>
+  activities: Activity[]
+  routes: SpecialRoute[]
+}
+
+type Rows = {
+  buildings: { id: string; slug: string; name: string; detail: string; local_name: string | null; about: string | null; use: LandmarkUse; floors: number | null }[]
+  building_codes: { id: string; building_id: string; code: string; position: number }[]
+  rooms: { id: string; building_id: string; code_id: string | null; floor: number; number: string; purpose: string | null }[]
+  activities: { id: string; name: string; description: string }[]
+  activity_sessions: { id: string; activity_id: string; building_id: string; room_id: string | null; on_date: string; start_time: string | null; end_time: string | null }[]
+  map_points: { id: string; building_id: string | null; x: number | null; y: number | null }[]
+  custom_routes: { id: string; from_point_id: string; to_point_id: string; both_ways: boolean }[]
+  custom_route_stops: { route_id: string; position: number; point_id: string }[]
+}
+
+const BUILT_IN: CampusData = { landmarks: LANDMARKS, buildings: CAMPUS_BUILDINGS, places: PLACES, details: BUILDING_DETAILS, activities: ACTIVITIES, routes: [] }
+
+/** Uses that put a new building among the places nearby. */
+const NEARBY: LandmarkUse[] = ['gate', 'stop', 'atm', 'store', 'sport']
+/** Rim of the badges of a building that has no roof on the model. */
+const NEW_COLOR = '#7d97a0'
+
+const inOrder = new Intl.Collator('en', { numeric: true }).compare
+
+/** 09:30 as 9.5. */
+const hourOf = (time: string) => Number(time.slice(0, 2)) + Number(time.slice(3, 5)) / 60
+
+/** Chiang Mai is seven hours ahead of UTC all year. */
+const campusTime = (date: string, hour: number) => Date.parse(`${date}T00:00:00Z`) + (hour - 7) * 3_600_000
+
+/** When a session is over. One without an end lasts out its day, and one that ends before it starts ends the next day. */
+function endOf({ on_date, start_time, end_time }: Rows['activity_sessions'][number]): number {
+  if (!start_time || !end_time) return campusTime(on_date, 24)
+  const end = hourOf(end_time)
+  return campusTime(on_date, end < hourOf(start_time) ? end + 24 : end)
+}
+
+function compose(rows: Rows, now = Date.now()): CampusData {
+  const codeOf = new Map(rows.building_codes.map((c) => [c.id, c]))
+  const slugOf = new Map(rows.buildings.map((b) => [b.id, b.slug]))
+  const pointOf = new Map(rows.map_points.map((p) => [p.id, p]))
+  const nameOf = (room: Rows['rooms'][number]) => `${codeOf.get(room.code_id ?? '')?.code ?? ''}${room.number}`
+  const at = (p?: { x: number | null; y: number | null }): MapPoint | undefined => (p && p.x !== null && p.y !== null ? [Number(p.x), Number(p.y)] : undefined)
+
+  const laid = rows.buildings.flatMap((row): Landmark[] => {
+    const known = LANDMARKS.find((l) => l.id === row.slug)
+    const spot = at(rows.map_points.find((p) => p.building_id === row.id))
+    if (!known && !spot) return []
+    const codes = rows.building_codes
+      .filter((c) => c.building_id === row.id)
+      .sort((a, b) => a.position - b.position)
+      .map((c) => c.code)
+    return [
+      {
+        ...(known ?? { footprints: [], roofColor: NEW_COLOR, at: spot }),
+        id: row.slug,
+        codes: codes.length > 0 ? codes : undefined,
+        name: row.name,
+        detail: row.detail,
+        localName: row.local_name ?? undefined,
+        use: row.use,
+      },
+    ]
+  })
+  // In the order of the code, with new ones after.
+  const rank = new Map(LANDMARKS.map((l, i) => [l.id, i]))
+  laid.sort((a, b) => (rank.get(a.id) ?? Infinity) - (rank.get(b.id) ?? Infinity) || inOrder(a.name, b.name))
+  const nearby = (l: Landmark) => (rank.has(l.id) ? PLACES.some((p) => p.id === l.id) : NEARBY.includes(l.use))
+  const buildings = laid.filter((l) => !nearby(l))
+  const places = laid.filter(nearby)
+
+  const details: CampusData['details'] = {}
+  for (const row of rows.buildings) {
+    const inside = rows.rooms.filter((r) => r.building_id === row.id).sort((a, b) => inOrder(nameOf(a), nameOf(b)))
+    const floors = Math.max(row.floors ?? 0, ...inside.map((r) => r.floor))
+    details[row.slug] = {
+      about: row.about ?? undefined,
+      floors: floors || undefined,
+      rooms: inside.length > 0 ? Array.from({ length: floors }, (_, i) => inside.filter((r) => r.floor === i + 1).map(nameOf)) : undefined,
+      uses: Object.fromEntries(inside.flatMap((r) => (r.purpose ? [[nameOf(r), r.purpose]] : []))),
+      elsewhere: rows.rooms
+        .filter((r) => r.building_id !== row.id && codeOf.get(r.code_id ?? '')?.building_id === row.id)
+        .sort((a, b) => inOrder(nameOf(a), nameOf(b)))
+        .map((r) => ({ room: nameOf(r), building: rows.buildings.find((b) => b.id === r.building_id)?.name ?? 'another building', floor: r.floor })),
+    }
+  }
+
+  const activities = rows.activity_sessions
+    .filter((s) => endOf(s) > now)
+    .sort((a, b) => `${a.on_date} ${a.start_time ?? ''}`.localeCompare(`${b.on_date} ${b.start_time ?? ''}`))
+    .flatMap((s): Activity[] => {
+      const activity = rows.activities.find((a) => a.id === s.activity_id)
+      const landmarkId = slugOf.get(s.building_id)
+      if (!activity || !landmarkId) return []
+      const room = rows.rooms.find((r) => r.id === s.room_id)
+      return [
+        {
+          id: s.id,
+          name: activity.name,
+          detail: activity.description,
+          room: room && nameOf(room),
+          date: s.on_date,
+          hours: s.start_time ? { from: hourOf(s.start_time), to: s.end_time ? hourOf(s.end_time) : undefined } : undefined,
+          landmarkId,
+        },
+      ]
+    })
+
+  /** What the path finder calls a saved point. The names of junctions can move on, so those go by their spot. */
+  const keyOf = (id: string): string | undefined => {
+    const point = pointOf.get(id)
+    if (point?.building_id) return slugOf.get(point.building_id)
+    const spot = at(point)
+    return spot && junctionAt(spot)?.id
+  }
+  const routes = rows.custom_routes.flatMap((r): SpecialRoute[] => {
+    const from = keyOf(r.from_point_id)
+    const to = keyOf(r.to_point_id)
+    const via = rows.custom_route_stops
+      .filter((s) => s.route_id === r.id)
+      .sort((a, b) => a.position - b.position)
+      .map((s) => keyOf(s.point_id))
+    // With a point gone from the map the walk would not be the one that was chosen.
+    return from && to && via.length > 0 && via.every((id) => id !== undefined) ? [{ from, to, via, bothWays: r.both_ways }] : []
+  })
+  return { landmarks: [...buildings, ...places], buildings, places, details, activities, routes }
+}
+
+const STORE_KEY = 'campus-map-data-1'
+const URL_BASE = import.meta.env.VITE_SUPABASE_URL as string | undefined
+const KEY = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as string | undefined
+
+/** The most rows the database gives at a time. */
+const PAGE = 1000
+/** Coming back to the page reads again, but not more often than this. */
+const REST = 10_000
+
+async function read<T extends keyof Rows>(table: T, columns: string, order = 'id', filter = ''): Promise<Rows[T]> {
+  const all: unknown[] = []
+  for (;;) {
+    const answer = await fetch(`${URL_BASE}/rest/v1/${table}?select=${columns}&order=${order}&limit=${PAGE}&offset=${all.length}${filter}`, {
+      headers: { apikey: KEY ?? '' },
+      signal: AbortSignal.timeout(12_000),
+    })
+    if (!answer.ok) throw new Error(`${table}: ${answer.status}`)
+    const page = (await answer.json()) as unknown[]
+    all.push(...page)
+    if (page.length < PAGE) return all as Rows[T]
+  }
+}
+
+async function readAll(): Promise<Rows> {
+  // One from yesterday can run on past midnight.
+  const yesterday = new Date(Date.now() + 7 * 3_600_000 - 86_400_000).toISOString().slice(0, 10)
+  const [buildings, building_codes, rooms, activities, activity_sessions, map_points, custom_routes, custom_route_stops] = await Promise.all([
+    read('buildings', 'id,slug,name,detail,local_name,about,use,floors'),
+    read('building_codes', 'id,building_id,code,position'),
+    read('rooms', 'id,building_id,code_id,floor,number,purpose'),
+    read('activities', 'id,name,description'),
+    read('activity_sessions', 'id,activity_id,building_id,room_id,on_date,start_time,end_time', 'id', `&on_date=gte.${yesterday}`),
+    read('map_points', 'id,building_id,x,y'),
+    read('custom_routes', 'id,from_point_id,to_point_id,both_ways'),
+    read('custom_route_stops', 'route_id,position,point_id', 'route_id,position'),
+  ])
+  return { buildings, building_codes, rooms, activities, activity_sessions, map_points, custom_routes, custom_route_stops }
+}
+
+function lastCopy(): CampusData | null {
+  try {
+    const saved = localStorage.getItem(STORE_KEY)
+    return saved ? compose(JSON.parse(saved) as Rows) : null
+  } catch {
+    // Storage can be blocked, or hold something that no longer fits.
+    return null
+  }
+}
+
+let current: CampusData = (URL_BASE && lastCopy()) || BUILT_IN
+let asked = 0
+const listeners = new Set<() => void>()
+
+async function refresh() {
+  if (!URL_BASE || !KEY || Date.now() - asked < REST) return
+  asked = Date.now()
+  try {
+    const rows = await readAll()
+    // Tables that were made but never filled say nothing about the campus.
+    if (rows.buildings.length === 0) return
+    const next = compose(rows)
+    try {
+      localStorage.setItem(STORE_KEY, JSON.stringify(rows))
+    } catch {
+      // See lastCopy. The next visit then starts from the data in the code.
+    }
+    // The same again would only draw everything anew.
+    if (JSON.stringify(next) === JSON.stringify(current)) return
+    current = next
+    listeners.forEach((listener) => listener())
+  } catch (error) {
+    // The map works without it.
+    console.warn('The campus data could not be read, so the map shows what it had.', error)
+  }
+}
+
+void refresh()
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') void refresh()
+})
+
+export const campusData = () => current
+
+function subscribe(listener: () => void) {
+  listeners.add(listener)
+  return () => {
+    listeners.delete(listener)
+  }
+}
+
+export const useCampusData = () => useSyncExternalStore(subscribe, campusData)
+
+/** The walk to show between two ends: the one an admin chose for them, or else the shortest. */
+export function walkBetween({ landmarks, routes }: CampusData, from: string, to: string): Route | null {
+  // Ones without a door on the paths are reached from where they stand.
+  const spots = Object.fromEntries(landmarks.flatMap((l) => (l.at ? [[l.id, l.at] as const] : [])))
+  const chosen = routes.find((r) => r.from === from && r.to === to)
+  const back = chosen ? undefined : routes.find((r) => r.bothWays && r.from === to && r.to === from)
+  const via = chosen?.via ?? back?.via.toReversed()
+  return (via && findRoute(from, to, via, spots)) ?? findRoute(from, to, [], spots)
+}
+
+/** The room somebody means by typing its whole name, or enough of it to tell: PC101, or PC10. */
+export function roomFor({ details }: CampusData, id: string, query: string): string | undefined {
+  const words = query.replace(/\s+/g, '').toLowerCase()
+  if (words.length < 3) return undefined
+  return details[id]?.rooms?.flat().find((room) => room.toLowerCase().startsWith(words))
+}
+
+/** Whether a landmark answers to what was typed: its codes, names, or one of its rooms. */
+export const answersTo = (data: CampusData, l: Landmark, query: string) =>
+  `${l.codes?.join(' ') ?? ''} ${l.name} ${l.detail} ${l.localName ?? ''}`.toLowerCase().includes(query.trim().toLowerCase()) || roomFor(data, l.id, query) !== undefined

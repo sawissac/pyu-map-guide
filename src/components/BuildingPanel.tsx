@@ -1,23 +1,21 @@
 import { IconCheck, IconHeart, IconHeartFilled, IconSearch, IconX } from '@tabler/icons-react'
-import { useEffect, useRef, useState } from 'react'
-import { CAMPUS_BUILDINGS, PLACES, type Landmark } from '../data/campus'
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import type { Landmark } from '../data/campus'
+import { answersTo, roomFor, useCampusData } from '../lib/campusData'
 import { LANDMARK_ICONS } from '../lib/landmarkIcons'
+import { CodeGroup } from './CodeGroup'
 import './BuildingPanel.css'
 
-/** Buildings with a code first, in code order; the rest keep the campus map's order. */
-const LISTED = [...CAMPUS_BUILDINGS].sort((a, b) =>
-  a.code && b.code ? a.code.localeCompare(b.code) : Number(Boolean(b.code)) - Number(Boolean(a.code)),
-)
-
-const SECTIONS = [
-  { id: 'buildings', title: null, items: LISTED },
-  { id: 'places', title: 'Places nearby', items: PLACES },
-]
+/** Buildings with a code first, in the order of their main codes; the rest keep the campus map's order. */
+const listed = (buildings: Landmark[]) =>
+  [...buildings].sort((a, b) =>
+    a.codes?.length && b.codes?.length ? a.codes[0].localeCompare(b.codes[0]) : Number(Boolean(b.codes?.length)) - Number(Boolean(a.codes?.length)),
+  )
 
 type BuildingPanelProps = {
   selectedId: string | null
-  /** Called for the picked building too, to let it go. */
-  onSelect: (id: string) => void
+  /** Called for the picked building too, to let it go. `room` is the one that was searched for, if that is how it was found. */
+  onSelect: (id: string, room?: string) => void
   savedIds: readonly string[]
   onToggleSaved: (building: Landmark) => void
   open: boolean
@@ -49,11 +47,20 @@ export function BuildingPanel({
   const search = useRef<HTMLInputElement>(null)
   const [query, setQuery] = useState('')
 
+  const data = useCampusData()
+  const sections = useMemo(
+    () => [
+      { id: 'buildings', title: null, items: listed(data.buildings) },
+      { id: 'places', title: 'Places nearby', items: data.places },
+    ],
+    [data],
+  )
+
   const words = query.trim().toLowerCase()
-  const found = SECTIONS.map((section) => ({
+  const found = sections.map((section) => ({
     ...section,
     // Folded, the picked building shows even when the search does not match it.
-    items: section.items.filter((b) => (folded && b.id === selectedId) || `${b.code ?? ''} ${b.name} ${b.detail}`.toLowerCase().includes(words)),
+    items: section.items.filter((b) => (folded && b.id === selectedId) || answersTo(data, b, query)),
   })).filter((section) => section.items.length > 0)
 
   const clearSearch = () => {
@@ -117,7 +124,7 @@ export function BuildingPanel({
           type="text"
           className="building-panel__input"
           value={query}
-          placeholder="Name or code"
+          placeholder="Name, code or room"
           aria-label="Search buildings"
           autoComplete="off"
           spellCheck={false}
@@ -126,7 +133,8 @@ export function BuildingPanel({
           onKeyDown={(event) => {
             const first = found[0]?.items[0]
             // Picking the picked one again would let it go.
-            if (event.key === 'Enter' && words && first && first.id !== selectedId) onSelect(first.id)
+            const room = first && roomFor(data, first.id, query)
+            if (event.key === 'Enter' && words && first && (room || first.id !== selectedId)) onSelect(first.id, room)
             // The first press of Escape clears the words, the next closes the sidebar.
             if (event.key === 'Escape' && query) {
               event.stopPropagation()
@@ -167,6 +175,7 @@ export function BuildingPanel({
                 const selected = building.id === selectedId
                 const saved = savedIds.includes(building.id)
                 const Icon = LANDMARK_ICONS[building.use]
+                const room = roomFor(data, building.id, query)
                 return (
                   <li
                     key={building.id}
@@ -178,14 +187,18 @@ export function BuildingPanel({
                       className="building-panel__button"
                       aria-pressed={selected}
                       data-testid={`building-panel-item-${building.id}`}
-                      onClick={() => onSelect(building.id)}
+                      onClick={() => onSelect(building.id, room)}
                     >
-                      <span className="building-panel__badge" style={{ borderColor: building.roofColor }}>
-                        {building.code ?? <Icon className="building-panel__badge-icon" stroke={1.75} aria-hidden="true" />}
-                      </span>
+                      {building.codes && building.codes.length > 1 ? (
+                        <CodeGroup className="building-panel__codes" codes={building.codes} style={{ '--tint': building.roofColor } as CSSProperties} />
+                      ) : (
+                        <span className="building-panel__badge" style={{ borderColor: building.roofColor }}>
+                          {building.codes?.[0] ?? <Icon className="building-panel__badge-icon" stroke={1.75} aria-hidden="true" />}
+                        </span>
+                      )}
                       <span className="building-panel__names">
                         <span className="building-panel__name">{building.name}</span>
-                        <span className="building-panel__detail">{building.detail}</span>
+                        <span className="building-panel__detail">{room ? `Room ${room} is here` : building.detail}</span>
                       </span>
                     </button>
                     <button

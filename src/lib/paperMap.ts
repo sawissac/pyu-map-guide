@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { CAR_PARKS, COURTS, LANDMARKS, PONDS, TRACK } from '../data/campus'
+import { CAR_PARKS, COURTS, PONDS, TRACK, type Landmark } from '../data/campus'
 import { ROADS, WATERWAYS } from '../data/roads'
 import type { MapPoint, Road } from '../data/types'
 import { BUILDINGS } from './plainBuildings'
@@ -71,7 +71,7 @@ function wrapped(ctx: CanvasRenderingContext2D, name: string) {
 }
 
 /** The names of the buildings with a code. One that would run into another is left out. */
-function writeNames(ctx: CanvasRenderingContext2D, ink: string, halo: string) {
+function writeNames(ctx: CanvasRenderingContext2D, landmarks: Landmark[], ink: string, halo: string) {
   ctx.font = `600 ${LETTERS}px 'Anuphan Variable', system-ui, sans-serif`
   ctx.textAlign = 'center'
   ctx.textBaseline = 'top'
@@ -80,9 +80,9 @@ function writeNames(ctx: CanvasRenderingContext2D, ink: string, halo: string) {
   ctx.strokeStyle = halo
   ctx.fillStyle = ink
   const taken: [west: number, north: number, east: number, south: number][] = []
-  for (const { name, code, footprints } of LANDMARKS) {
-    const points = BUILDINGS.filter((b) => footprints.includes(b.id)).flatMap((b) => b.points)
-    if (!code || points.length === 0) continue
+  for (const { name, codes, footprints, at } of landmarks) {
+    const points = at ? [at] : BUILDINGS.filter((b) => footprints.includes(b.id)).flatMap((b) => b.points)
+    if (!codes?.length || points.length === 0) continue
     const xs = points.map((p) => p[0])
     const ys = points.map((p) => p[1])
     const x = (Math.min(...xs) + Math.max(...xs)) / 2
@@ -100,7 +100,7 @@ function writeNames(ctx: CanvasRenderingContext2D, ink: string, halo: string) {
 }
 
 /** The campus drawn flat, in the manner of a street map on a phone. Drawn in reference pixels. */
-export function createPaperMap(theme: Theme): THREE.CanvasTexture {
+export function createPaperMap(theme: Theme, landmarks: Landmark[]): THREE.CanvasTexture {
   const colour = PALETTES[theme]
   const scale = WIDTH / MAP_W
   const canvas = document.createElement('canvas')
@@ -166,7 +166,7 @@ export function createPaperMap(theme: Theme): THREE.CanvasTexture {
     fill(building.points, colour.building)
     ctx.stroke()
   }
-  writeNames(ctx, colour.label, colour.halo)
+  writeNames(ctx, landmarks, colour.label, colour.halo)
 
   const texture = new THREE.CanvasTexture(canvas)
   texture.colorSpace = THREE.SRGBColorSpace

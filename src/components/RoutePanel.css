@@ -435,6 +435,8 @@
 }
 
 .route-panel__option-button {
+  --rim: var(--paper);
+
   display: flex;
   align-items: center;
   gap: 0.75rem;
@@ -453,6 +455,8 @@
 }
 
 .route-panel__option-button:hover {
+  --rim: var(--mist);
+
   background: var(--mist);
 }
 
@@ -477,6 +481,13 @@
 .route-panel__option-button:hover .route-panel__badge--junction {
   background: var(--route);
   color: #ffffff;
+}
+
+/* Two codes take no more room than a badge, so that the names stay in line. */
+.route-panel__codes {
+  flex: none;
+  margin: 0 -0.45rem;
+  font-size: 0.7rem;
 }
 
 .route-panel__badge-icon {

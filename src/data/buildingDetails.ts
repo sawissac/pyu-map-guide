@@ -6,6 +6,8 @@ export type BuildingDetail = {
   rooms?: string[][]
   /** What a room is for, by its name. Rooms left out are not said to be for anything. */
   uses?: Record<string, string>
+  /** Rooms that go by its code but are in another building. */
+  elsewhere?: { room: string; building: string; floor: number }[]
   /** The rooms are stand-ins. Not said anywhere on screen at present. */
   sample?: boolean
 }

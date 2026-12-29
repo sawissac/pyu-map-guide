@@ -67,10 +67,14 @@ export type ScreenSpot = { x: number; y: number; seen: boolean }
 export function placeMarkers<A extends MarkerTraits>(nodes: MarkerNodes, anchors: A[], width: number, screenOf: (anchor: A) => ScreenSpot) {
   // All reading of the layout comes first, so the browser only has to work it out once.
   const halves = new Map<string, number>()
+  /** Those of markers that are wider than most without their label, for showing several codes. */
+  const wide = new Map<string, number>()
   for (const { id } of anchors) {
     const node = nodes.get(id)
     const tag = node?.firstElementChild
     if (tag instanceof HTMLElement && node?.classList.contains('building-marker--open')) halves.set(id, tag.offsetWidth / 2)
+    const face = tag?.firstElementChild
+    if (face instanceof HTMLElement && node?.classList.contains('building-marker--grouped')) wide.set(id, face.offsetWidth / 2 + 2)
   }
   const placed: { x: number; y: number; half: number }[] = []
   for (const anchor of anchors) {
@@ -81,10 +85,11 @@ export function placeMarkers<A extends MarkerTraits>(nodes: MarkerNodes, anchors
     const { x, y } = spot
     let { seen } = spot
     const middle = raised ? y - TAG_RISE : y
-    if (seen && !crowded) placed.push({ x, y: middle, half: halves.get(id) ?? HALF })
+    const small = wide.get(id) ?? HALF
+    if (seen && !crowded) placed.push({ x, y: middle, half: halves.get(id) ?? small })
     if (seen && crowded) {
-      const covered = placed.some((p) => Math.abs(p.x - x) < p.half + HALF && Math.abs(p.y - middle) < CLEAR_Y)
-      if (!covered) placed.push({ x, y: middle, half: HALF })
+      const covered = placed.some((p) => Math.abs(p.x - x) < p.half + small && Math.abs(p.y - middle) < CLEAR_Y)
+      if (!covered) placed.push({ x, y: middle, half: small })
       if (crowded === 'hide') seen = !covered
       else node.classList.toggle('point-marker--crowded', covered)
     }

@@ -1,0 +1,142 @@
+import { LANDMARKS, TRACK, type LandmarkUse } from '../../data/campus'
+import type { MapPoint } from '../../data/types'
+import { BUILDINGS } from '../../lib/plainBuildings'
+import { junctionAt } from '../../lib/routes'
+
+/* What the database holds, tied to the map that is drawn from the code. */
+
+export type Code = { id: string; building_id: string; code: string; position: number }
+export type Room = { id: string; building_id: string; code_id: string | null; floor: number; number: string; purpose: string | null }
+export type Session = {
+  id: string
+  activity_id: string
+  building_id: string
+  room_id: string | null
+  on_date: string
+  start_time: string | null
+  end_time: string | null
+}
+export type BuildingRow = {
+  id: string
+  slug: string
+  name: string
+  detail: string
+  local_name: string | null
+  about: string | null
+  use: LandmarkUse
+  floors: number | null
+  is_active: boolean
+}
+export type ActivityRow = { id: string; name: string; description: string; is_active: boolean }
+export type PointRow = { id: string; kind: 'junction' | 'building'; label: string | null; building_id: string | null; x: number | string | null; y: number | string | null }
+export type RouteRow = { id: string; from_point_id: string; to_point_id: string; both_ways: boolean; note: string | null; is_active: boolean }
+export type StopRow = { route_id: string; position: number; point_id: string }
+
+export type Building = BuildingRow & {
+  /** Main one first. */
+  codes: Code[]
+  rooms: Room[]
+  /** Where its marker stands. Null when neither the code nor the database knows. */
+  at: MapPoint | null
+  /** Its outlines on the map. None for a building added in the dashboard. */
+  shapes: string[]
+}
+export type Activity = ActivityRow & { sessions: Session[] }
+/** Somewhere a route can start, end or pass. */
+export type Place = {
+  /** Its id in the database. */
+  id: string
+  /** What the path finder calls it: A1, or a building's slug. */
+  key: string
+  label: string
+  at: MapPoint
+  building: Building | null
+}
+export type CustomRoute = RouteRow & { stops: string[] }
+
+export type Campus = {
+  buildings: Building[]
+  codes: Code[]
+  rooms: Room[]
+  activities: Activity[]
+  places: Place[]
+  routes: CustomRoute[]
+}
+
+export type Rows = {
+  buildings: BuildingRow[]
+  codes: Code[]
+  rooms: Room[]
+  activities: ActivityRow[]
+  sessions: Session[]
+  points: PointRow[]
+  routes: RouteRow[]
+  stops: StopRow[]
+}
+
+export function middleOf(points: MapPoint[]): MapPoint {
+  const xs = points.map(([x]) => x)
+  const ys = points.map(([, y]) => y)
+  return [(Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2]
+}
+
+const SHAPES_OF = new Map(LANDMARKS.map((l) => [l.id, l.footprints]))
+
+function standsAt(slug: string): MapPoint | null {
+  if (slug === 'sport-field') return TRACK.centre
+  const main = BUILDINGS.find((b) => b.id === SHAPES_OF.get(slug)?.[0])
+  return main ? middleOf(main.points) : null
+}
+
+const pointOf = ({ x, y }: PointRow): MapPoint | null => (x === null || y === null ? null : [Number(x), Number(y)])
+
+export const roomName = (room: Room, codes: Code[]) => `${codes.find((c) => c.id === room.code_id)?.code ?? ''}${room.number}`
+
+const byName = new Intl.Collator('en', { numeric: true }).compare
+
+/** Buildings with a code first, in the order of their main codes. */
+const inOrder = (a: Building, b: Building) =>
+  Number(b.codes.length > 0) - Number(a.codes.length > 0) || byName(a.codes[0]?.code ?? a.name, b.codes[0]?.code ?? b.name)
+
+export function joined(rows: Rows): Campus {
+  const pointFor = new Map(rows.points.flatMap((p) => (p.building_id ? [[p.building_id, p] as const] : [])))
+  const buildings = rows.buildings
+    .map((row): Building => {
+      const point = pointFor.get(row.id)
+      return {
+        ...row,
+        codes: rows.codes.filter((c) => c.building_id === row.id).sort((a, b) => a.position - b.position || byName(a.code, b.code)),
+        rooms: rows.rooms.filter((r) => r.building_id === row.id).sort((a, b) => a.floor - b.floor || byName(roomName(a, rows.codes), roomName(b, rows.codes))),
+        at: (point && pointOf(point)) ?? standsAt(row.slug),
+        shapes: SHAPES_OF.get(row.slug) ?? [],
+      }
+    })
+    .sort(inOrder)
+  const places = rows.points.flatMap((point): Place[] => {
+    if (point.building_id) {
+      const building = buildings.find((b) => b.id === point.building_id)
+      return building?.at ? [{ id: point.id, key: building.slug, label: building.codes[0]?.code ?? building.name, at: building.at, building }] : []
+    }
+    const at = pointOf(point)
+    const junction = at && junctionAt(at)
+    return junction ? [{ id: point.id, key: junction.id, label: junction.id, at: junction.at, building: null }] : []
+  })
+  return {
+    buildings,
+    codes: rows.codes,
+    rooms: rows.rooms,
+    activities: rows.activities
+      .map((a) => ({
+        ...a,
+        sessions: rows.sessions
+          .filter((s) => s.activity_id === a.id)
+          .sort((x, y) => `${x.on_date} ${x.start_time ?? ''}`.localeCompare(`${y.on_date} ${y.start_time ?? ''}`)),
+      }))
+      .sort((a, b) => byName(a.name, b.name)),
+    places,
+    routes: rows.routes.map((r) => ({
+      ...r,
+      stops: rows.stops.filter((s) => s.route_id === r.id).sort((a, b) => a.position - b.position).map((s) => s.point_id),
+    })),
+  }
+}

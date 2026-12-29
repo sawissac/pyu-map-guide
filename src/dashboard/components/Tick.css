@@ -1,0 +1,92 @@
+.tick {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  color: var(--ink);
+  font-size: 0.9375rem;
+  line-height: 1.5rem;
+  cursor: pointer;
+}
+
+.tick__place {
+  display: grid;
+  flex: none;
+  place-items: center;
+}
+
+.tick__box {
+  grid-area: 1 / 1;
+  appearance: none;
+  box-sizing: border-box;
+  width: 1.5rem;
+  height: 1.5rem;
+  margin: 0;
+  border: 0.125rem solid var(--ink-soft);
+  border-radius: 0.5rem;
+  background: none;
+  cursor: pointer;
+  transition:
+    background-color 0.25s,
+    border-color 0.25s,
+    scale 0.35s var(--spring);
+}
+
+.tick__box:focus-visible {
+  outline: 2px solid var(--amber);
+  outline-offset: 2px;
+}
+
+.tick:active .tick__box {
+  scale: 0.85;
+}
+
+.tick--on .tick__box {
+  border-color: var(--amber);
+  background: var(--amber);
+}
+
+.tick__mark {
+  grid-area: 1 / 1;
+  width: 1.25rem;
+  height: 1.25rem;
+  fill: none;
+  stroke: var(--on-amber);
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+
+.tick__line {
+  opacity: 0;
+  stroke-dasharray: 1 1;
+  stroke-dashoffset: 1;
+  transition:
+    stroke-dashoffset 0.2s,
+    opacity 0s 0.2s;
+}
+
+.tick--on .tick__line {
+  opacity: 1;
+  stroke-dashoffset: 0;
+  transition: stroke-dashoffset 0.32s 0.08s var(--settle);
+}
+
+.tick__text {
+  display: flex;
+  flex-direction: column;
+}
+
+.tick__note {
+  color: var(--ink-soft);
+  font-size: 0.8125rem;
+  line-height: 1.4;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tick__box,
+  .tick__line,
+  .tick--on .tick__line {
+    transition: none;
+  }
+}

@@ -1,0 +1,22 @@
+.count {
+  display: inline-flex;
+  font-variant-numeric: tabular-nums;
+}
+
+.count__digit {
+  animation: count-pop 0.45s calc(var(--turn) * 50ms) var(--spring) backwards;
+}
+
+@keyframes count-pop {
+  from {
+    opacity: 0;
+    filter: blur(3px);
+    transform: translateY(0.6em) scale(0.6);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .count__digit {
+    animation: none;
+  }
+}

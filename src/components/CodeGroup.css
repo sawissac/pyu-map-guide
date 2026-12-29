@@ -1,0 +1,30 @@
+/*
+ * Sized by its letters: a circle is 2.5 times as high as they are, and grows longer for a long code. What it lies in
+ * sets --rim to its own background, so that each circle looks cut out of the one before, and may set --tint to a colour
+ * to tell the building by.
+ */
+.code-group {
+  display: flex;
+  font-family: 'Mitr', 'Anuphan Variable', sans-serif;
+  font-variant-numeric: slashed-zero;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.code-group__code {
+  display: grid;
+  flex: none;
+  place-items: center;
+  box-sizing: border-box;
+  min-width: 2.5em;
+  height: 2.5em;
+  padding: 0 0.4em;
+  border: 0.125rem solid var(--rim, var(--paper));
+  border-radius: 1.25em;
+  background: color-mix(in srgb, var(--tint, currentColor) var(--tint-share, 26%), var(--rim, var(--paper)));
+}
+
+/* As far over the circle before as goes without covering its letters. */
+.code-group__code:not(:first-child) {
+  margin-left: -0.5em;
+}

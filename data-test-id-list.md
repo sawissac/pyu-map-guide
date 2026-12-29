@@ -55,7 +55,7 @@ One line per id: `<testid>` — Component / element.
 - `flat-map-zoom-out-button` — App / takes the flat map farther off
 
 ## BuildingMarker
-- `building-marker-item-<building id>` — BuildingMarker / code or icon over a building
+- `building-marker-item-<building id>` — BuildingMarker / codes or icon over a building
 
 ## FpsCounter
 - `fps-counter-message` — FpsCounter / frames a second, or that the map is resting (development only)
@@ -112,6 +112,7 @@ Ids come from the caller.
 ## BuildingDetails
 - `building-details-content` — BuildingDetails / the pop-up
 - `building-details-close-button` — BuildingDetails / closes it
+- `building-details-elsewhere-message` — BuildingDetails / rooms with its code that are in another building
 - `building-details-floor-button-<n>` — BuildingDetails / shows floor n
 - `floor-plan-room-list` — FloorPlan / the rooms of the floor
 - `floor-plan-room-item-<name>` — FloorPlan / one room
@@ -122,3 +123,155 @@ Ids come from the caller.
 
 ## TowerMarker
 - `tower-marker-item-<id>` — TowerMarker / the tag over one mast
+
+## Dashboard (dashboard)
+- `dashboard-loading-content` — Dashboard
+- `dashboard-message-button` — Dashboard
+- `dashboard-message-content` — Dashboard
+- `dashboard-sign-out-button` — Dashboard
+- `dashboard-tab-button-<id>` — Dashboard
+- `dashboard-theme-button` — Dashboard
+- `dashboard-unsaved-content` — Dashboard
+- `dashboard-unsaved-discard-button` — Dashboard
+- `dashboard-unsaved-keep-button` — Dashboard
+
+## ActivityEditor (dashboard)
+- `activity-editor-active-input` — ActivityEditor
+- `activity-editor-clash-message-<key>` — ActivityEditor
+- `activity-editor-date-input-<key>` — ActivityEditor
+- `activity-editor-description-input` — ActivityEditor
+- `activity-editor-end-input-<key>` — ActivityEditor
+- `activity-editor-name-input` — ActivityEditor
+- `activity-editor-remove-…` — the shared part inside adds its own ending
+- `activity-editor-repeat-button-<key>` — ActivityEditor
+- `activity-editor-room-<key>-…` — the shared part inside adds its own ending
+- `activity-editor-start-input-<key>` — ActivityEditor
+- `activity-editor-state-message` — ActivityEditor
+- `activity-editor-submit-button` — ActivityEditor
+- `activity-editor-time-add-button` — ActivityEditor
+- `activity-editor-time-item-<key>` — ActivityEditor
+- `activity-editor-time-remove-button-<key>` — ActivityEditor
+- `activity-editor-…` — the shared part inside adds its own ending
+
+## BuildingEditor (dashboard)
+- `building-editor-about-input` — BuildingEditor
+- `building-editor-active-input` — BuildingEditor
+- `building-editor-activity-button` — BuildingEditor
+- `building-editor-code-add-button` — BuildingEditor
+- `building-editor-code-input` — BuildingEditor
+- `building-editor-code-item-<code>` — BuildingEditor
+- `building-editor-code-list` — BuildingEditor
+- `building-editor-code-main-button-<code>` — BuildingEditor
+- `building-editor-code-remove-button-<code>` — BuildingEditor
+- `building-editor-detail-input` — BuildingEditor
+- `building-editor-floors-content` — BuildingEditor
+- `building-editor-floors-less-button` — BuildingEditor
+- `building-editor-floors-more-button` — BuildingEditor
+- `building-editor-local-name-input` — BuildingEditor
+- `building-editor-move-button` — BuildingEditor
+- `building-editor-name-input` — BuildingEditor
+- `building-editor-code-message` — BuildingEditor / says which codes can be added, or why one cannot
+- `building-editor-other-code-…` — BuildingEditor / picks an existing code; the shared part inside adds its own ending
+- `building-editor-other-…` — BuildingEditor / picks the building to swap or combine with; the shared part inside adds its own ending
+- `building-editor-swap-button` — BuildingEditor
+- `building-editor-combine-button` — BuildingEditor
+- `building-editor-join-…`, `building-editor-pair-…` — PairSheet / `content`, `error-message`, `cancel-button`, `confirm-button`, `keep-this-button`, `keep-other-button`
+- `building-editor-remove-…` — the shared part inside adds its own ending
+- `building-editor-submit-button` — BuildingEditor
+- `building-editor-use-…` — the shared part inside adds its own ending
+- `building-editor-…` — the shared part inside adds its own ending
+
+## BuildingList (dashboard)
+- `building-list-empty-message` — BuildingList
+- `building-list-item-<slug>` — BuildingList
+- `building-list-list` — BuildingList
+- `building-list-search-input` — BuildingList
+
+## CampusMap (dashboard)
+- `campus-map-building-item-<slug>` — CampusMap
+- `campus-map-content` — CampusMap
+- `campus-map-home-button` — CampusMap
+- `campus-map-junction-item-<label>` — CampusMap
+- `campus-map-pin-content` — CampusMap
+- `campus-map-zoom-in-button` — CampusMap
+- `campus-map-zoom-out-button` — CampusMap
+
+## KeepButton (dashboard)
+- `keep-button-button` — KeepButton
+
+## Panel (dashboard)
+- `<testId>-back-button` — Panel
+- `<testId>-content` — Panel
+
+## Picker (dashboard)
+- `<testId>-content` — Picker
+- `<testId>-item-<id>` — Picker
+- `<testId>-trigger` — Picker
+
+## RemoveButton (dashboard)
+- `<testId>-button` — RemoveButton
+- `<testId>-cancel-button` — RemoveButton
+- `<testId>-confirm-button` — RemoveButton
+- `<testId>-content` — RemoveButton
+
+## RoomList (dashboard)
+- `room-list-add-button` — RoomList
+- `room-list-cancel-button` — RoomList
+- `room-list-code-…` — the shared part inside adds its own ending
+- `room-list-edit-button-<id>` — RoomList
+- `room-list-empty-message` — RoomList
+- `room-list-error-message` — RoomList
+- `room-list-floor-button-<n>` — RoomList
+- `room-list-floor-…` — the shared part inside adds its own ending
+- `room-list-form-content` — RoomList
+- `room-list-list` — RoomList
+- `room-list-number-input` — RoomList
+- `room-list-purpose-input` — RoomList
+- `room-list-remove-<id>-…` — the shared part inside adds its own ending
+- `room-list-row-<id>` — RoomList
+- `room-list-submit-button` — RoomList
+
+## SignIn (dashboard)
+- `sign-in-back-button` — SignIn
+- `sign-in-change-button` — SignIn
+- `sign-in-content` — SignIn
+- `sign-in-email-input` — SignIn
+- `sign-in-link-button` — SignIn
+- `sign-in-map-link` — SignIn
+- `sign-in-password-input` — SignIn
+- `sign-in-sent-message` — SignIn
+- `sign-in-submit-button` — SignIn
+
+## useActivity (dashboard)
+- `activity-building-add-button` — useActivity
+- `activity-building-assign-…` — the shared part inside adds its own ending
+- `activity-building-empty-message` — useActivity
+- `activity-building-list` — useActivity
+- `activity-building-…` — the shared part inside adds its own ending
+- `activity-panel-item-<id>` — useActivity
+- `activity-panel-list` — useActivity
+- `activity-panel-…` — the shared part inside adds its own ending
+
+## useBuildings (dashboard)
+- `buildings-panel-add-button` — useBuildings
+- `buildings-panel-…` — the shared part inside adds its own ending
+
+## useRoutes (dashboard)
+- `route-editor-<toLowerCase>-clear-button` — useRoutes
+- `route-editor-active-input` — useRoutes
+- `route-editor-both-ways-input` — useRoutes
+- `route-editor-length-content` — useRoutes
+- `route-editor-note-input` — useRoutes
+- `route-editor-remove-…` — the shared part inside adds its own ending
+- `route-editor-stop-earlier-button-<label>` — useRoutes
+- `route-editor-stop-item-<label>` — useRoutes
+- `route-editor-stop-later-button-<label>` — useRoutes
+- `route-editor-stop-list` — useRoutes
+- `route-editor-stop-remove-button-<label>` — useRoutes
+- `route-editor-submit-button` — useRoutes
+- `route-editor-…` — the shared part inside adds its own ending
+- `routes-panel-add-button` — useRoutes
+- `routes-panel-empty-message` — useRoutes
+- `routes-panel-item-<id>` — useRoutes
+- `routes-panel-list` — useRoutes
+- `routes-panel-…` — the shared part inside adds its own ending
