@@ -14,6 +14,9 @@ const listed = (buildings: Landmark[]) =>
     a.codes?.length && b.codes?.length ? a.codes[0].localeCompare(b.codes[0]) : Number(Boolean(b.codes?.length)) - Number(Boolean(a.codes?.length)),
   )
 
+/** Where the sidebar folds. The same width as in BuildingPanel.css. */
+const narrowQuery = window.matchMedia('(max-width: 720px)')
+
 /** 1.2K rather than 1234, as there is little room under the heart. */
 const short = new Intl.NumberFormat('en', { notation: 'compact' })
 
@@ -67,8 +70,8 @@ export function BuildingPanel({
   const unlisted = buildingOfRoom(data, query)
   const found = sections.map((section) => ({
     ...section,
-    // Folded, the picked building shows even when the search does not match it.
-    items: section.items.filter((b) => (folded && b.id === selectedId) || b.id === unlisted?.id || answersTo(data, b, query)),
+    // Folded on a phone, the picked building shows even when the search does not match it.
+    items: section.items.filter((b) => (folded && narrowQuery.matches && b.id === selectedId) || b.id === unlisted?.id || answersTo(data, b, query)),
   })).filter((section) => section.items.length > 0)
 
   const clearSearch = () => {
