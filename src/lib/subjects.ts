@@ -83,7 +83,8 @@ function addedSubject(plot: AddedPlot, building: boolean): Subject {
 export function subjectFor(id: string | null): Subject | null {
   if (!id) return null
   // Added in the dashboard, where it can also be moved.
-  const added = campusData().landmarks.find((l) => l.id === id && l.at)
+  const { landmarks, hiddenSites } = campusData()
+  const added = [...landmarks, ...hiddenSites].find((l) => l.id === id && l.at)
   if (added?.at) {
     const { at, plot, underConstruction = false } = added
     const key = `${id} ${at.join()} ${JSON.stringify(plot)} ${underConstruction}`

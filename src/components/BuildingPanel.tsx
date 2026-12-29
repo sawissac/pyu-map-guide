@@ -1,7 +1,7 @@
 import { IconBarrierBlock, IconCheck, IconHeart, IconHeartFilled, IconSearch, IconX } from '@tabler/icons-react'
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import type { Landmark } from '../data/campus'
-import { answersTo, roomFor, useCampusData } from '../lib/campusData'
+import { answersTo, buildingOfRoom, roomFor, useCampusData } from '../lib/campusData'
 import { useHearts } from '../lib/hearts'
 import { lettersFor } from '../lib/landmarkIcons'
 import { CodeGroup } from './CodeGroup'
@@ -63,10 +63,12 @@ export function BuildingPanel({
   )
 
   const words = query.trim().toLowerCase()
+  /** A room nobody listed yet still leads to the building with its code. */
+  const unlisted = buildingOfRoom(data, query)
   const found = sections.map((section) => ({
     ...section,
     // Folded, the picked building shows even when the search does not match it.
-    items: section.items.filter((b) => (folded && b.id === selectedId) || answersTo(data, b, query)),
+    items: section.items.filter((b) => (folded && b.id === selectedId) || b.id === unlisted?.id || answersTo(data, b, query)),
   })).filter((section) => section.items.length > 0)
 
   const clearSearch = () => {
@@ -130,14 +132,16 @@ export function BuildingPanel({
           type="text"
           className="building-panel__input"
           value={query}
-          placeholder="Name, code or room"
+          placeholder="Name, code or room, as PC101"
+          enterKeyHint="search"
           aria-label="Search buildings"
           autoComplete="off"
           spellCheck={false}
           data-testid="building-panel-search-input"
           onChange={(event) => setQuery(event.target.value)}
           onKeyDown={(event) => {
-            const first = found[0]?.items[0]
+            // Folded, the picked building is in the list whether it fits or not.
+            const first = found.flatMap((s) => s.items).find((b) => b.id === unlisted?.id || answersTo(data, b, query))
             // Picking the picked one again would let it go.
             const room = first && roomFor(data, first.id, query)
             if (event.key === 'Enter' && words && first && (room || first.id !== selectedId)) onSelect(first.id, room)
@@ -185,6 +189,14 @@ export function BuildingPanel({
                 // With an icon in their place, the codes go with the text.
                 const detail = letters.length > 0 ? building.detail : [...(building.codes ?? []), building.detail].join(' · ')
                 const room = roomFor(data, building.id, query)
+                const listsRooms = data.details[building.id]?.rooms?.some((floor) => floor.length > 0)
+                const about = room
+                  ? `Room ${room} is here`
+                  : building.id === unlisted?.id
+                    ? listsRooms
+                      ? `Room ${unlisted.room} is not listed here`
+                      : `The building of room ${unlisted.room}`
+                    : detail
                 return (
                   <li
                     key={building.id}
@@ -207,7 +219,7 @@ export function BuildingPanel({
                       )}
                       <span className="building-panel__names">
                         <span className="building-panel__name">{building.name}</span>
-                        <span className="building-panel__detail">{room ? `Room ${room} is here` : detail}</span>
+                        <span className="building-panel__detail">{about}</span>
                         {building.underConstruction && (
                           <span className="building-panel__works" data-testid={`building-panel-works-message-${building.id}`}>
                             <IconBarrierBlock className="building-panel__works-icon" stroke={2} aria-hidden="true" />

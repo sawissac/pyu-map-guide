@@ -124,10 +124,11 @@ export function joined(rows: Rows): Campus {
       }
     })
     .sort(inOrder)
-  // The student map leaves out what is hidden, so that nothing makes way for it there.
-  const added = (on: boolean) => plotsFor(buildings.filter((b) => b.at && !SHAPES_OF.has(b.slug) && (on ? b.is_active : true)).map(({ slug, at, use, floors, created_at }) => ({ id: slug, at: at as MapPoint, use, floors, since: created_at })))
+  // The student map leaves out what is hidden, so that nothing makes way for it there. Work on it does show.
+  const onMap = (b: Building) => b.is_active || (b.under_construction ?? false)
+  const added = (on: boolean) => plotsFor(buildings.filter((b) => b.at && !SHAPES_OF.has(b.slug) && (on ? onMap(b) : true)).map(({ slug, at, use, floors, created_at }) => ({ id: slug, at: at as MapPoint, use, floors, since: created_at })))
   const [shown, all] = [added(true), added(false)]
-  for (const b of buildings) b.plot = (b.is_active ? shown : all).get(b.slug) ?? null
+  for (const b of buildings) b.plot = (onMap(b) ? shown : all).get(b.slug) ?? null
   const places = rows.points.flatMap((point): Place[] => {
     if (point.building_id) {
       const building = buildings.find((b) => b.id === point.building_id)

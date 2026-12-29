@@ -16,7 +16,7 @@ function Site({ landmark, clay, order }: { landmark: Landmark; clay: THREE.Mater
   const gl = useThree((state) => state.gl)
   const jib = useRef<THREE.Mesh>(null)
   // By what it is made from, as the data is read anew now and then.
-  const key = `${landmark.id} ${landmark.at?.join() ?? ''}`
+  const key = `${landmark.id} ${landmark.at?.join() ?? ''} ${JSON.stringify(landmark.plot)}`
   // oxlint-disable-next-line react-hooks/exhaustive-deps
   const site = useMemo(() => createSite(landmark), [key])
 
@@ -48,10 +48,10 @@ function Site({ landmark, clay, order }: { landmark: Landmark; clay: THREE.Mater
   )
 }
 
-/** Scaffolding and a crane at every building that is under construction. */
+/** Scaffolding and a crane at every building that is under construction, hidden ones too. */
 export function ConstructionSites() {
-  const { landmarks } = useCampusData()
+  const { landmarks, hiddenSites } = useCampusData()
   const clay = useMemo(() => createClayMaterial({ vertexColors: true, roughness: 0.7, dent: 0.2 }), [])
   useEffect(() => () => clay.dispose(), [clay])
-  return landmarks.filter((l) => l.underConstruction).map((l, i) => <Site key={l.id} landmark={l} clay={clay} order={i} />)
+  return [...landmarks.filter((l) => l.underConstruction), ...hiddenSites].map((l, i) => <Site key={l.id} landmark={l} clay={clay} order={i} />)
 }

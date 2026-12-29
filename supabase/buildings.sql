@@ -121,5 +121,31 @@ grant execute on function
   public.swap_buildings(uuid, uuid)
 to authenticated;
 
--- Tells the API about the new columns and parameters at once.
+-- Work goes on at a building that is hidden as well, and the 3D map then shows it with no name on it. Visitors cannot read
+-- such a building, so this tells them where the work is, and nothing that says whose it is.
+-- It runs with its owner's rights, from a schema that is not open to the API.
+create schema if not exists private;
+revoke all on schema private from public, anon, authenticated;
+grant usage on schema private to anon, authenticated;
+
+create or replace function private.hidden_sites() returns jsonb
+language sql stable security definer set search_path = ''
+as $$
+  select coalesce(jsonb_agg(jsonb_build_object(
+    'slug', b.slug, 'use', b.use, 'floors', b.floors, 'created_at', b.created_at, 'x', p.x, 'y', p.y
+  ) order by b.slug), '[]')
+  from public.buildings b
+  left join public.map_points p on p.building_id = b.id
+  where b.under_construction and not b.is_active
+$$;
+
+-- What the map calls.
+create or replace function public.hidden_sites() returns jsonb
+language sql stable security invoker set search_path = ''
+as $$ select private.hidden_sites() $$;
+
+revoke execute on function private.hidden_sites(), public.hidden_sites() from public, anon, authenticated;
+grant execute on function private.hidden_sites(), public.hidden_sites() to anon, authenticated;
+
+-- Tells the API about the new columns, parameters and functions at once.
 notify pgrst, 'reload schema';

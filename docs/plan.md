@@ -41,7 +41,7 @@ erDiagram
 | `building_codes` | The codes a building goes by, main one first. A building can have none, one or several. No two buildings share a code. |
 | `rooms` | The building the room is in, the code in its name, floor, number and purpose. The number is `101`, not `PC101`; the app puts the code in front, so a changed code changes every room name with it. |
 | `activities` | Name, description, on/off. Not tied to a building. |
-| `activity_sessions` | One time an activity runs: building, room, date, start and end. An activity can have many, in different buildings. |
+| `activity_sessions` | One time an activity runs: building, room, date, start and end. An activity can have many, all in one building. The dashboard sees to that. |
 | `map_points` | The 60 junctions (A1, B10 and so on) with their position, and one point for each building. |
 | `custom_routes` | A route set by an admin: from, to, both ways or not, on/off. |
 | `custom_route_stops` | The junctions that route passes, in order. |
@@ -106,8 +106,11 @@ The database enforces this (row level security), not just the dashboard's screen
 - Between two chosen junctions the line follows the roads, so an admin only picks enough junctions to force the way.
 
 **Activities.**
-- List with search. Create, edit, delete, turn on or off.
-- Sessions are edited inside their activity: building, then a room of that building, date, start and end.
+- An activity is created first, with a name and a description, and assigned to a building after that. No building is needed to create one.
+- List of all activities, those without a building first. Create, edit, delete, turn on or off.
+- An activity has one building, chosen from a list or pressed on the map. Choosing another moves it there with all its times. Rooms are left behind, as they belong to the old building.
+- Sessions are edited inside their activity: a room of its building, date, start and end.
+- Pressing a building in the Activity tab shows what goes on there, and can assign an activity that exists already.
 - An activity without sessions is marked "Not on the map yet".
 - "Repeat every week until" makes one session for each week, so a club is entered once a term.
 - If the room is already taken at that time, the dashboard warns and names the other activity. It can still be saved.
@@ -131,7 +134,7 @@ All of these are in the app, most of them in `src/lib/campusData.ts`. "Today" be
 - **Search.** Typing a room such as PC101, or a Thai name, finds nothing in the Buildings and Directions sidebars today. Both have to search rooms and Thai names. Picking a room opens its building on the right floor, or walks to that building.
 - **Lists.** The sidebars and the names on the 2D map are made once, when the page loads. They have to be made again when the data arrives.
 - **Places nearby.** A new building goes in the main list, unless its use is a gate, stop, ATM, store or sport.
-- **Activities.** `ActivityPanel.tsx` and `App.tsx` expect one building per activity. They change to sessions, so one activity can be listed under several buildings.
+- **Activities.** `ActivityPanel.tsx` and `App.tsx` expect one building per activity. The building comes from the sessions of the activity, which are all in one.
 - **Past activities.** Everything is listed today, whatever its date. Sessions that are over have to be left out, and the rest sorted by date.
 - **Reading.** The API gives at most 1,000 rows at a time by default. Only sessions from today on are asked for, and rooms are read in pages.
 - **Last good copy.** The browser keeps the last data it read. If Supabase cannot be reached, that copy is used, and the data in the code only when there is none.
@@ -149,6 +152,7 @@ All of these are in the app, most of them in `src/lib/campusData.ts`. "Today" be
 | When a student | What happens | Status |
 | --- | --- | --- |
 | Searches PC or PE | Both find the Pentecost Building | Today |
+| Searches GK101 under Buildings, where no rooms of GK are listed | Finds the building with the code GK, and flies there | App |
 | Searches PC101, or a Thai name, under Buildings or Directions | Finds the building. Picking a room under Buildings opens its floor | App |
 | Searches 101 inside the building's details | Finds every room 101 there | Today |
 | Looks for SR201, which is in the PC building | Is sent to the PC building | SQL, app |
@@ -175,10 +179,11 @@ All of these are in the app, most of them in `src/lib/campusData.ts`. "Today" be
 | Removes a code that rooms use | Refused until those rooms get another code | SQL |
 | Adds a building without a position | Saved, but on no map until it gets a spot or is swapped | SQL, app |
 | Hides a building | Its rooms, sessions and pin are gone for students, and come back when it is shown again | SQL |
+| Hides a building that is under construction | The 3D map still shows the work, without a name or marker | SQL, app |
 | Deletes a building | Its codes, rooms, sessions and custom routes go. Activities stay | SQL |
 | Moves a room to another building | Its sessions move with it | SQL |
 | Deletes a room | Its sessions stay, without a room | SQL |
-| Runs one activity in several buildings | One activity, one session for each | SQL |
+| Runs the same activity in another building too | A second activity. Each has one building | App |
 | Enters a weekly club for a term | One entry, one session a week | SQL, app |
 | Enters an event from 22:00 to 01:00 | Ends the next day | SQL |
 | Enters an all-day event, or one without a room | Works | SQL |
@@ -197,7 +202,7 @@ All of these are in the app, most of them in `src/lib/campusData.ts`. "Today" be
 | 3 | Student map reads from Supabase, with the last good copy and the built-in data as fallback. Room and Thai name search | A code changed in Supabase shows after a reload, PC101 finds its building, and the map still works when Supabase cannot be reached |
 | 4 | `/dashboard` page: sign-in and the empty three-tab layout | Only an admin gets past sign-in, the student download has no admin code in it, and search engines are told to leave the page out |
 | 5 | Buildings tab, with codes and rooms | Create, edit, delete and on/off all show on the student map, and one building shows rooms under two codes |
-| 6 | Activities tab, with sessions | One activity runs in two buildings and shows under both |
+| 6 | Activities tab, with sessions | An activity is added first, then assigned to one building, and shows there |
 | 7 | Routes tab, and custom routes on the student map | A1 to B10 follows the admin's route, and turning it off brings the default back |
 | 8 | Check on phone and desktop, update `README.md` and `data-test-id-list.md`, deploy | `npm run build` and `npm run lint` pass, and the live site works |
 

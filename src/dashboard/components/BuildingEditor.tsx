@@ -274,7 +274,7 @@ export function BuildingEditor({ tools, building, spot, onMove, placing, onBack,
         <Tick label="Show it to students" note="When off, it stays here and leaves their map." checked={draft.is_active} onChange={(is_active) => set({ is_active })} data-testid="building-editor-active-input" />
         <Tick
           label="Under construction"
-          note={onMove ? 'The 3D map shows a building going up at its spot.' : 'The 3D map puts scaffolding and a crane around it.'}
+          note={`${onMove ? 'The 3D map shows a building going up at its spot' : 'The 3D map puts scaffolding and a crane around it'}${draft.is_active ? '.' : ', without a name while it is hidden.'}`}
           checked={draft.under_construction}
           onChange={(under_construction) => set({ under_construction })}
           data-testid="building-editor-construction-input"

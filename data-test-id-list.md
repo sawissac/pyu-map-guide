@@ -154,6 +154,7 @@ Ids come from the caller.
 - `activity-editor-start-input-<key>` — ActivityEditor
 - `activity-editor-state-message` — ActivityEditor
 - `activity-editor-submit-button` — ActivityEditor
+- `activity-editor-assign-…` — the shared part inside adds its own ending
 - `activity-editor-time-add-button` — ActivityEditor
 - `activity-editor-time-item-<key>` — ActivityEditor
 - `activity-editor-time-remove-button-<key>` — ActivityEditor
@@ -251,11 +252,11 @@ Ids come from the caller.
 - `sign-out-dialog-content`, `sign-out-dialog-cancel-button`, `sign-out-dialog-confirm-button`, `sign-out-dialog-error-message` — SignOutDialog
 
 ## useActivity (dashboard)
-- `activity-building-add-button` — useActivity
 - `activity-building-assign-…` — the shared part inside adds its own ending
 - `activity-building-empty-message` — useActivity
 - `activity-building-list` — useActivity
 - `activity-building-…` — the shared part inside adds its own ending
+- `activity-panel-add-button` — useActivity
 - `activity-panel-item-<id>` — useActivity
 - `activity-panel-shown-switch-<id>` — useActivity / shows the activity to students, or hides it
 - `activity-panel-list` — useActivity

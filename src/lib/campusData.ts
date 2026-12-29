@@ -26,6 +26,8 @@ export type CampusData = {
   details: Record<string, BuildingDetail>
   activities: Activity[]
   routes: SpecialRoute[]
+  /** Hidden ones where work goes on. The map shows the work, but no name or marker, and they cannot be picked. */
+  hiddenSites: Landmark[]
   /** How many visitors gave each a heart. Left out when that is not known. */
   hearts?: Record<string, number>
 }
@@ -39,9 +41,11 @@ type Rows = {
   map_points: { id: string; building_id: string | null; x: number | null; y: number | null }[]
   custom_routes: { id: string; from_point_id: string; to_point_id: string; both_ways: boolean }[]
   custom_route_stops: { route_id: string; position: number; point_id: string }[]
+  /** Missing in copies kept from before there were any. */
+  hidden_sites?: { slug: string; use: LandmarkUse; floors: number | null; created_at: string; x: number | null; y: number | null }[]
 }
 
-const BUILT_IN: CampusData = { landmarks: LANDMARKS, buildings: CAMPUS_BUILDINGS, places: PLACES, details: BUILDING_DETAILS, activities: ACTIVITIES, routes: [] }
+const BUILT_IN: CampusData = { landmarks: LANDMARKS, buildings: CAMPUS_BUILDINGS, places: PLACES, details: BUILDING_DETAILS, activities: ACTIVITIES, routes: [], hiddenSites: [] }
 
 /** Uses that put a new building among the places nearby. */
 const NEARBY: LandmarkUse[] = ['gate', 'stop', 'atm', 'store', 'sport']
@@ -92,13 +96,20 @@ function compose(rows: Rows, now = Date.now()): CampusData {
       },
     ]
   })
+  const hidden = rows.hidden_sites ?? []
+  const hiddenSites = hidden.flatMap((row): Landmark[] => {
+    const known = LANDMARKS.find((l) => l.id === row.slug)
+    const spot = at(row)
+    if (!known && !spot) return []
+    return [{ ...(known ?? { footprints: [], roofColor: NEW_COLOR, at: spot }), id: row.slug, codes: undefined, name: '', detail: '', localName: undefined, use: row.use, underConstruction: true }]
+  })
   const plots = plotsFor(
-    laid.flatMap(({ id, at: spot, use }) => {
-      const row = rows.buildings.find((b) => b.slug === id)
+    [...laid, ...hiddenSites].flatMap(({ id, at: spot, use }) => {
+      const row = [...rows.buildings, ...hidden].find((b) => b.slug === id)
       return spot ? [{ id, at: spot, use, floors: row?.floors, since: row?.created_at }] : []
     }),
   )
-  for (const one of laid) if (one.at) one.plot = plots.get(one.id)
+  for (const one of [...laid, ...hiddenSites]) if (one.at) one.plot = plots.get(one.id)
   // In the order of the code, with new ones after.
   const rank = new Map(LANDMARKS.map((l, i) => [l.id, i]))
   laid.sort((a, b) => (rank.get(a.id) ?? Infinity) - (rank.get(b.id) ?? Infinity) || inOrder(a.name, b.name))
@@ -169,7 +180,7 @@ function compose(rows: Rows, now = Date.now()): CampusData {
   })
   // A database that is not updated yet has no such column.
   const hearts = rows.buildings.every((b) => b.hearts !== undefined) ? Object.fromEntries(rows.buildings.map((b) => [b.slug, b.hearts ?? 0])) : undefined
-  return { landmarks: [...buildings, ...places], buildings, places, details, activities, routes, hearts }
+  return { landmarks: [...buildings, ...places], buildings, places, details, activities, routes, hiddenSites, hearts }
 }
 
 const STORE_KEY = 'campus-map-data-1'
@@ -195,8 +206,14 @@ async function read<T extends keyof Rows>(table: T, columns: string, order = 'id
   }
 }
 
+async function readHiddenSites(): Promise<Rows['hidden_sites']> {
+  const answer = await fetch(`${URL_BASE}/rest/v1/rpc/hidden_sites`, { headers: { apikey: KEY ?? '' }, signal: AbortSignal.timeout(12_000) })
+  // A database that is not updated yet does not know of it.
+  return answer.ok ? ((await answer.json()) as Rows['hidden_sites']) : []
+}
+
 async function readAll(): Promise<Rows> {
-  const [buildings, building_codes, rooms, activities, activity_sessions, map_points, custom_routes, custom_route_stops] = await Promise.all([
+  const [buildings, building_codes, rooms, activities, activity_sessions, map_points, custom_routes, custom_route_stops, hidden_sites] = await Promise.all([
     // All of it, as asking for a column that a database not yet updated lacks would fail.
     read('buildings', '*'),
     read('building_codes', 'id,building_id,code,position'),
@@ -206,8 +223,9 @@ async function readAll(): Promise<Rows> {
     read('map_points', 'id,building_id,x,y'),
     read('custom_routes', 'id,from_point_id,to_point_id,both_ways'),
     read('custom_route_stops', 'route_id,position,point_id', 'route_id,position'),
+    readHiddenSites(),
   ])
-  return { buildings, building_codes, rooms, activities, activity_sessions, map_points, custom_routes, custom_route_stops }
+  return { buildings, building_codes, rooms, activities, activity_sessions, map_points, custom_routes, custom_route_stops, hidden_sites }
 }
 
 function lastCopy(): CampusData | null {
@@ -263,12 +281,11 @@ export function subscribeToCampus(listener: () => void) {
 
 export const useCampusData = () => useSyncExternalStore(subscribeToCampus, campusData)
 
-let plotsOf: { landmarks: Landmark[]; plots: AddedPlot[] } | null = null
+let plotsOf: { data: CampusData; plots: AddedPlot[] } | null = null
 
 /** Ground that the small buildings take which were added in the dashboard. */
 export function addedPlots(): AddedPlot[] {
-  const { landmarks } = current
-  if (plotsOf?.landmarks !== landmarks) plotsOf = { landmarks, plots: landmarks.flatMap((l) => (l.plot ? [l.plot] : [])) }
+  if (plotsOf?.data !== current) plotsOf = { data: current, plots: [...current.landmarks, ...current.hiddenSites].flatMap((l) => (l.plot ? [l.plot] : [])) }
   return plotsOf.plots
 }
 
@@ -289,11 +306,23 @@ export function walkBetween({ landmarks, routes }: CampusData, from: string, to:
   return (via && findRoute(from, to, via, spots)) ?? findRoute(from, to, [], spots)
 }
 
+/** PC 101 and pc-101 as PC101 would be, in small letters. */
+const joined = (query: string) => query.replace(/[\s-]+/g, '').toLowerCase()
+
 /** The room somebody means by typing its whole name, or enough of it to tell: PC101, or PC10. */
 export function roomFor({ details }: CampusData, id: string, query: string): string | undefined {
-  const words = query.replace(/\s+/g, '').toLowerCase()
+  const words = joined(query)
   if (words.length < 3) return undefined
   return details[id]?.rooms?.flat().find((room) => room.toLowerCase().startsWith(words))
+}
+
+/** The building with the code in a room name such as GK101, for a room that is not listed in any building. */
+export function buildingOfRoom(data: CampusData, query: string): { id: string; room: string } | undefined {
+  const words = joined(query)
+  const [, letters] = /^(\D+)\d+[a-z]?$/.exec(words) ?? []
+  const building = letters && data.landmarks.find((l) => l.codes?.some((code) => code.toLowerCase() === letters))
+  if (!building || data.landmarks.some((l) => roomFor(data, l.id, query))) return undefined
+  return { id: building.id, room: words.toUpperCase() }
 }
 
 /** Whether a landmark answers to what was typed: its codes, names, or one of its rooms. */
