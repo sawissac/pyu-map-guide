@@ -264,7 +264,9 @@ function body(model: Model) {
 
 /** The entrance in the west: a folded roof that comes to a point, a red one beside it, and the stone with the name. */
 function porch(model: Model, tiles: THREE.Color) {
-  model.slab([[-11.9, -4.5], [-6.6, -4.5], [-6.6, 4.3], [-11.9, 4.3]], -0.05, 0.045, CONCRETE)
+  // The ring road runs on under this paving.
+  const [[x0, z0], [x1, z1]] = ARENA_OUTLINE.forecourt.map(([x, z]) => [x * PX, z * PX])
+  model.slab([[x0, z0], [x1, z0], [x1, z1], [x0, z1]], -0.05, 0.05, CONCRETE)
 
   const back = -7.6
   const ridge = [V(back, 2.75, -1.4), V(-11.6, 3.2, -1.4)]
@@ -305,8 +307,8 @@ function ramp(model: Model, from: Point, to: Point, half: number) {
 
 /** The ramps on the south and east sides, with the white gate at the top of the eastern one. */
 function ways(model: Model) {
-  ramp(model, [-0.2, 11.2], [-0.2, 7.65], 0.72)
-  ramp(model, [10.4, 0], [6.9, 0], 0.6)
+  ramp(model, [-0.2, 10.45], [-0.2, 7.65], 0.72)
+  ramp(model, [9.65, 0], [6.9, 0], 0.6)
   for (let k = 0; k <= 6; k++) model.post(7.02, -0.72 + k * 0.24, FLOOR, 0.82, k % 3 === 0 ? 0.06 : 0.03, PAINT.shade)
   for (const y of [0.2, 0.5, 0.8]) model.beam(V(7.02, y, -0.72), V(7.02, y, 0.72), 0.035, 0.04, PAINT.shade)
 }

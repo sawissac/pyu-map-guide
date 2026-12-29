@@ -1,20 +1,30 @@
-import type { Road } from './types'
+import { smoothRoads } from '../lib/smoothRoads'
+import { ARENA, ARENA_OUTLINE } from './campus'
+import { ROADS } from './roads'
+import type { MapPoint, Road } from './types'
+
+/** A point of the ring road around the arena, an even oval about its centre. In degrees clockwise from east. */
+function onRing(degrees: number): MapPoint {
+  const [x, y] = ARENA_OUTLINE.ring
+  const a = (degrees * Math.PI) / 180
+  return [ARENA.centre[0] + Math.cos(a) * x, ARENA.centre[1] + Math.sin(a) * y]
+}
 
 /*
  * Small lanes, parking aisles and footpaths that only the 3D model shows. The flat 2D map and the directions keep to
  * the roads in roads.ts. Centrelines from OpenStreetMap, © OpenStreetMap contributors, in reference pixels.
  */
-export const LANES_3D: Road[] = [
+const TRACED: Road[] = [
   // Around Saithantham Arena.
-  { id: 'arena-ring', kind: 'service', width: 8, points: [[807, 356], [801, 353], [796, 255], [742, 186], [643, 196], [595, 262], [591, 347], [652, 413], [747, 410], [801, 353]] },
-  { id: 'arena-ring-north', kind: 'service', width: 8, points: [[747, 179], [742, 186]] },
-  { id: 'arena-ring-west', kind: 'service', width: 8, points: [[568, 348], [591, 347]] },
-  { id: 'arena-ring-south', kind: 'service', width: 8, points: [[591, 347], [599, 339], [599, 319], [598, 271]] },
+  { id: 'arena-ring', kind: 'service', width: 8, points: Array.from({ length: 145 }, (_, i) => onRing((i % 144) * 2.5)) },
+  { id: 'arena-ring-north', kind: 'service', width: 8, points: [onRing(-45), [780, 208]] },
+  { id: 'arena-ring-south', kind: 'service', width: 8, points: [onRing(45), [786, 392]] },
+  { id: 'arena-ring-west', kind: 'service', width: 8, points: [[568, 350], [608, 350]] },
 
   // North of the Pentecost Building.
-  { id: 'aisle-west', kind: 'service', width: 8, points: [[1026, 328], [873, 329], [872, 278], [869, 249], [856, 231]] },
+  { id: 'aisle-west', kind: 'service', width: 8, points: [[892, 328], [873, 328], [872, 278], [869, 249], [856, 231]] },
   { id: 'aisle-north', kind: 'service', width: 8, points: [[856, 231], [815, 165], [812, 151], [811, 129]] },
-  { id: 'aisle-east', kind: 'service', width: 8, points: [[1024, 555], [1025, 444], [1026, 328], [1027, 275], [1022, 220], [1009, 192], [988, 178], [812, 151]] },
+  { id: 'aisle-east', kind: 'service', width: 8, points: [[1036, 522], [1027, 444], [1026, 328], [1027, 275], [1022, 220], [1009, 192], [988, 178], [812, 151]] },
   { id: 'aisle-cross', kind: 'service', width: 8, points: [[872, 278], [1027, 275]] },
 
   // Parking east of the science buildings.
@@ -38,3 +48,6 @@ export const LANES_3D: Road[] = [
   { id: 'walk-library', kind: 'path', width: 6, points: [[1442, 674], [1420, 547], [1402, 461], [1377, 405], [1353, 376], [1329, 358], [1281, 343], [1213, 337], [1139, 331], [1063, 333]] },
   { id: 'walk-chapel', kind: 'path', width: 6, points: [[861, 569], [845, 599], [825, 603], [804, 591], [758, 584], [732, 589], [715, 590], [709, 575], [637, 569], [606, 570]] },
 ]
+
+/** The lanes with their bends rounded, joined to each other and to the roads. */
+export const LANES_3D: Road[] = smoothRoads(TRACED, ROADS)

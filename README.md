@@ -59,7 +59,8 @@ The directions panel switches between the model and a 2D map. The 2D map is the 
 - **Add an activity:** add it to `ACTIVITIES` in `src/data/activities.ts`, It is listed in the Activity sidebar under its building, with its room, date and hours. Pressing it there flies to its building and leaves its marker alone on the map, with an Activity chip on top, while the sidebar is open.
 - **Search:** the Buildings sidebar finds places by name, code or description.
 - **Road models:** in 3D each road has a tarred top, kerbs and painted lines (`src/lib/roadModels.ts`). Small lanes, parking aisles and footpaths in `src/data/lanes.ts` show in 3D only: the 2D map and the directions leave them out.
-- **Road curves:** `src/lib/smoothRoads.ts` rounds the bends of the traced roads.
+- **Road curves:** `src/lib/smoothRoads.ts` rounds the bends of the traced roads and lanes, and moves the ends of roads that stop on another one along with its curve. `MAX_OFF` is how far a curve may leave its corner.
+- **Road corners:** `src/lib/junctions.ts` works out one outline for all the roads together, which the kerbs follow in 3D. `CORNER` sets how wide the corners between roads are.
 - **Bridges:** `src/lib/bridges.ts` puts a bridge wherever a road or footpath in `roads.ts` crosses water: stone under roads, wood under footpaths.
 - **Change the chapel:** it has a model of its own, `src/lib/chapel.ts`, made after photographs. `CHAPEL` in `src/data/campus.ts` sets where it stands, how big it is and where its entrance points.
 - **Move the Thai flag:** `FLAGPOLE` in `src/data/campus.ts`. The pole and flag are in `src/lib/flagpole.ts`, and `WIND` in `src/scene/Flagpole.tsx` is where the flag blows.
@@ -99,6 +100,7 @@ OpenStreetMap has almost no heights here, and gives sports areas as outlines onl
 - every building height;
 - the roof colour of PV (`src/data/campus.ts`);
 - how many courts each area holds and where their gates are (`COURTS` in the same file), and the floodlights and fences (`src/lib/sportField.ts`);
+- the ring road around the arena, drawn as an even oval (`ring` of `ARENA_OUTLINE` in `src/data/campus.ts` sets its size), and its two links on the east side (`src/data/lanes.ts`);
 - the footpaths to the courts (`walk-courts`, `walk-basketball` and `walk-volleyball` in `src/data/roads.ts`);
 - the course of the Mae Khao east of x = 2000 (`src/data/roads.ts`).
 

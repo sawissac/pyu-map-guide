@@ -47,11 +47,10 @@ function baysOf(lot: CarPark): Bay[] {
   const at = (u: number, v: number): MapPoint => [cx + along[0] * u + across[0] * v, cy + along[1] * u + across[1] * v]
 
   const bays: Bay[] = []
-  for (let row = -4; row <= 4; row++) {
+  for (const v of lot.rows ?? Array.from({ length: 9 }, (_, row) => (row - 4) * ROW_PITCH)) {
     for (let i = -24; i <= 24; i++) {
       for (const side of [-1, 1]) {
         const u = i * BAY_WIDTH
-        const v = row * ROW_PITCH
         const middle = at(u, v + (side * BAY_DEPTH) / 2)
         const fits = [-1, 1].every((e) => pointInPolygon(...at(u + e * 8, v + side * (BAY_DEPTH + 5)), lot.points) && pointInPolygon(...at(u + e * 8, v), lot.points))
         const { road, building, water } = sampleGround(...middle)
@@ -105,13 +104,13 @@ function drawCarPark(ctx: CanvasRenderingContext2D, { lot, bays }: (typeof BAYS)
     ctx.stroke()
   }
 
-  // Let the modelled roads show through.
+  // The modelled roads lie over the paint, up to their kerbs.
   ctx.globalCompositeOperation = 'destination-out'
   ctx.lineCap = 'round'
   ctx.lineJoin = 'round'
   for (const road of [...ROADS, ...LANES_3D]) {
     trace(ctx, road.points)
-    ctx.lineWidth = road.width + 4
+    ctx.lineWidth = road.width
     ctx.stroke()
   }
 }
@@ -249,7 +248,8 @@ export function paintings(): Painting[] {
         y,
         w: Math.max(...xs) + 6 - x,
         h: Math.max(...ys) + 6 - y,
-        lift: 0.04,
+        // Just under the roads.
+        lift: 0.03,
         draw: (ctx: CanvasRenderingContext2D) => drawCarPark(ctx, park),
       }
     }),

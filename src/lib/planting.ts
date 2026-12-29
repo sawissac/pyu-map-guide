@@ -1,4 +1,4 @@
-import { ARENA, CAMPUS_BUILDINGS, CHAPEL, COURTS, FLAGPOLE, GRADUATE, LAW, LIBRARY, PLOTS, PONDS, PRESIDENT, STUDENTS } from '../data/campus'
+import { ARENA, ARENA_OUTLINE, CAMPUS_BUILDINGS, CHAPEL, COURTS, FLAGPOLE, GRADUATE, LAW, LIBRARY, PLOTS, PONDS, PRESIDENT, STUDENTS } from '../data/campus'
 import { ROADS } from '../data/roads'
 import type { MapPoint, Plot } from '../data/types'
 import { HEDGE_LENGTH, type BushKind } from './bushModels'
@@ -271,9 +271,12 @@ function plantCampus(): Planting {
   for (const y of [18, 34, 50]) tree('layered', onPlot(STUDENTS, [66 + y * 0.05, y]), { size: 0 })
   for (const x of [-49, -20]) shrub('flowering', onPlot(STUDENTS, [x, 73]))
   for (const y of [-20, 4, 28, 52]) tree('round', onPlot(STUDENTS, [-70, y]), { size: 0.5 })
-  // The arena: rows of tall trees south of it and to its north-west, and a bush by the stone with its name.
-  for (const x of [-70, -57, -44, -31, 24, 37, 50, 63]) tree('narrow', onPlot(ARENA, [x, 113]), { size: 0.7, snug: 0.6 })
-  for (let i = 0; i < 6; i++) tree('narrow', onPlot(ARENA, [-94 + i * 10, -68 - i * 8.4]), { size: 0.7, snug: 0.6 })
+  // The arena: rows of tall trees outside its ring road, south of it and to its north-west, and a bush by the stone with
+  // its name. In degrees clockwise from east.
+  for (const degrees of [58, 65, 72, 79, 101, 108, 115, 122, 213, 220, 227, 234, 241, 248]) {
+    const a = (degrees * Math.PI) / 180
+    tree('narrow', onPlot(ARENA, [Math.cos(a) * (ARENA_OUTLINE.ring[0] + 12), Math.sin(a) * (ARENA_OUTLINE.ring[1] + 12)]), { size: 0.7, snug: 0.6 })
+  }
   shrub('round', onPlot(ARENA, [-112, -48]))
   // The flagpole stands clear.
   taken.push({ at: FLAGPOLE, reach: 1.6 })

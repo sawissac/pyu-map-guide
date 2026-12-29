@@ -17,7 +17,7 @@ const METRES_PER_MINUTE = 80
 /** A road that ends this close to another one joins it, in reference pixels. */
 const REACH = 18
 /** Junctions closer than this count as one, such as all the arms of a roundabout. */
-const SAME_JUNCTION = 48
+const SAME_JUNCTION = 49
 
 type Node = { at: MapPoint; links: { to: number; length: number }[]; junction?: string }
 export type Junction = { id: string; at: MapPoint }
@@ -155,7 +155,7 @@ function reachableSides(sides: Side[], ties: [MapPoint, MapPoint][]): Side[] {
 }
 
 /** Part of the map a junction is in: north campus, south campus, the lake side, and east of the highway. */
-const zoneOf = ([x, y]: MapPoint) => (x >= 1900 ? 'D' : x >= 1130 ? 'C' : y >= 860 ? 'B' : 'A')
+const zoneOf = ([x, y]: MapPoint) => (x >= 1890 ? 'D' : x >= 1130 ? 'C' : y >= 860 ? 'B' : 'A')
 
 function nameJunctions(nodes: Node[], home: number): Junction[] {
   const seen = new Set([home])

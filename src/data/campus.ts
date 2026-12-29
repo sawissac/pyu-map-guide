@@ -174,17 +174,22 @@ export const ARENA: Plot = {
   walls: [-79, -88, 79, 88],
   doors: [
     { at: [-118, 0], out: [-1, 0] },
-    { at: [104, 0], out: [1, 0] },
-    { at: [-2, 112], out: [0, 1] },
+    { at: [95, 0], out: [1, 0] },
+    { at: [-2, 103], out: [0, 1] },
   ],
-  clear: [[-124, -46, -66, 44], [68, -8, 108, 8], [-11, 74, 7, 116]],
+  clear: [[-124, -46, -66, 44], [68, -8, 99, 8], [-11, 74, 7, 107]],
 }
 
-/** Outlines of the arena, from `ARENA.centre`: the eight corners of its roof, the raised middle, and all it covers. */
-export const ARENA_OUTLINE: { eight: MapPoint[]; middle: MapPoint; all: MapPoint[] } = {
+/**
+ * Outlines of the arena, from `ARENA.centre`: the eight corners of its roof, the raised middle, and all it covers. Then
+ * two corners of the paving under its porch, and how far the ring road around it is from the centre, east and south.
+ */
+export const ARENA_OUTLINE: { eight: MapPoint[]; middle: MapPoint; all: MapPoint[]; forecourt: [MapPoint, MapPoint]; ring: MapPoint } = {
   eight: [[-31, -88], [31, -88], [79, -48], [79, 48], [31, 88], [-31, 88], [-79, 48], [-79, -48]],
   middle: [44, 48],
   all: [[-31, -88], [31, -88], [79, -48], [79, 48], [31, 88], [-31, 88], [-79, 48], [-101, 45], [-101, 9], [-116, -14], [-98, -46], [-79, -48]],
+  forecourt: [[-119, -45], [-66, 43]],
+  ring: [102, 110],
 }
 
 /**
@@ -501,12 +506,15 @@ export type CarPark = {
   points: MapPoint[]
   /** Direction the rows of bays run, in degrees clockwise from east. */
   rowAngle: number
+  /** Where the rows lie, across from the middle of the lot. Left out, they are spaced evenly from the middle. */
+  rows?: number[]
 }
 
 export const CAR_PARKS: CarPark[] = [
   { id: 'west-car-park', points: [[308, 866], [430, 806], [545, 1008], [390, 1066], [362, 1020]], rowAngle: -23 },
   { id: 'panyajarn-car-park', points: [[598, 898], [668, 864], [712, 862], [682, 906], [656, 938], [616, 930]], rowAngle: -31 },
-  { id: 'college-car-park', points: [[874, 243], [1040, 238], [1050, 316], [874, 318]], rowAngle: 0 },
+  // Its rows lie either side of the lane through the middle.
+  { id: 'college-car-park', points: [[874, 232], [1040, 230], [1050, 324], [874, 324]], rowAngle: 0, rows: [-23.5, 22.5] },
   { id: 'south-car-park', points: [[1208, 1252], [1310, 1208], [1424, 1161], [1436, 1268], [1400, 1318], [1320, 1352], [1212, 1376]], rowAngle: 66 },
   { id: 'law-car-park', points: [[2524, 672], [2598, 645], [2630, 701], [2616, 710], [2652, 779], [2676, 764], [2719, 851], [2630, 903], [2586, 833], [2604, 824]], rowAngle: 61 },
 ]
