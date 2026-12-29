@@ -41,23 +41,28 @@ const known = new Map<string, Subject | null>()
 /** Half the side of the square of ground that stands for a building without a shape, in reference pixels. */
 const PLAIN = 45
 
-function plainSubject([x, y]: MapPoint): Subject {
+/** How high the marker of such a building hangs: just over the ground, or over the frame that goes up there. */
+const PLAIN_TOP = 0.8
+const FRAME_TOP = 4
+
+function plainSubject([x, y]: MapPoint, top: number): Subject {
   const corners = [[x - PLAIN, y - PLAIN], [x + PLAIN, y - PLAIN], [x + PLAIN, y + PLAIN], [x - PLAIN, y + PLAIN]].map((p) => {
     const [cx, cz] = toWorld(p as MapPoint)
     return new THREE.Vector3(cx, 0, cz)
   })
   const [wx, wz] = toWorld([x, y])
-  return { centre: new THREE.Vector3(wx, 0, wz), reach: PLAIN * 2 * SCALE, roof: new THREE.Vector3(wx, 0.8, wz), corners }
+  return { centre: new THREE.Vector3(wx, 0, wz), reach: PLAIN * 2 * SCALE, roof: new THREE.Vector3(wx, top, wz), corners }
 }
 
 /** Where a landmark stands, and how big it is. */
 export function subjectFor(id: string | null): Subject | null {
   if (!id) return null
   // Added in the dashboard, where it can also be moved.
-  const spot = campusData().landmarks.find((l) => l.id === id)?.at
-  if (spot) {
-    const key = `${id} ${spot.join()}`
-    if (!known.has(key)) known.set(key, plainSubject(spot))
+  const added = campusData().landmarks.find((l) => l.id === id && l.at)
+  if (added?.at) {
+    const top = added.underConstruction ? FRAME_TOP : PLAIN_TOP
+    const key = `${id} ${added.at.join()} ${top}`
+    if (!known.has(key)) known.set(key, plainSubject(added.at, top))
     return known.get(key) ?? null
   }
   if (!known.has(id)) known.set(id, id === 'sport-field' ? sportField() : buildingSubject(id))

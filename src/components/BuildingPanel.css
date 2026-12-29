@@ -363,6 +363,26 @@
   opacity: 0.82;
 }
 
+.building-panel__works {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  color: var(--amber);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.building-panel__item--selected .building-panel__works {
+  color: inherit;
+}
+
+.building-panel__works-icon {
+  flex: none;
+  width: 0.9375rem;
+  height: 0.9375rem;
+}
+
 .building-panel__save {
   display: grid;
   flex: none;

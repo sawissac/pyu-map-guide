@@ -1,4 +1,4 @@
-import { IconCheck, IconHeart, IconHeartFilled, IconSearch, IconX } from '@tabler/icons-react'
+import { IconBarrierBlock, IconCheck, IconHeart, IconHeartFilled, IconSearch, IconX } from '@tabler/icons-react'
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import type { Landmark } from '../data/campus'
 import { answersTo, roomFor, useCampusData } from '../lib/campusData'
@@ -208,6 +208,12 @@ export function BuildingPanel({
                       <span className="building-panel__names">
                         <span className="building-panel__name">{building.name}</span>
                         <span className="building-panel__detail">{room ? `Room ${room} is here` : detail}</span>
+                        {building.underConstruction && (
+                          <span className="building-panel__works" data-testid={`building-panel-works-message-${building.id}`}>
+                            <IconBarrierBlock className="building-panel__works-icon" stroke={2} aria-hidden="true" />
+                            Under construction
+                          </span>
+                        )}
                       </span>
                     </button>
                     <button

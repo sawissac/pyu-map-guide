@@ -22,6 +22,7 @@ import { Buildings } from './Buildings'
 import { BuildingSigns } from './BuildingSigns'
 import { CameraRig } from './CameraRig'
 import { Character } from './Character'
+import { ConstructionSites } from './ConstructionSites'
 import { Cars } from './Cars'
 import { CinemaRenderer } from './CinemaRenderer'
 import { Scenery } from './Scenery'
@@ -181,6 +182,7 @@ export default function CampusStage({
         <Meadow culler={culler} />
         <Buildings culler={culler} selectedId={highlighted ? buildingId : null} />
         <BuildingSigns />
+        <ConstructionSites />
         <Trees culler={culler} />
         <Garden culler={culler} />
         <Fences culler={culler} />

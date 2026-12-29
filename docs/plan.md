@@ -37,7 +37,7 @@ erDiagram
 
 | Table | Holds |
 | --- | --- |
-| `buildings` | `name`, `detail`, Thai name, about text, use, floors, on/off. `icon` is set when an icon is to show in place of the codes, from the set in `src/lib/landmarkIcons.ts`. `slug` ties a row to its 3D model and cannot be edited. |
+| `buildings` | `name`, `detail`, Thai name, about text, use, floors, on/off. `icon` is set when an icon is to show in place of the codes, from the set in `src/lib/landmarkIcons.ts`. `slug` ties a row to its 3D model and cannot be edited. `under_construction` puts scaffolding and a crane around it on the 3D map. It belongs to the place, so a swap leaves it there. |
 | `building_codes` | The codes a building goes by, main one first. A building can have none, one or several. No two buildings share a code. |
 | `rooms` | The building the room is in, the code in its name, floor, number and purpose. The number is `101`, not `PC101`; the app puts the code in front, so a changed code changes every room name with it. |
 | `activities` | Name, description, on/off. Not tied to a building. |

@@ -105,7 +105,7 @@ export function useBuildings(tools: Tools, custom = false): TabView {
               buildings={listed}
               onPick={(b) => select(b.id)}
               showing={showing}
-              noteOf={(b) => [!b.at && 'Not on the map yet', b.floors && some(b.floors, 'floor'), b.rooms.length > 0 && some(b.rooms.length, 'room')].filter(Boolean).join(' · ') || b.detail}
+              noteOf={(b) => [b.under_construction && 'Under construction', !b.at && 'Not on the map yet', b.floors && some(b.floors, 'floor'), b.rooms.length > 0 && some(b.rooms.length, 'room')].filter(Boolean).join(' · ') || b.detail}
             />
           )}
         </Panel>

@@ -30,6 +30,7 @@ One line per id: `<testid>` — Component / element.
 - `building-panel-list` — BuildingPanel / list container
 - `building-panel-item-<building id>` — BuildingPanel / building button
 - `building-panel-save-button-<building id>` — BuildingPanel / heart that saves a place
+- `building-panel-works-message-<id>` — BuildingPanel / says that it is under construction
 - `building-panel-heart-count-<building id>` — BuildingPanel / how many visitors gave it a heart
 
 ## RoutePanel
@@ -114,6 +115,7 @@ Ids come from the caller.
 - `building-details-content` — BuildingDetails / the pop-up
 - `building-details-close-button` — BuildingDetails / closes it
 - `building-details-elsewhere-message` — BuildingDetails / rooms with its code that are in another building
+- `building-details-works-message` — BuildingDetails / says that it is under construction
 - `building-details-floor-button-<n>` — BuildingDetails / shows floor n
 - `floor-plan-room-list` — FloorPlan / the rooms of the floor
 - `floor-plan-room-item-<name>` — FloorPlan / one room
@@ -160,6 +162,7 @@ Ids come from the caller.
 ## BuildingEditor (dashboard)
 - `building-editor-about-input` — BuildingEditor
 - `building-editor-active-input` — BuildingEditor
+- `building-editor-construction-input` — BuildingEditor / marks it as under construction
 - `building-editor-activity-button` — BuildingEditor
 - `building-editor-code-add-button` — BuildingEditor
 - `building-editor-code-input` — BuildingEditor

@@ -68,6 +68,8 @@ export type BuildingDraft = {
   is_active: boolean
   /** Null to show the codes. */
   icon: string | null
+  /** Left out to leave it as it is, which a database not yet updated takes as well. */
+  under_construction?: boolean
   /** Set when a spot was pressed. Without one a new building is on no map yet. */
   at: MapPoint | null
 }
@@ -88,6 +90,7 @@ export async function saveBuilding(draft: BuildingDraft): Promise<string> {
       p_y: draft.at && Math.round(draft.at[1] * 100) / 100,
       // Left out it is none, which a database not yet updated takes as well.
       ...(draft.icon && { p_icon: draft.icon }),
+      ...(draft.under_construction !== undefined && { p_under_construction: draft.under_construction }),
     }),
   ) as string
 }

@@ -24,7 +24,7 @@ import { Tick } from './Tick'
 const USES = Object.entries(USE_NAMES).map(([id, label]) => ({ id, label }))
 const MOST_FLOORS = 30
 
-type Draft = Omit<BuildingDraft, 'id' | 'at'>
+type Draft = Omit<BuildingDraft, 'id' | 'at' | 'under_construction'> & { under_construction: boolean }
 
 const draftOf = (b: Building | null): Draft => ({
   name: b?.name ?? '',
@@ -36,6 +36,7 @@ const draftOf = (b: Building | null): Draft => ({
   floors: b?.floors ?? null,
   is_active: b?.is_active ?? true,
   icon: b?.icon ?? null,
+  under_construction: b?.under_construction ?? false,
 })
 
 type BuildingEditorProps = {
@@ -145,7 +146,8 @@ export function BuildingEditor({ tools, building, spot, onMove, placing, onBack,
     if (!codes) return
     setCodeProblem(null)
     void run(async () => {
-      const id = await saveBuilding({ ...draft, codes, id: building?.id ?? null, at: spot })
+      const under_construction = draft.under_construction === first.under_construction ? undefined : draft.under_construction
+      const id = await saveBuilding({ ...draft, under_construction, codes, id: building?.id ?? null, at: spot })
       const saved = (await reload()).buildings.find((b) => b.id === id) ?? null
       const fresh = draftOf(saved)
       setFirst(fresh)
@@ -270,6 +272,13 @@ export function BuildingEditor({ tools, building, spot, onMove, placing, onBack,
         </div>
 
         <Tick label="Show it to students" note="When off, it stays here and leaves their map." checked={draft.is_active} onChange={(is_active) => set({ is_active })} data-testid="building-editor-active-input" />
+        <Tick
+          label="Under construction"
+          note={onMove ? 'The 3D map shows a building going up at its spot.' : 'The 3D map puts scaffolding and a crane around it.'}
+          checked={draft.under_construction}
+          onChange={(under_construction) => set({ under_construction })}
+          data-testid="building-editor-construction-input"
+        />
 
         {onMove && (
           <div className="building-editor__pair">

@@ -54,6 +54,8 @@ export type Landmark = {
   roofColor: string
   /** Where it stands, for one that was added in the dashboard and has no shape on the model. */
   at?: MapPoint
+  /** Whether work is going on there, which the 3D map then shows. */
+  underConstruction?: boolean
   /** Where the close-up looks from, in degrees around it, for a building whose front faces away from the usual side. 0 looks due north. */
   azimuth?: number
 }

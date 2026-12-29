@@ -1,4 +1,4 @@
-import { IconCalendarEvent, IconChevronRight, IconHeartFilled, IconInfoCircle } from '@tabler/icons-react'
+import { IconBarrierBlock, IconCalendarEvent, IconChevronRight, IconHeartFilled, IconInfoCircle } from '@tabler/icons-react'
 import type { RefObject } from 'react'
 import type { Landmark } from '../data/campus'
 import { lettersFor } from '../lib/landmarkIcons'
@@ -31,7 +31,7 @@ type BuildingMarkerProps = {
 
 /** Codes or icon over a building. It opens into a tag with the name while a building that is not picked is hovered. */
 export function BuildingMarker({ building, active, hovered, showCode, saved, nameless, onPick, onHover, onShowActivity, onShowDetails, nodes }: BuildingMarkerProps) {
-  const { id, name, codes = [] } = building
+  const { id, name, codes = [], underConstruction = false } = building
   const register = useMarkerNode(id, nodes)
   const letters = lettersFor(building)
   // Under an activity a building always says which it is, even with codes switched off.
@@ -54,7 +54,7 @@ export function BuildingMarker({ building, active, hovered, showCode, saved, nam
       <button
         type="button"
         className="building-marker__tag"
-        aria-label={[name, ...codes, saved && 'saved'].filter(Boolean).join(', ')}
+        aria-label={[name, ...codes, underConstruction && 'under construction', saved && 'saved'].filter(Boolean).join(', ')}
         aria-pressed={active}
         data-testid={`building-marker-item-${id}`}
         onClick={() => onPick(id)}
@@ -72,8 +72,13 @@ export function BuildingMarker({ building, active, hovered, showCode, saved, nam
           {grouped ? <CodeGroup className="building-marker__codes" codes={letters} /> : letters.length > 0 && <span className="building-marker__code">{letters[0]}</span>}
         </span>
         <span className="building-marker__label">
-          <span className="building-marker__name">{name}</span>
+          <span className="building-marker__name">{underConstruction ? `${name} · Under construction` : name}</span>
         </span>
+        {underConstruction && (
+          <span className="building-marker__works" aria-hidden="true">
+            <IconBarrierBlock className="building-marker__works-icon" stroke={2.25} />
+          </span>
+        )}
         {saved && <IconHeartFilled className="building-marker__heart" aria-hidden="true" />}
       </button>
       <span className="building-marker__stem" aria-hidden="true" />

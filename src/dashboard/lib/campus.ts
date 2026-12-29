@@ -28,6 +28,8 @@ export type BuildingRow = {
   is_active: boolean
   /** Icon to show in place of the codes. Missing until supabase/buildings.sql has been run. */
   icon?: string | null
+  /** Whether the 3D map shows it with scaffolding and a crane. Missing for as long as `icon`. */
+  under_construction?: boolean
 }
 export type ActivityRow = { id: string; name: string; description: string; is_active: boolean }
 export type PointRow = { id: string; kind: 'junction' | 'building'; label: string | null; building_id: string | null; x: number | string | null; y: number | string | null }

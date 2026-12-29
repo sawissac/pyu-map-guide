@@ -30,7 +30,7 @@ export type CampusData = {
 }
 
 type Rows = {
-  buildings: { id: string; slug: string; name: string; detail: string; local_name: string | null; about: string | null; use: LandmarkUse; floors: number | null; icon?: string | null; hearts?: number }[]
+  buildings: { id: string; slug: string; name: string; detail: string; local_name: string | null; about: string | null; use: LandmarkUse; floors: number | null; icon?: string | null; hearts?: number; under_construction?: boolean }[]
   building_codes: { id: string; building_id: string; code: string; position: number }[]
   rooms: { id: string; building_id: string; code_id: string | null; floor: number; number: string; purpose: string | null }[]
   activities: { id: string; name: string; description: string }[]
@@ -87,6 +87,7 @@ function compose(rows: Rows, now = Date.now()): CampusData {
         localName: row.local_name ?? undefined,
         use: row.use,
         icon: row.icon ?? undefined,
+        underConstruction: row.under_construction || undefined,
       },
     ]
   })

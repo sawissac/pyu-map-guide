@@ -256,6 +256,14 @@ export function createBuildingParts(): Parts {
   return joinParts(built.filter(({ soft, crisp }) => soft.length + crisp.length > 0).map(joined))
 }
 
+/** One building by itself, or null when it is not on the map. */
+export function createBuildingModel(id: string): THREE.BufferGeometry | null {
+  const order = BUILDINGS.findIndex((b) => b.id === id)
+  if (order < 0) return null
+  const built = buildOne(BUILDINGS[order], order)
+  return built.soft.length + built.crisp.length > 0 ? joined(built) : null
+}
+
 function joined(built: Built): THREE.BufferGeometry {
   if (built.soft.length === 0) return mergeGeometries(built.crisp)
   const soft = mergeGeometries(built.soft)

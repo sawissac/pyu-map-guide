@@ -1,4 +1,4 @@
-import { IconX } from '@tabler/icons-react'
+import { IconBarrierBlock, IconX } from '@tabler/icons-react'
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import type { Landmark } from '../data/campus'
 import { useCampusData } from '../lib/campusData'
@@ -79,6 +79,12 @@ export function BuildingDetails({ building, room, onClose }: BuildingDetailsProp
         <div className="building-details__info">
           <p className="building-details__about">{about ?? 'No description added yet.'}</p>
           <ul className="building-details__facts">
+            {building.underConstruction && (
+              <li className="building-details__fact building-details__fact--works" style={{ '--turn': 0 } as CSSProperties} data-testid="building-details-works-message">
+                <IconBarrierBlock className="building-details__fact-icon" stroke={2} aria-hidden="true" />
+                Under construction
+              </li>
+            )}
             <li className="building-details__fact" style={{ '--turn': 0 } as CSSProperties}>{floors ? `${floors} ${floors === 1 ? 'floor' : 'floors'}` : 'Floors not added'}</li>
             <li className="building-details__fact" style={{ '--turn': 1 } as CSSProperties}>{roomCount ? `${roomCount} ${roomCount === 1 ? 'room' : 'rooms'}` : 'Rooms not added'}</li>
           </ul>
