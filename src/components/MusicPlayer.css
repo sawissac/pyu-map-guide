@@ -1,0 +1,367 @@
+.music-player {
+  position: relative;
+  pointer-events: auto;
+}
+
+.music-player__button {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  box-sizing: border-box;
+  height: 3rem;
+  margin: 0;
+  padding: 0 1.125rem 0 0.875rem;
+  border: 0;
+  border-radius: 1.5rem;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
+  white-space: nowrap;
+  box-shadow: var(--float);
+  cursor: pointer;
+  transition:
+    background-color var(--quick),
+    color var(--quick),
+    scale var(--steady) var(--spring);
+}
+
+.music-player__button:hover {
+  background: var(--mist);
+}
+
+.music-player__button:active {
+  scale: 0.95;
+}
+
+.music-player__button:focus-visible {
+  outline: 2px solid var(--amber);
+  outline-offset: 2px;
+}
+
+.music-player__button--open,
+.music-player__button--open:hover {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+/* Several signs in one place. One turns into the other. */
+.music-player__swap {
+  display: grid;
+  flex: none;
+  place-items: center;
+}
+
+.music-player__sign {
+  grid-area: 1 / 1;
+  width: 1.25rem;
+  height: 1.25rem;
+  transition:
+    opacity var(--quick),
+    transform var(--steady) var(--spring);
+}
+
+.music-player__sign--away {
+  opacity: 0;
+  transform: scale(0.4) rotate(90deg);
+}
+
+/* Rise and fall while music can be heard, and lie low while it is on its way. */
+.music-player__bars {
+  display: flex;
+  grid-area: 1 / 1;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 0.1875rem;
+  width: 1.25rem;
+  height: 1rem;
+  color: var(--amber);
+  transition:
+    opacity var(--quick),
+    transform var(--steady) var(--spring);
+}
+
+.music-player__bars--away {
+  opacity: 0;
+  transform: scale(0.4);
+}
+
+.music-player__bar {
+  width: 0.1875rem;
+  height: 100%;
+  border-radius: 0.09375rem;
+  background: currentColor;
+  transform: scaleY(0.3);
+  transform-origin: bottom;
+}
+
+.music-player__bars--moving .music-player__bar {
+  animation: music-player-beat 0.9s ease-in-out infinite alternate;
+}
+
+.music-player__bars--moving .music-player__bar:nth-child(2) {
+  animation-duration: 0.62s;
+}
+
+.music-player__bars--moving .music-player__bar:nth-child(3) {
+  animation-duration: 0.76s;
+}
+
+/* Nothing moves where nobody sees it. */
+.music-player__bars--away .music-player__bar {
+  animation-play-state: paused;
+}
+
+@keyframes music-player-beat {
+  from {
+    transform: scaleY(0.25);
+  }
+
+  to {
+    transform: scaleY(1);
+  }
+}
+
+/* Unfolds out of the button above it, and folds back into it. */
+.music-player__box {
+  position: absolute;
+  top: calc(100% + 0.5rem);
+  left: 0;
+  box-sizing: border-box;
+  width: 17rem;
+  padding: 1rem 1.125rem 1.125rem;
+  border: 1px solid var(--mist-deep);
+  border-radius: 1.375rem;
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: var(--raise);
+  opacity: 0;
+  pointer-events: none;
+  visibility: hidden;
+  clip-path: inset(0 calc(100% - 4rem) calc(100% - 3rem) 0 round 1.125rem);
+  translate: 0 -1.5rem;
+  transition:
+    opacity var(--quick),
+    clip-path var(--steady) var(--settle),
+    translate var(--steady) var(--settle),
+    visibility 0s var(--steady);
+}
+
+.music-player__box--open {
+  opacity: 1;
+  pointer-events: auto;
+  visibility: visible;
+  /* Wide enough for the shadow. */
+  clip-path: inset(-4rem -4rem -4rem -4rem round 1.375rem);
+  translate: none;
+  transition:
+    opacity var(--quick),
+    clip-path var(--steady) var(--settle),
+    translate var(--steady) var(--settle),
+    visibility 0s;
+}
+
+.music-player__track {
+  animation: music-player-arrive var(--steady) var(--settle) backwards;
+}
+
+@keyframes music-player-arrive {
+  from {
+    opacity: 0;
+    translate: 0 0.5rem;
+  }
+}
+
+.music-player__title {
+  margin: 0;
+  font-family: 'Mitr', 'Anuphan Variable', sans-serif;
+  font-size: 1.0625rem;
+  font-weight: 400;
+  line-height: 1.35;
+}
+
+.music-player__artist {
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: 1.5;
+}
+
+/* A thin line in a tall strip, so that a finger can take hold of it. */
+.music-player__slider {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  height: 1.75rem;
+  margin: 0.375rem 0 0;
+  padding: 0;
+  border-radius: 0.5rem;
+  appearance: none;
+  background: linear-gradient(to right, var(--ink) calc(var(--filled) * 100%), var(--mist-deep) 0) center / 100% 0.25rem no-repeat;
+  cursor: pointer;
+  touch-action: none;
+}
+
+.music-player__slider:focus-visible {
+  outline: 2px solid var(--amber);
+  outline-offset: 0;
+}
+
+.music-player__slider::-webkit-slider-thumb {
+  width: 1rem;
+  height: 1rem;
+  border: 0;
+  border-radius: 50%;
+  appearance: none;
+  background: var(--ink);
+}
+
+.music-player__slider::-moz-range-thumb {
+  width: 1rem;
+  height: 1rem;
+  border: 0;
+  border-radius: 50%;
+  background: var(--ink);
+}
+
+.music-player__times {
+  display: flex;
+  justify-content: space-between;
+  color: var(--ink-soft);
+  font-size: 0.75rem;
+  font-weight: 560;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+}
+
+.music-player__controls {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  margin-top: 0.5rem;
+}
+
+.music-player__step,
+.music-player__play {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+  transition:
+    background-color var(--quick),
+    scale var(--steady) var(--spring);
+}
+
+.music-player__step:hover {
+  background: var(--mist);
+}
+
+.music-player__play {
+  width: 3.5rem;
+  height: 3.5rem;
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.music-player__step:active,
+.music-player__play:active {
+  scale: 0.92;
+}
+
+.music-player__step:focus-visible,
+.music-player__play:focus-visible {
+  outline: 2px solid var(--amber);
+  outline-offset: 2px;
+}
+
+/* Runs around the button while the track downloads. */
+.music-player__play--loading::after {
+  content: '';
+  position: absolute;
+  inset: 0.1875rem;
+  border: 2px solid transparent;
+  border-top-color: currentColor;
+  border-radius: 50%;
+  animation: music-player-turn 0.9s linear infinite;
+}
+
+@keyframes music-player-turn {
+  to {
+    rotate: 1turn;
+  }
+}
+
+.music-player__volume {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  margin-top: 0.5rem;
+}
+
+.music-player__slider--volume {
+  margin: 0;
+}
+
+.music-player__speaker {
+  flex: none;
+  width: 1.125rem;
+  height: 1.125rem;
+  color: var(--ink-soft);
+}
+
+.music-player__problem {
+  margin: 0.625rem 0 0;
+  color: var(--alert);
+  font-size: 0.8125rem;
+  font-weight: 560;
+  line-height: 1.4;
+}
+
+.music-player__problem:empty {
+  display: none;
+}
+
+/* On a phone, or beside an open sidebar on a tablet, there is only room for its sign. */
+@media (max-width: 900px) {
+  .music-player__button {
+    justify-content: center;
+    width: 3rem;
+    padding: 0;
+  }
+
+  .music-player__name {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .music-player__bars--moving .music-player__bar {
+    animation: none;
+  }
+
+  .music-player__bar {
+    transform: scaleY(0.6);
+  }
+
+  .music-player__bar:nth-child(2) {
+    transform: scaleY(1);
+  }
+
+  /* Still says that something is going on. */
+  .music-player__play--loading::after {
+    animation-duration: 3s;
+  }
+}

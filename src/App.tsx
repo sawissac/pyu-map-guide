@@ -12,6 +12,7 @@ import { BuildingPanel } from './components/BuildingPanel'
 import { FpsCounter } from './components/FpsCounter'
 import { MainMenu, type MainMenuItem } from './components/MainMenu'
 import { MoreMenu } from './components/MoreMenu'
+import { MusicPlayer } from './components/MusicPlayer'
 import { PointMarker } from './components/PointMarker'
 import { RoamControls } from './components/RoamControls'
 import { RoamHelp } from './components/RoamHelp'
@@ -87,6 +88,7 @@ export default function App() {
   const [panel, setPanel] = useState<Panel | null>(null)
   /** While More is open, the sidebar is out of sight. It comes back as it was left, with its route or its building. */
   const [moreOpen, setMoreOpen] = useState(false)
+  const [musicOpen, setMusicOpen] = useState(false)
   const [ends, setEnds] = useState<Record<RouteEnd, string | null>>({ from: null, to: null })
   const [choosing, setChoosing] = useState<RouteEnd | null>('from')
   /** Whether the campus shows as a model or as a flat map. It stays as picked while the page is open. */
@@ -542,8 +544,11 @@ export default function App() {
 
             {ready && (
               <>
-                <div className="app__heading">
-                  <TitleCard name={CAMPUS_NAME.name} />
+                <div className={musicOpen ? 'app__heading app__heading--raised' : 'app__heading'}>
+                  <div className="app__title">
+                    <TitleCard name={CAMPUS_NAME.name} />
+                    <MusicPlayer open={musicOpen} onOpen={setMusicOpen} />
+                  </div>
                   {SHOWS_FPS && <FpsCounter />}
                 </div>
 

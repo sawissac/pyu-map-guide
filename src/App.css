@@ -68,6 +68,18 @@
   pointer-events: none;
 }
 
+/* The open music player lies over everything else, a phone's sheet included. */
+.app__heading--raised {
+  z-index: 4;
+}
+
+/* The music beside the title. */
+.app__title {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
 .app__markers {
   position: absolute;
   inset: 0;
@@ -249,6 +261,12 @@
     max-width: calc(100% - var(--tools) - 3 * var(--edge));
   }
 
+  /* Under it, as the switch between the maps is on the other side. */
+  .app__title {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
   /* Comes up from below, across the full width and in the place of the buttons. Two fingers turn the map meanwhile. */
   .app__sheet {
     top: auto;
@@ -341,6 +359,14 @@
     top: calc(var(--edge) + 6.25rem);
     right: 0;
     bottom: auto;
+  }
+}
+
+/* On its side, a phone has more room beside the title than under it. */
+@media (max-width: 720px) and (max-height: 420px) {
+  .app__title {
+    flex-direction: row;
+    align-items: center;
   }
 }
 

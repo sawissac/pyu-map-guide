@@ -1,5 +1,6 @@
 import { IconDots, IconX, type TablerIcon } from '@tabler/icons-react'
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode, type Ref } from 'react'
+import { useCallback, useRef, useState, type CSSProperties, type ReactNode, type Ref } from 'react'
+import { useDismiss } from '../lib/dismiss'
 import { useMorph } from '../lib/motion'
 import './MainMenu.css'
 
@@ -45,28 +46,8 @@ export function MainMenu({ items, upright = false, open, onOpen, more }: MainMen
   // From the whole menu to the way back from exploring, and from a bar to upright on a phone.
   useMorph(menu, items.map(({ id }) => id).join())
 
-  useEffect(() => {
-    if (!open) return
-    const button = moreButton.current
-    const box = moreBox.current
-    const press = (event: PointerEvent) => {
-      if (!menu.current?.contains(event.target as Node)) onOpen(false)
-    }
-    // Before anything else hears it, so that Escape closes this alone.
-    const leave = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return
-      event.stopPropagation()
-      onOpen(false)
-    }
-    document.addEventListener('pointerdown', press, true)
-    document.addEventListener('keydown', leave, true)
-    return () => {
-      document.removeEventListener('pointerdown', press, true)
-      document.removeEventListener('keydown', leave, true)
-      // What had the focus goes with the menu.
-      if (document.activeElement === document.body || box?.contains(document.activeElement)) button?.focus({ preventScroll: true })
-    }
-  }, [open, onOpen])
+  const close = useCallback(() => onOpen(false), [onOpen])
+  useDismiss(open, close, { root: menu, button: moreButton, box: moreBox })
 
   const itemClass = (index: number) => (index === at ? 'main-menu__item main-menu__item--current' : 'main-menu__item')
 
@@ -121,7 +102,7 @@ export function MainMenu({ items, upright = false, open, onOpen, more }: MainMen
         inert={!open}
         data-testid="main-menu-more-content"
       >
-        <div key={opened}>{more(() => onOpen(false))}</div>
+        <div key={opened}>{more(close)}</div>
       </div>
     </nav>
   )

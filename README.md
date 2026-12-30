@@ -113,6 +113,12 @@ These buildings are modelled after photographs by Ryomaandres on Wikimedia Commo
 
 `src/data/towers.ts` holds the nearest masts found around the campus. None is mapped on the campus itself, so each stands at the edge of the model on the side it is on, tagged with how far away it really is from the chapel. Pressing a mast or its tag flies the camera to it, and pressing it again goes back. Two come from OpenStreetMap and one from a place listed on Google Maps; check Google's terms before relying on that one.
 
+## Music
+
+The music player beside the title plays five tracks by HoliznaCC0, from the album [Public Domain Lofi](https://freemusicarchive.org/music/holiznacc0/public-domain-lofi/) on Free Music Archive: Calm Currents, Ocean Breeze, Tokyo Sunset, Bubbles and Birds. They are under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/), so no credit is needed.
+
+The files in `src/music` were brought to the same loudness and made smaller, to about 2 MB each. To change the music, put an MP3 there and list it in `src/data/music.ts`. Nothing is downloaded until somebody presses play. Each track is then downloaded whole (`src/lib/music.ts`), as the host sends no parts of files and Safari plays nothing without them.
+
 ## OpenStreetMap
 
 Everything east of x = 2000 and north of y = 0, the running track, the fuel station and the 7-Eleven come from OpenStreetMap data, © OpenStreetMap contributors, available under the [Open Database License](https://www.openstreetmap.org/copyright). Keep the credit on the map (`.app__credit` in `src/App.tsx`) for as long as the data is used.
