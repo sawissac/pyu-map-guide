@@ -281,7 +281,7 @@ function Board({ campus: loaded, onCampus, email }: BoardProps) {
         {seeingCodes && (
           <div className="dashboard__view" onKeyDown={(event) => event.key === 'Escape' && leaveCodes()}>
             <CodesPanel
-              campus={campus}
+              tools={tools}
               onPick={(id) => {
                 // Its form is open already, maybe with changes in it.
                 if ((tab === 'buildings' || tab === 'custom') && view.map.selectedIds.includes(id)) return leaveCodes()

@@ -1,4 +1,4 @@
-import { IconHash } from '@tabler/icons-react'
+import { IconFileImport, IconHash } from '@tabler/icons-react'
 import { useMemo, useState } from 'react'
 import type { MapPoint } from '../data/types'
 import { plotsFor } from '../lib/addedPlots'
@@ -6,6 +6,7 @@ import { BuildingEditor } from './components/BuildingEditor'
 import { BuildingList } from './components/BuildingList'
 import { Count } from './components/Count'
 import { AddButton, Panel } from './components/Panel'
+import { RoomImport } from './components/RoomImport'
 import { LoadingNote } from './components/Skeleton'
 import { isCustom } from './lib/campus'
 import { some } from './lib/some'
@@ -13,6 +14,7 @@ import type { Tools, TabView } from './lib/tools'
 import { useShowing } from './lib/useShowing'
 
 const NEW = 'new'
+const IMPORT = 'import'
 
 /**
  * The Buildings tab: press a building to change it, or add one with the form alone. A spot on the map can come later.
@@ -20,7 +22,7 @@ const NEW = 'new'
  */
 export function useBuildings(tools: Tools, custom = false): TabView {
   const { campus, loading, guard, show, seeCodes } = tools
-  /** The one that is open, or `new`. */
+  /** The one that is open, `new`, or `import` for the rooms of many. */
   const [openId, setOpenId] = useState<string | null>(null)
   /** Whether a press on the map puts the open building there. */
   const [placing, setPlacing] = useState(false)
@@ -94,6 +96,8 @@ export function useBuildings(tools: Tools, custom = false): TabView {
             if (!building) setQuery('')
           }}
         />
+      ) : openId === IMPORT ? (
+        <RoomImport tools={tools} onBack={discard} />
       ) : (
         <Panel
           title={custom ? 'Custom buildings' : 'Buildings'}
@@ -115,10 +119,16 @@ export function useBuildings(tools: Tools, custom = false): TabView {
           <div className="panel__actions">
             <AddButton label="Add a building" disabled={loading} onPress={add} testId={custom ? 'custom-panel-add-button' : 'buildings-panel-add-button'} />
             {!custom && (
-              <button type="button" className="panel__add" disabled={loading} data-testid="buildings-panel-codes-button" onClick={seeCodes}>
-                <IconHash className="panel__mark" stroke={2.25} aria-hidden="true" />
-                All codes
-              </button>
+              <>
+                <button type="button" className="panel__add" disabled={loading} data-testid="buildings-panel-codes-button" onClick={seeCodes}>
+                  <IconHash className="panel__mark" stroke={2.25} aria-hidden="true" />
+                  All codes
+                </button>
+                <button type="button" className="panel__add" disabled={loading} data-testid="buildings-panel-import-button" onClick={() => setOpenId(IMPORT)}>
+                  <IconFileImport className="panel__mark" stroke={2.25} aria-hidden="true" />
+                  Import rooms
+                </button>
+              </>
             )}
           </div>
           {custom && (

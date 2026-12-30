@@ -34,7 +34,7 @@ export type CampusData = {
 
 type Rows = {
   buildings: { id: string; slug: string; name: string; detail: string; local_name: string | null; about: string | null; use: LandmarkUse; floors: number | null; icon?: string | null; hearts?: number; under_construction?: boolean; created_at?: string }[]
-  building_codes: { id: string; building_id: string; code: string; position: number }[]
+  building_codes: { id: string; building_id: string | null; code: string; position: number }[]
   rooms: { id: string; building_id: string; code_id: string | null; floor: number; number: string; purpose: string | null }[]
   activities: { id: string; name: string; description: string }[]
   activity_sessions: { id: string; activity_id: string; building_id: string; room_id: string | null; on_date: string; start_time: string | null; end_time: string | null }[]

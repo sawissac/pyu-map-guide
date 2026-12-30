@@ -15,13 +15,17 @@ grant insert (icon), update (icon) on public.buildings to authenticated;
 alter table public.buildings add column if not exists under_construction boolean not null default false;
 grant insert (under_construction), update (under_construction) on public.buildings to authenticated;
 
+-- A code that is taken off a building stays, without a building, until it is given to one again or deleted.
+alter table public.building_codes alter column building_id drop not null;
+
 -- The ones from before there were icons, and before there was construction. Left in place, a call without them would fit both.
 drop function if exists public.save_building(uuid, text, jsonb, text, text, text, text, smallint, boolean, numeric, numeric);
 drop function if exists public.save_building(uuid, text, jsonb, text, text, text, text, smallint, boolean, numeric, numeric, text);
 
 -- Saves a building with its codes and position together, or not at all. A new one without a position is on no map until it
 -- gets one, or is swapped with a building that has one.
--- p_codes, main one first: [{"id": "...", "code": "PC"}, {"code": "PE"}]. One without an id is new; one left out is removed.
+-- p_codes, main one first: [{"id": "...", "code": "PC"}, {"code": "PE"}]. One without an id is new, and one that has no building
+-- yet is given by its id. One left out is taken off, and has no building then.
 -- p_under_construction left out leaves it as it is.
 create or replace function public.save_building(
   p_id uuid,
@@ -58,13 +62,21 @@ begin
     end if;
   end if;
 
-  delete from public.building_codes
+  if exists (
+    select 1 from public.building_codes b join public.rooms r on r.code_id = b.id
+    where b.building_id = v_id
+      and b.id not in (select (c ->> 'id')::uuid from jsonb_array_elements(p_codes) as c where c ->> 'id' is not null)
+  ) then
+    raise exception 'Rooms still use a code that was taken off. Give them another one first.';
+  end if;
+  update public.building_codes
+  set building_id = null, position = 1
   where building_id = v_id
     and id not in (select (c ->> 'id')::uuid from jsonb_array_elements(p_codes) as c where c ->> 'id' is not null);
   update public.building_codes b
-  set code = upper(btrim(c.item ->> 'code')), position = c.n
+  set code = upper(btrim(c.item ->> 'code')), position = c.n, building_id = v_id
   from jsonb_array_elements(p_codes) with ordinality as c (item, n)
-  where b.id = (c.item ->> 'id')::uuid and b.building_id = v_id;
+  where b.id = (c.item ->> 'id')::uuid and (b.building_id = v_id or b.building_id is null);
   insert into public.building_codes (building_id, code, position)
   select v_id, upper(btrim(c.item ->> 'code')), c.n
   from jsonb_array_elements(p_codes) with ordinality as c (item, n)

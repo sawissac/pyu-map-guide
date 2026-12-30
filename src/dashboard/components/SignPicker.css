@@ -71,11 +71,30 @@
   font-size: 0.8125rem;
 }
 
+/* There are many, so they scroll in a box of their own and the rest of the form stays near. */
+.sign-picker__list {
+  display: grid;
+  gap: 0.75rem;
+  max-height: 20rem;
+  padding: 0.25rem 0.75rem 0.75rem;
+  border: 0.0625rem solid var(--mist-deep);
+  border-radius: 1.25rem;
+  overflow-y: auto;
+  animation: sign-picker-open var(--steady) var(--spring);
+}
+
+.sign-picker__title {
+  margin: 0;
+  padding: 0.5rem 0 0.25rem;
+  color: var(--ink-soft);
+  font-size: 0.8125rem;
+  font-weight: 560;
+}
+
 .sign-picker__signs {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(2.75rem, 1fr));
   gap: 0.25rem;
-  animation: sign-picker-open var(--steady) var(--spring);
 }
 
 @keyframes sign-picker-open {
@@ -140,7 +159,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .sign-picker__signs {
+  .sign-picker__list {
     animation: none;
   }
 

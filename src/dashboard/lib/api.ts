@@ -1,6 +1,7 @@
 import type { LandmarkUse } from '../../data/campus'
 import type { MapPoint } from '../../data/types'
 import { joined, type Building, type Campus, type Rows } from './campus'
+import type { RoomRow } from './roomsCsv'
 import { database } from './supabase'
 
 /** Supabase gives this many rows at a time unless told otherwise. */
@@ -104,6 +105,11 @@ export async function moveCode(id: string, to: Building) {
   const moved = check(await database().from('building_codes').update({ building_id: to.id, position }).eq('id', id).select('id'))
   if (!moved?.length) throw new Error('Your account may not change this.')
 }
+/** Only one without a building, even if somebody has given it to one just now. */
+export async function deleteCode(id: string) {
+  const gone = check(await database().from('building_codes').delete().eq('id', id).is('building_id', null).select('id'))
+  if (!gone?.length) throw new Error('It has a building again, it is already gone, or your account may not delete it.')
+}
 export const deleteBuilding = (id: string) => remove('buildings', id)
 
 export type RoomDraft = { id: string | null; building_id: string; code_id: string | null; floor: number; number: string; purpose: string }
@@ -115,6 +121,18 @@ export async function saveRoom({ id, ...room }: RoomDraft) {
   if (!saved?.length) throw new Error('Your account may not change this.')
 }
 export const deleteRoom = (id: string) => remove('rooms', id)
+
+/**
+ * Writes many rooms in one request, so all of them or none. One whose code and number are there already is updated. Then
+ * come the buildings that have more floors than was known. If that fails, the same file can be imported again.
+ */
+export async function importRooms(rooms: RoomRow[], taller: { id: string; floors: number }[]) {
+  if (rooms.length > 0) check(await database().from('rooms').upsert(rooms, { onConflict: 'code_id,number' }))
+  for (const { id, floors } of taller) {
+    const changed = check(await database().from('buildings').update({ floors }).eq('id', id).select('id'))
+    if (!changed?.length) throw new Error('The rooms are saved, but not the number of floors. Your account may not change it.')
+  }
+}
 
 /** How many ids fit in one request, as they go in its address. */
 const BATCH = 100

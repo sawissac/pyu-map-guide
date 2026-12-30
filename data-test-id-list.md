@@ -7,6 +7,7 @@ One line per id: `<testid>` — Component / element.
 
 ## App
 - `app-map-credit-link` — App / OpenStreetMap credit link
+- `shot-picker-campus-button` — App / shows the whole campus again
 - `screenshot-preview-dialog` — ScreenshotPreview / the picture just taken
 - `screenshot-preview-image` — ScreenshotPreview / the card with the picture
 - `screenshot-preview-memo-input` — ScreenshotPreview / memo written under the picture
@@ -60,6 +61,17 @@ The buttons that open a sidebar are listed with it.
 - `app-theme-button` — MoreMenu / dark mode on or off
 - `drag-picker-<rotate|move>-button` — MoreMenu / what dragging does
 - `app-help-button` — MoreMenu / how to use the map, or how to move
+
+## MusicPlayer
+- `music-player-open-button` — MusicPlayer / opens and closes the player
+- `music-player-content` — MusicPlayer / the player
+- `music-player-title-content` — MusicPlayer / name of the picked track
+- `music-player-position-input` — MusicPlayer / how far into the track
+- `music-player-previous-button` — MusicPlayer / the track before, or this one from the start
+- `music-player-play-button` — MusicPlayer / play or pause
+- `music-player-next-button` — MusicPlayer / the next track
+- `music-player-volume-input` — MusicPlayer / volume. Not there on iPhones and iPads
+- `music-player-error-message` — MusicPlayer / the track did not load
 
 ## MapSwitch
 - `map-switch-<3d|2d>-button` — MapSwitch / shows the campus as the model or as the 2D map
@@ -142,7 +154,7 @@ Ids come from the caller.
 - `dashboard-sign-out-button` — Dashboard
 - `dashboard-tab-button-<id>` — Dashboard
 - `custom-panel-content`, `custom-panel-add-button` — useBuildings / the Custom tab
-- `building-editor-sign-content`, `building-editor-sign-code-button`, `building-editor-sign-icon-button`, `building-editor-sign-list`, `building-editor-sign-item-<icon>` — SignPicker in BuildingEditor
+- `building-editor-sign-content`, `building-editor-sign-code-button`, `building-editor-sign-icon-button`, `building-editor-sign-list`, `building-editor-sign-item-<icon>`, `building-editor-sign-search-input`, `building-editor-sign-empty-message` — SignPicker in BuildingEditor
 - `dashboard-theme-button` — Dashboard
 - `dashboard-unsaved-content` — Dashboard
 - `dashboard-unsaved-discard-button` — Dashboard
@@ -209,6 +221,9 @@ Ids come from the caller.
 - `codes-panel-search-input` — CodesPanel
 - `codes-panel-empty-message` — CodesPanel / no code matches
 - `codes-panel-list` — CodesPanel
+- `codes-panel-free-list` — CodesPanel / codes without a building
+- `codes-panel-free-item-<code>` — CodesPanel / one of them
+- `codes-panel-remove-<code>-…` — CodesPanel / its bin, the RemoveButton inside adds its own ending
 - `codes-panel-item-<code>` — CodesPanel / one code, opens its building
 
 ## CampusMap (dashboard)
@@ -242,6 +257,20 @@ Ids come from the caller.
 ## UndoToast (dashboard)
 - `undo-toast-content` — UndoToast / says what was deleted
 - `undo-toast-undo-button` — UndoToast
+
+## RoomImport (dashboard)
+- `room-import-content` — RoomImport
+- `room-import-back-button` — RoomImport
+- `room-import-file-input` — RoomImport / the CSV file
+- `room-import-example-button` — RoomImport / downloads an example
+- `room-import-error-message` — RoomImport
+- `room-import-summary-message` — RoomImport / how many are new, changed and the same
+- `room-import-fault-list` — RoomImport / lines that cannot be used
+- `room-import-added-list` — RoomImport
+- `room-import-updated-list` — RoomImport
+- `room-import-floor-list` — RoomImport / buildings that get more floors
+- `room-import-status-message` — RoomImport
+- `room-import-submit-button` — RoomImport
 
 ## RoomList (dashboard)
 - `room-list-add-button` — RoomList
@@ -287,6 +316,7 @@ Ids come from the caller.
 ## useBuildings (dashboard)
 - `buildings-panel-add-button` — useBuildings
 - `buildings-panel-codes-button` — useBuildings / opens the list of all codes
+- `buildings-panel-import-button` — useBuildings / opens the import of rooms
 - `buildings-panel-…` — the shared part inside adds its own ending
 
 ## useRoutes (dashboard)

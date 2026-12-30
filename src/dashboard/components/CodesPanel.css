@@ -15,6 +15,29 @@
   }
 }
 
+/* A code without a building opens nothing. The question of its bin takes the whole width. */
+.codes-panel__line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 0.75rem;
+  min-height: 3.5rem;
+  padding-left: 0.625rem;
+}
+
+.codes-panel__heading {
+  margin: 0;
+  font-size: 1.0625rem;
+  font-weight: 640;
+}
+
+.codes-panel__hint {
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 0.8125rem;
+  line-height: 1.45;
+}
+
 .codes-panel__button {
   box-sizing: border-box;
   display: flex;

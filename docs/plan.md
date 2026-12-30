@@ -38,7 +38,7 @@ erDiagram
 | Table | Holds |
 | --- | --- |
 | `buildings` | `name`, `detail`, Thai name, about text, use, floors, on/off. `icon` is set when an icon is to show in place of the codes, from the set in `src/lib/landmarkIcons.ts`. `slug` ties a row to its 3D model and cannot be edited. `under_construction` puts scaffolding and a crane around it on the 3D map. It belongs to the place, so a swap leaves it there. |
-| `building_codes` | The codes a building goes by, main one first. A building can have none, one or several. No two buildings share a code. |
+| `building_codes` | The codes a building goes by, main one first. A building can have none, one or several. No two buildings share a code. One that was taken off its building stays without a building, until it is given to one again or deleted. |
 | `rooms` | The building the room is in, the code in its name, floor, number and purpose. The number is `101`, not `PC101`; the app puts the code in front, so a changed code changes every room name with it. |
 | `activities` | Name, description, on/off. Not tied to a building. |
 | `activity_sessions` | One time an activity runs: building, room, date, start and end. An activity can have many, all in one building. The dashboard sees to that. |
@@ -98,8 +98,9 @@ The database enforces this (row level security), not just the dashboard's screen
 **Buildings.**
 - List with search. Create, edit, delete, turn on or off.
 - Codes are a list inside the building: add, rename, remove, and choose the main one.
-- All codes are listed from A to Z in the sidebar, each with its building and how many rooms it names. It opens from the list of buildings and beside the codes in a form, which stays as it is meanwhile.
+- All codes are listed from A to Z in the sidebar, each with its building and how many rooms it names. It opens from the list of buildings and beside the codes in a form, which stays as it is meanwhile. Codes without a building come first, and only those can be deleted.
 - Rooms are edited inside their building, by floor. Each room has a code to choose. It starts on the building's main code, and any other building's code can be picked.
+- Rooms of any building can be imported from a CSV file with the columns buildingCode, floor, room and descriptions. A room is known by its code and number: one that is there already gets the floor and description of the file, others are added, and rooms that are not in the file stay. What will change is shown before it is saved.
 - A new building needs no position. Without one it is on no map until the admin presses a spot, or swaps it with a building that has one.
 - The rooms of one floor, or of the whole building, can be cleared in one go and come back with one Undo. Clearing the whole building always asks first. The number of floors stays.
 - A room's floor is chosen from the floors the building has.
@@ -179,7 +180,9 @@ All of these are in the app, most of them in `src/lib/campusData.ts`. "Today" be
 | Chooses an icon for a building with a code | The icon takes the code's place on both maps and in the lists. The code stays in the text beside it and can still be searched | SQL, app |
 | Goes back to the code, or never chose | The code shows, or the icon of its use when it has none | App |
 | Opens the Custom tab | Only buildings without a shape in the code: added ones, and any that lost its shape in a swap | App |
-| Adds a second code to a building | Only one that another building has. It moves, after a question | App |
+| Adds a second code to a building | Only one that exists. One that another building has moves, after a question | App |
+| Takes a code off a building | It stays without a building. Students do not see it. Any building can be given it | SQL, app |
+| Deletes a code | Only one without a building, and only if no room has it in its name. It can be undone for a few seconds | SQL, app |
 | Swaps two buildings, such as a new one with GK | Names, codes, rooms and activities trade places. Shapes and special routes stay. Swapping again puts them back | SQL, app |
 | Moves a code to another building | The code moves. Both buildings stay, with their rooms and activities, and rooms named with the code keep their names | App |
 | Removes a code that rooms use | Refused until those rooms get another code | SQL |
@@ -188,6 +191,7 @@ All of these are in the app, most of them in `src/lib/campusData.ts`. "Today" be
 | Hides a building that is under construction | The 3D map still shows the work, without a name or marker | SQL, app |
 | Deletes a building | Its codes, rooms, sessions and custom routes go. Activities stay | SQL |
 | Moves a room to another building | Its sessions move with it | SQL |
+| Imports rooms from a CSV file | All of its rooms are saved, or none. Lines with an unknown code, or without a floor or room, are listed and left out. A building gets more floors if a room is higher than it was known to be | SQL, app |
 | Deletes a room | Its sessions stay, without a room | SQL |
 | Runs the same activity in another building too | A second activity. Each has one building | App |
 | Enters a weekly club for a term | One entry, one session a week | SQL, app |

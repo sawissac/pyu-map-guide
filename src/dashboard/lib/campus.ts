@@ -6,7 +6,8 @@ import { junctionAt } from '../../lib/routes'
 
 /* What the database holds, tied to the map that is drawn from the code. */
 
-export type Code = { id: string; building_id: string; code: string; position: number }
+/** `building_id` is null for one that was taken off its building and has no other yet. */
+export type Code = { id: string; building_id: string | null; code: string; position: number }
 export type Room = { id: string; building_id: string; code_id: string | null; floor: number; number: string; purpose: string | null }
 export type Session = {
   id: string
@@ -168,7 +169,7 @@ export function without(campus: Campus, gone: ReadonlySet<string>): Campus {
   const lost = new Set(campus.places.flatMap((p) => (p.building && !stays(p.building) ? [p.id] : [])))
   return {
     buildings: campus.buildings.filter(stays).map((b) => (b.rooms.every(stays) ? b : { ...b, rooms: b.rooms.filter(stays) })),
-    codes: campus.codes.filter((c) => !gone.has(c.building_id)),
+    codes: campus.codes.filter((c) => stays(c) && !gone.has(c.building_id ?? '')),
     rooms,
     activities: campus.activities
       .filter(stays)

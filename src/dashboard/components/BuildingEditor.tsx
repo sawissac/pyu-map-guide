@@ -4,6 +4,7 @@ import type { MapPoint } from '../../data/types'
 import { deleteBuilding, saveBuilding, type BuildingDraft } from '../lib/api'
 import type { Building } from '../lib/campus'
 import { toggleKept, useKept } from '../lib/kept'
+import { MOST_FLOORS } from '../lib/roomsCsv'
 import { some } from '../lib/some'
 import type { Tools } from '../lib/tools'
 import { USE_NAMES } from '../lib/uses'
@@ -22,7 +23,6 @@ import { SignPicker } from './SignPicker'
 import { Tick } from './Tick'
 
 const USES = Object.entries(USE_NAMES).map(([id, label]) => ({ id, label }))
-const MOST_FLOORS = 30
 
 type Draft = Omit<BuildingDraft, 'id' | 'at' | 'under_construction'> & { under_construction: boolean }
 
@@ -92,9 +92,12 @@ export function BuildingEditor({ tools, building, spot, onMove, placing, onBack,
   const typed = code.trim().toUpperCase()
   /** The other building that goes by the code that is typed. */
   const typedOwner = typed ? campus.buildings.find((b) => b.id !== building?.id && b.codes.some((c) => c.code === typed)) : undefined
+  /** The code that is typed, when it has no building. */
+  const typedFree = typed ? campus.codes.find((c) => c.code === typed && !c.building_id) : undefined
   /** Says under the field what adding the code will do. */
   const codeHint = () => {
     if (!typed) return building ? 'Type a new code to create it, or one that exists to move it here.' : 'Type a new code to create it. One that exists can move here once the building is saved.'
+    if (typedFree) return `${typed} has no building now. Press Add, then save the building.`
     if (!typedOwner) return first.codes.some((c) => c.code === typed) ? `${typed} was taken off just now. Press Add, then save, to put it back.` : `${typed} is a new code. Press Add, then save the building.`
     if (!building) return `${typed} belongs to ${typedOwner.name}. It can move here once this building is saved.`
     return `${typed} belongs to ${typedOwner.name}. ${changed ? 'Save your other changes first. Then it can move here.' : 'Press Move to bring it here.'}`
@@ -103,6 +106,7 @@ export function BuildingEditor({ tools, building, spot, onMove, placing, onBack,
   /** The codes with the one that is typed, or null when it cannot be used. */
   const withTyped = (): Draft['codes'] | null => {
     if (!typed) return draft.codes
+    if (typedFree) return [...draft.codes, { id: typedFree.id, code: typed }]
     const other = campus.codes.find((c) => c.code === typed && c.building_id !== building?.id)
     if (other) {
       refuseCode(`${typed} belongs to ${campus.buildings.find((b) => b.id === other.building_id)?.name ?? 'another building'}. ${building ? 'Press Move to bring it here.' : 'Use another one, or leave this empty and add it once the building is saved.'}`)
@@ -112,7 +116,7 @@ export function BuildingEditor({ tools, building, spot, onMove, placing, onBack,
     return [...draft.codes, first.codes.find((c) => c.code === typed) ?? { code: typed }]
   }
   const addCode = () => {
-    const theirs = campus.codes.find((c) => c.code === typed && c.building_id !== building?.id)
+    const theirs = campus.codes.find((c) => c.code === typed && c.building_id && c.building_id !== building?.id)
     if (building && theirs) return bringCode(theirs.id)
     const codes = withTyped()
     if (!codes) return
@@ -136,13 +140,17 @@ export function BuildingEditor({ tools, building, spot, onMove, placing, onBack,
   const other = others.find((b) => b.id === otherId)
   /** The codes that can be added: only ones that exist, each with the building it comes from. */
   const takenOff = first.codes.filter((c) => !draft.codes.some((d) => d.code === c.code))
+  const free = campus.codes.filter((c) => !c.building_id && !draft.codes.some((d) => d.id === c.id))
   const otherCodes = [
     ...takenOff.map((c) => ({ id: c.id ?? c.code, label: c.code, note: 'Taken off just now' })),
+    ...free.map((c) => ({ id: c.id, label: c.code, note: 'No building' })),
     ...others.flatMap((b) => b.codes.map(({ id, code: label }) => ({ id, label, note: b.name, also: `${b.detail} ${b.local_name ?? ''}` }))),
   ]
   const pickCode = (id: string) => {
     const back = takenOff.find((c) => c.id === id)
     if (back) return set({ codes: [...draft.codes, back] })
+    const unused = free.find((c) => c.id === id)
+    if (unused) return set({ codes: [...draft.codes, { id: unused.id, code: unused.code }] })
     bringCode(id)
   }
   const moving = campus.codes.find((c) => c.id === movingId)
@@ -152,19 +160,22 @@ export function BuildingEditor({ tools, building, spot, onMove, placing, onBack,
     event.preventDefault()
     if (state !== 'idle') return
     if (!draft.name.trim()) return fail('Give the building a name.')
-    const codes = withTyped()
+    // One that had no building may have been deleted since it was added here. It is then made anew.
+    const codes = withTyped()?.map((c) => (c.id && !campus.codes.some((is) => is.id === c.id) ? { code: c.code } : c))
     if (!codes) return
     setCodeProblem(null)
     void run(async () => {
       const under_construction = draft.under_construction === first.under_construction ? undefined : draft.under_construction
       const id = await saveBuilding({ ...draft, under_construction, codes, id: building?.id ?? null, at: spot })
-      const saved = (await reload()).buildings.find((b) => b.id === id) ?? null
+      const now = await reload()
+      const saved = now.buildings.find((b) => b.id === id) ?? null
+      const freed = now.codes.filter((c) => !c.building_id && first.codes.some((was) => was.id === c.id)).map((c) => c.code)
       const fresh = draftOf(saved)
       setFirst(fresh)
       setDraft(fresh)
       setCode('')
       onSaved(id)
-      say(building ? `${fresh.name} is saved.` : saved?.at ? `${fresh.name} is on the map. You can add its rooms now.` : `${fresh.name} is saved. Give it a spot, or swap it with a building on the map.`)
+      say(building ? `${fresh.name} is saved.${freed.length > 0 ? ` ${freed.join(' and ')} ${freed.length === 1 ? 'has' : 'have'} no building now.` : ''}` : saved?.at ? `${fresh.name} is on the map. You can add its rooms now.` : `${fresh.name} is saved. Give it a spot, or swap it with a building on the map.`)
     })
   }
 
@@ -228,7 +239,7 @@ export function BuildingEditor({ tools, building, spot, onMove, placing, onBack,
             <>
               <Picker label="Add another code" placeholder="Choose an existing code" search="Code or building" choices={otherCodes} value={null} onPick={pickCode} testId="building-editor-other-code" />
               <p key={codeFault} className={codeProblem ? 'building-editor__hint building-editor__hint--problem' : 'building-editor__hint'} role="status" data-testid="building-editor-code-message">
-                {codeProblem ?? `Only a code that another building has can be added. It moves here.${draft.codes.length > 1 ? ' Press a code to make it the main one.' : ''}`}
+                {codeProblem ?? `Only a code that exists can be added. One that another building has moves here.${draft.codes.length > 1 ? ' Press a code to make it the main one.' : ''}`}
               </p>
             </>
           ) : (
