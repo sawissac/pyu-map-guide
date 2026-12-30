@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { NOISE_GLSL, SHAFT_GLSL } from './glsl'
+import { LAWN_GLSL, NOISE_GLSL, SHAFT_GLSL } from './glsl'
 import { groundFieldTexture } from './groundField'
 import { TILE_COURSE, TILE_PITCH } from './roofGeometry'
 import { WORLD_D, WORLD_W } from './space'
@@ -17,9 +17,15 @@ export const clayUniforms = {
   /** 1 once the campus has switched the building lights off for the evening, see buildingLights.ts. */
   uLightsOut: { value: 0 },
   uSelected: { value: -1 },
+  /** How far the grass is out, from 0 to 1. Only close to the ground. Written by Grass. */
+  uGrass: { value: 0 },
+  /** Where the grass grows around, as world x and z, and how far from there. */
+  uGrassAround: { value: new THREE.Vector3() },
+  /** Where the ball sits in the grass, as world x and z, and how much the grass makes room for it, from 0 to 1. */
+  uGrassPress: { value: new THREE.Vector3() },
 }
 
-export type ClayVariant = 'plain' | 'ground' | 'building' | 'wood'
+export type ClayVariant = 'plain' | 'ground' | 'building' | 'wood' | 'grass'
 
 type ClayOptions = {
   variant?: ClayVariant
@@ -45,6 +51,44 @@ varying vec3 vClayPos;
 #ifdef CLAY_BUILDING
 attribute vec4 aWall;
 varying vec4 vWall;
+#endif
+#ifdef CLAY_GRASS
+// Where a tuft stands, as world x and z, how far it is turned, and its size.
+attribute vec4 aSpot;
+// How much light reaches it beside a wall.
+attribute float aOpen;
+uniform float uStepTime;
+uniform float uGrass;
+uniform vec3 uGrassAround;
+uniform vec3 uGrassPress;
+varying vec2 vRoot;
+varying float vAlong;
+varying float vOpen;
+#endif
+`
+
+/** Stands a tuft on its spot, bends it in the wind, and makes room for the ball. */
+const VERTEX_GRASS = /* glsl */ `
+#ifdef CLAY_GRASS
+{
+  vRoot = aSpot.xy;
+  vAlong = uv.y;
+  vOpen = aOpen;
+  // Smaller towards the edge of where it grows, so it has no border.
+  float away = distance(aSpot.xy, uGrassAround.xy);
+  float size = aSpot.w * uGrass * (1.0 - smoothstep(uGrassAround.z * 0.7, uGrassAround.z, away));
+  float c = cos(aSpot.z);
+  float s = sin(aSpot.z);
+  vec3 tuft = vec3(position.x * c - position.z * s, position.y, position.x * s + position.z * c) * size;
+  float bend = uv.y * uv.y * size;
+  float wind = sin(uStepTime * 1.1 + aSpot.x * 0.42 + aSpot.y * 0.27) + 0.4 * sin(uStepTime * 2.7 + aSpot.x * 1.3 - aSpot.y * 0.9);
+  tuft.xz += vec2(0.055, 0.03) * wind * bend;
+  // A tuft ducks as a whole, so its leaves keep their round shape, and the ball sits in a soft hollow.
+  tuft *= mix(1.0, 0.3, (1.0 - smoothstep(0.2, 1.0, distance(aSpot.xy, uGrassPress.xy))) * uGrassPress.z);
+  transformed = vec3(aSpot.x, 0.0, aSpot.y) + tuft;
+  // The ball's own shade, as the one on the ground is under the leaves.
+  vOpen *= mix(1.0, 0.45, (1.0 - smoothstep(0.1, 0.85, distance(transformed.xz, uGrassPress.xy))) * uGrassPress.z);
+}
 #endif
 `
 
@@ -119,7 +163,16 @@ float woodGrain(vec2 p) {
   return rings * 0.55 + fibre * 0.45;
 }
 #endif
+#if defined(CLAY_GROUND) || defined(CLAY_GRASS)
+${LAWN_GLSL}
+#endif
+#ifdef CLAY_GRASS
+varying vec2 vRoot;
+varying float vAlong;
+varying float vOpen;
+#endif
 #ifdef CLAY_GROUND
+uniform float uGrass;
 uniform sampler2D uField;
 vec4 readField(vec2 p) { return texture(uField, p / uWorldSize + 0.5); }
 // A soft-edged press into the clay: 0 on top, 1 at the bottom of the groove.
@@ -148,14 +201,19 @@ const FRAGMENT_COLOR = /* glsl */ `
     float lawn = clayNoise(vec3(gp * 0.045, 2.0)).x;
     // Lawn: mown green drifting into sunnier, drier patches.
     vec3 base = mix(vec3(0.150, 0.300, 0.080), vec3(0.290, 0.400, 0.110), smoothstep(0.25, 0.8, lawn));
+    // Close to the ground it is painted like the grass that grows on it, and as smooth.
+    if (uGrass > 0.0) {
+      base = mix(base, lawnPaint(gp), uGrass);
+      clayUneven = mix(1.0, 0.25, uGrass * smoothstep(0.0, 0.3, min(fd.x, min(fd.y, fd.z))));
+    }
     vec3 road = vec3(0.440, 0.500, 0.560);
     vec3 lane = vec3(0.560, 0.590, 0.620);
     // Pale at the bank, deeper blue towards the middle.
     vec3 water = mix(vec3(0.150, 0.560, 0.760), vec3(0.040, 0.330, 0.640), smoothstep(0.0, 5.0, -fd.z));
 
-    // A pale squeezed-up lip along every road, so routes read from across the set.
+    // A pale squeezed-up lip along every road, so routes read from across the set. Up close grass grows there.
     float lip = 1.0 - smoothstep(0.10, 0.34, min(fd.x, fd.y + 0.10));
-    base = mix(base, vec3(0.72, 0.71, 0.66), lip * 0.6);
+    base = mix(base, vec3(0.72, 0.71, 0.66), lip * 0.6 * (1.0 - uGrass));
     // Sandy shoreline around rivers and ponds.
     base = mix(base, vec3(0.620, 0.560, 0.330), (1.0 - smoothstep(0.12, 0.62, fd.z)) * 0.7);
     base = mix(base, lane, 1.0 - smoothstep(-aa, aa, fd.y));
@@ -200,6 +258,12 @@ const FRAGMENT_COLOR = /* glsl */ `
       clayGloss = 0.8;
     }
   }
+  #endif
+
+  #ifdef CLAY_GRASS
+  // One green for the whole tuft, that of the ground it stands on, with a little light on the tips.
+  diffuseColor.rgb = lawnPaint(vRoot) * mix(0.94, 1.12, vAlong * vAlong);
+  clayOcclusion *= vOpen;
   #endif
 
   #ifdef CLAY_WOOD
@@ -297,6 +361,10 @@ const FRAGMENT_COLOR = /* glsl */ `
 
 const FRAGMENT_NORMAL = /* glsl */ `
 {
+  #ifdef CLAY_GRASS
+  // Lit as the ground is, from either side, so that leaves are flat shapes of colour. Dents would not show on them.
+  normal = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
+  #else
   vec3 worldNormal = inverseTransformDirection(normal, viewMatrix);
   float footprint = length(fwidth(vClayPos));
   float dry = 1.0 - clayGloss;
@@ -322,7 +390,19 @@ const FRAGMENT_NORMAL = /* glsl */ `
   vec3 tangentPart = g - dot(g, worldNormal) * worldNormal;
   worldNormal = normalize(worldNormal - tangentPart);
   normal = normalize((viewMatrix * vec4(worldNormal, 0.0)).xyz);
+  #endif
 }
+`
+
+/** Shadows on painted grass are as smooth as the paint. */
+const FRAGMENT_GRAIN = /* glsl */ `
+clayGrain = surfaceGrain(vClayPos);
+#ifdef CLAY_GRASS
+clayGrain = 0.5;
+#endif
+#ifdef CLAY_GROUND
+clayGrain = mix(clayGrain, 0.5, uGrass);
+#endif
 `
 
 /** What a surface gives off by itself. */
@@ -391,6 +471,7 @@ export function createClayMaterial({
 
   if (variant === 'ground') material.defines = { ...material.defines, CLAY_GROUND: '' }
   if (variant === 'wood') material.defines = { ...material.defines, CLAY_WOOD: '' }
+  if (variant === 'grass') material.defines = { ...material.defines, CLAY_GRASS: '' }
   if (variant === 'building') material.defines = { ...material.defines, CLAY_BUILDING: '' }
 
   material.onBeforeCompile = (shader) => {
@@ -406,10 +487,16 @@ export function createClayMaterial({
     })
     if (variant === 'ground') {
       shader.uniforms.uField = { value: groundFieldTexture }
+      shader.uniforms.uGrass = clayUniforms.uGrass
+    }
+    if (variant === 'grass') {
+      const { uGrass, uGrassAround, uGrassPress } = clayUniforms
+      Object.assign(shader.uniforms, { uGrass, uGrassAround, uGrassPress })
     }
 
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>\n${VERTEX_HEAD}`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>\n${VERTEX_GRASS}`)
       .replace('#include <project_vertex>', `#include <project_vertex>\n${VERTEX_BODY}`)
 
     shader.fragmentShader = shader.fragmentShader
@@ -427,7 +514,7 @@ export function createClayMaterial({
         '#include <emissivemap_fragment>',
         `#include <emissivemap_fragment>\n${FRAGMENT_GLOW}`,
       )
-      .replace('#include <lights_fragment_begin>', `clayGrain = surfaceGrain(vClayPos);\n${LIGHTS_WITH_SHAFTS}`)
+      .replace('#include <lights_fragment_begin>', `${FRAGMENT_GRAIN}\n${LIGHTS_WITH_SHAFTS}`)
       .replace('#include <aomap_fragment>', `#include <aomap_fragment>\n${FRAGMENT_OCCLUSION}`)
   }
   material.customProgramCacheKey = () => `clay-${variant}${hero ? '-hero' : ''}`

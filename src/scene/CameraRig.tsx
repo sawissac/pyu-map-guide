@@ -11,6 +11,7 @@ import { getShot, type DragMode, type ShotId } from '../lib/shots'
 import { HANDHELD } from '../lib/frameRate'
 import { wallTop } from '../lib/obstacles'
 import { pushOf, watchMoveKeys } from '../lib/moveKeys'
+import { MIST } from '../lib/natureSky'
 import { PANEL_ROOM, PHONE_WIDTH, WORLD_D, WORLD_W } from '../lib/space'
 import { subjectFor, type Subject } from '../lib/subjects'
 import type { CameraHandle, View } from './view'
@@ -226,8 +227,6 @@ const FAR = 1600
  * machine, and haze thickening from `clear` on hides where it ends.
  */
 const SIGHT = { clear: 20, end: 45 }
-/** The haze, by day and by night, in the colours of the wall behind the set. */
-const HAZE = { day: new THREE.Color().setRGB(0.12, 0.17, 0.18), night: new THREE.Color().setRGB(0.015, 0.028, 0.042) }
 /** Where haze starts while there is none: past anything there is. It stays in place, so no shader is rebuilt. */
 const NO_HAZE = 1e5
 /** Backed against a wall, the camera tips up until it can stand this far off, in steps of this many degrees. */
@@ -579,7 +578,7 @@ export function CameraRig({ ref, view, shotId, buildingId, area, dragMode, take,
 
     // Far off while the camera is still high on its way down, so the haze closes in as it arrives.
     const haze = scene.fog as THREE.Fog
-    haze.color.lerpColors(HAZE.day, HAZE.night, clayUniforms.uNight.value)
+    haze.color.lerpColors(MIST.day, MIST.night, clayUniforms.uNight.value)
     // Higher up, there is further to look.
     const higher = Math.max(0, character.eye - 1) * 2
     haze.near = now.distance + SIGHT.clear + higher

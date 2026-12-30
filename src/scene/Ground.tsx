@@ -36,5 +36,6 @@ export function Ground() {
     [slab, material],
   )
 
-  return <mesh geometry={slab} material={material} castShadow receiveShadow />
+  // Drawn after the rest, so that no work goes into ground that something stands on.
+  return <mesh geometry={slab} material={material} renderOrder={1} castShadow receiveShadow />
 }

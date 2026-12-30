@@ -4,6 +4,7 @@ import { modelNumber } from '../lib/addedHouse'
 import { createBuildingParts } from '../lib/buildingGeometry'
 import { clayUniforms, createClayMaterial } from '../lib/clayMaterial'
 import type { Culler } from '../lib/culling'
+import { keepGrassOff } from '../lib/grass'
 import { CulledParts } from './CulledParts'
 
 /** Height of the tallest building, the chapel with its steeple, in world units. */
@@ -11,7 +12,11 @@ const TALLEST = 10
 
 export function Buildings({ culler, selectedId }: { culler: Culler; selectedId: string | null }) {
   const invalidate = useThree((state) => state.invalidate)
-  const parts = useMemo(() => createBuildingParts(), [])
+  const parts = useMemo(() => {
+    const made = createBuildingParts()
+    keepGrassOff(made.geometry)
+    return made
+  }, [])
   const material = useMemo(
     () => createClayMaterial({ variant: 'building', vertexColors: true, roughness: 0.6 }),
     [],

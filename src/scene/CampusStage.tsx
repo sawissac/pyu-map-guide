@@ -38,6 +38,7 @@ import { Bridges } from './Bridges'
 import { Roads } from './Roads'
 import { Flagpole } from './Flagpole'
 import { Garden } from './Garden'
+import { Grass } from './Grass'
 import { Ground } from './Ground'
 import { GroundPaint } from './GroundPaint'
 import { LightRig } from './LightRig'
@@ -195,6 +196,7 @@ export default function CampusStage({
         <Towers />
         <Stores />
         <Meadow culler={culler} />
+        <Grass view={view} culler={culler} roaming={roaming} />
         <Buildings culler={culler} selectedId={highlighted ? buildingId : null} />
         <AddedBuildings />
         <BuildingSigns />

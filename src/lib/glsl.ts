@@ -54,3 +54,21 @@ float shaftMask(vec3 p, float time) {
   return smoothstep(0.40, 0.66, n);
 }
 `
+
+/**
+ * The lawn as painted in broad strokes: a few flat greens in patches, each a little darker towards the next one. The
+ * ground and the grass on it both use this, so a tuft only stands out where it overlaps another green. Needs NOISE_GLSL.
+ */
+export const LAWN_GLSL = /* glsl */ `
+const float LAWN_GREENS = 5.0;
+vec3 lawnPaint(vec2 p) {
+  float broad = clayNoise(vec3(p * 0.085, 2.0)).x;
+  float small = clayNoise(vec3(p * 0.27, 7.0)).x;
+  float level = smoothstep(0.18, 0.82, broad * 0.62 + small * 0.38) * LAWN_GREENS;
+  float tone = (floor(level) + fract(level) * 0.3) / LAWN_GREENS;
+  vec3 deep = vec3(0.050, 0.172, 0.040);
+  vec3 leaf = vec3(0.105, 0.265, 0.045);
+  vec3 sunny = vec3(0.235, 0.420, 0.070);
+  return tone < 0.5 ? mix(deep, leaf, tone * 2.0) : mix(leaf, sunny, tone * 2.0 - 1.0);
+}
+`

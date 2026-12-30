@@ -23,13 +23,14 @@ void main() {
 }
 `
 
-/** Lies on the ground. */
+/** Lies on the ground, or on top of the grass while that is out, or the leaves would stay dark. */
 const POOL_VERTEX = /* glsl */ `
 varying vec2 vAt;
+uniform float uGrass;
 void main() {
   vAt = position.xy;
   vec4 centre = modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
-  gl_Position = projectionMatrix * viewMatrix * vec4(centre.xyz + vec3(position.x, 0.0, -position.y) * ${POOL.toFixed(1)} + vec3(0.0, 0.1, 0.0), 1.0);
+  gl_Position = projectionMatrix * viewMatrix * vec4(centre.xyz + vec3(position.x, 0.0, -position.y) * ${POOL.toFixed(1)} + vec3(0.0, 0.1 + 0.35 * uGrass, 0.0), 1.0);
 }
 `
 
@@ -50,7 +51,7 @@ function lightMaterial(vertexShader: string, light: [number, number, number], sh
   return new THREE.ShaderMaterial({
     vertexShader,
     fragmentShader: FRAGMENT,
-    uniforms: { uNight: clayUniforms.uNight, uLight: { value: new THREE.Vector3(...light) }, uSharp: { value: sharp } },
+    uniforms: { uNight: clayUniforms.uNight, uGrass: clayUniforms.uGrass, uLight: { value: new THREE.Vector3(...light) }, uSharp: { value: sharp } },
     transparent: true,
     depthWrite: false,
     blending: THREE.CustomBlending,

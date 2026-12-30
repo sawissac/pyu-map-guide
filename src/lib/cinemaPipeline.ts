@@ -26,6 +26,8 @@ const ZONE_BLUR = 0.016
 const TILT_BLUR = 0.04
 /** Most blur anything gets, as a share of the same width. */
 const MAX_BLUR = 0.02
+/** Distance past which there is only the painted country behind the desk, and its share of that blur, or its shapes would be lost. */
+const BACKDROP = { from: 1550, blur: 0.22 }
 
 /**
  * Tilted-lens focus. The sharp surface is a plane through the subject that can
@@ -56,7 +58,8 @@ float blurRadius(vec3 world) {
   vec2 off = world.xz - uZoneCentre;
   vec2 beside = max(abs(vec2(dot(off, uZoneAxis), dot(off, vec2(-uZoneAxis.y, uZoneAxis.x)))) - uZoneHalf, 0.0);
   c = side * length(vec2(c, uZoneBlur * smoothstep(${ZONE_EDGE[0].toFixed(1)}, ${ZONE_EDGE[1].toFixed(1)}, length(beside))));
-  return clamp(c, -uMaxBlur, uMaxBlur);
+  float most = depth > ${BACKDROP.from.toFixed(1)} ? uMaxBlur * ${BACKDROP.blur.toFixed(2)} : uMaxBlur;
+  return clamp(c, -most, most);
 }
 `
 

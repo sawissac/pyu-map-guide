@@ -1,45 +1,36 @@
-import { useFrame } from '@react-three/fiber'
-import { useEffect, useMemo, useRef } from 'react'
+import { useEffect, useMemo } from 'react'
 import * as THREE from 'three'
-import { clayUniforms } from '../lib/clayMaterial'
+import { createNatureSky } from '../lib/natureSky'
 
-/**
- * Soft wall behind the desk, bottom to top. Linear light values, before the film grade. By day the last warm light
- * sits low and turns to dusky teal, dark enough for the rim light to stand out against.
- */
-const DAY = [
-  [0.46, 0.34, 0.21],
-  [0.22, 0.24, 0.22],
-  [0.09, 0.15, 0.17],
-]
-const NIGHT = [
-  [0.05, 0.078, 0.092],
-  [0.028, 0.05, 0.066],
-  [0.014, 0.026, 0.04],
-]
+/** Half the height of the picture while exploring, for each unit away. The hills are painted for it. */
+const EXPLORING = 0.3
 
-/** Seamless background that follows the time of day. */
+/** What is behind the desk: open country, in sunlight or moonlight. */
 export function Backdrop() {
-  const sweep = useMemo(() => {
-    const texture = new THREE.DataTexture(new Uint16Array(DAY.length * 4), 1, DAY.length, THREE.RGBAFormat, THREE.HalfFloatType)
-    texture.magFilter = THREE.LinearFilter
-    texture.minFilter = THREE.LinearFilter
-    return texture
-  }, [])
-  const painted = useRef(-1)
-  useEffect(() => () => sweep.dispose(), [sweep])
+  const plane = useMemo(() => new THREE.PlaneGeometry(2, 2), [])
+  const sky = useMemo(() => createNatureSky(), [])
 
-  useFrame(() => {
-    const night = clayUniforms.uNight.value
-    if (night === painted.current) return
-    painted.current = night
-    const data = sweep.image.data as Uint16Array
-    DAY.forEach((day, row) => {
-      const colour = [...day.map((v, i) => THREE.MathUtils.lerp(v, NIGHT[row][i], night)), 1]
-      data.set(colour.map((v) => THREE.DataUtils.toHalfFloat(v)), row * 4)
-    })
-    sweep.needsUpdate = true
-  })
+  useEffect(
+    () => () => {
+      plane.dispose()
+      sky.dispose()
+    },
+    [plane, sky],
+  )
 
-  return <primitive attach="background" object={sweep} />
+  return (
+    <mesh
+      geometry={plane}
+      material={sky}
+      frustumCulled={false}
+      // After everything solid, so that only what shows of it is painted.
+      renderOrder={10}
+      onBeforeRender={(_, scene, camera) => {
+        // The pipeline says how bright a backdrop has to be for the lens.
+        sky.uniforms.uBrightness.value = scene.backgroundIntensity
+        sky.uniforms.uWide.value = 1 / camera.projectionMatrix.elements[5] / EXPLORING
+        sky.uniformsNeedUpdate = true
+      }}
+    />
+  )
 }
