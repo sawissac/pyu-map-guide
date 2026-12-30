@@ -14,9 +14,9 @@
   transform: translateX(1.75rem) scale(0.985);
   transform-origin: bottom right;
   transition:
-    opacity 0.22s,
-    transform 0.42s var(--settle),
-    visibility 0s 0.42s;
+    opacity var(--quick),
+    transform var(--steady) var(--settle),
+    visibility 0s var(--steady);
 }
 
 .activity-panel--open {
@@ -25,8 +25,8 @@
   visibility: visible;
   transform: none;
   transition:
-    opacity 0.22s,
-    transform 0.42s var(--settle),
+    opacity var(--quick),
+    transform var(--steady) var(--settle),
     visibility 0s;
 }
 
@@ -60,7 +60,7 @@
   font-size: 0.875rem;
   font-weight: 600;
   cursor: pointer;
-  transition: background-color 0.2s;
+  transition: background-color var(--quick);
 }
 
 .activity-panel__close:hover {
@@ -154,7 +154,7 @@
 
 .activity-panel__item {
   border-radius: 1rem;
-  transition: background-color 0.2s;
+  transition: background-color var(--quick);
 }
 
 .activity-panel__item:hover {
@@ -169,7 +169,7 @@
 
 .activity-panel__button {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 0.75rem;
   width: 100%;
   min-height: 3.5rem;
@@ -205,9 +205,13 @@
   height: 1.25rem;
 }
 
+/* As tall as the badge at least, so a name on its own sits at its middle. */
 .activity-panel__names {
-  display: block;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
   min-width: 0;
+  min-height: 2.5rem;
 }
 
 .activity-panel__name {
@@ -225,9 +229,19 @@
   line-height: 1.5;
 }
 
+.activity-panel__places {
+  display: grid;
+  gap: 0.25rem;
+}
+
+/* A room with its times. */
+.activity-panel__place {
+  display: block;
+}
+
 .activity-panel__when {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 0.375rem;
   font-size: 0.8125rem;
   font-weight: 600;
@@ -238,13 +252,19 @@
   flex: none;
   width: 0.9375rem;
   height: 0.9375rem;
+  /* At the middle of the first line. */
+  margin-top: 0.1875rem;
   color: var(--amber);
 }
 
-.activity-panel__others {
-  margin-top: 0.125rem;
-  font-size: 0.8125rem;
-  line-height: 1.5;
+.activity-panel__times {
+  display: block;
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.activity-panel__time {
+  display: block;
 }
 
 .activity-panel__item--selected .activity-panel__detail {
@@ -274,12 +294,12 @@
 
 /* The activities hop in one after another, and the chosen one's badge gives a wave. */
 .activity-panel--open .activity-panel__item {
-  animation: activity-panel-arrive 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) backwards;
+  animation: activity-panel-arrive var(--steady) var(--spring) backwards;
   animation-delay: calc(0.12s + var(--order) * 0.09s);
 }
 
 .activity-panel__item--selected .activity-panel__badge {
-  animation: activity-panel-wave 0.7s ease-in-out;
+  animation: activity-panel-wave var(--grand) ease-in-out;
 }
 
 @keyframes activity-panel-arrive {

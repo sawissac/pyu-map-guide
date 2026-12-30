@@ -14,9 +14,9 @@
   transform: translateX(1.75rem) scale(0.985);
   transform-origin: bottom right;
   transition:
-    opacity 0.22s,
-    transform 0.42s var(--settle),
-    visibility 0s 0.42s;
+    opacity var(--quick),
+    transform var(--steady) var(--settle),
+    visibility 0s var(--steady);
 }
 
 .building-panel--open {
@@ -25,9 +25,19 @@
   visibility: visible;
   transform: none;
   transition:
-    opacity 0.22s,
-    transform 0.42s var(--settle),
+    opacity var(--quick),
+    transform var(--steady) var(--settle),
     visibility 0s;
+}
+
+/*
+ * Steps back while the details slide in over it, and forward again as they leave. It stays solid for as long as they
+ * take, or both would be seen through each other.
+ */
+.building-panel--behind {
+  opacity: 1;
+  transform: scale(0.95);
+  transform-origin: center;
 }
 
 .building-panel__top {
@@ -66,7 +76,7 @@
   font-weight: 600;
   white-space: nowrap;
   cursor: pointer;
-  transition: background-color 0.2s;
+  transition: background-color var(--quick);
 }
 
 .building-panel__close:hover {
@@ -77,7 +87,7 @@
   flex: none;
   width: 1.125rem;
   height: 1.125rem;
-  transition: transform 0.4s var(--spring);
+  transition: transform var(--steady) var(--spring);
 }
 
 .building-panel__close:hover .building-panel__close-icon {
@@ -141,6 +151,14 @@
   background: none;
   color: inherit;
   cursor: pointer;
+  transition:
+    opacity var(--quick),
+    scale var(--steady) var(--spring);
+
+  @starting-style {
+    opacity: 0;
+    scale: 0.4;
+  }
 }
 
 .building-panel__erase:focus-visible {
@@ -158,70 +176,11 @@
   padding: 0 0.625rem;
   color: var(--ink-soft);
   font-size: 0.875rem;
-}
+  transition: opacity var(--steady);
 
-.building-panel__setting {
-  position: relative;
-  display: flex;
-  flex: none;
-  align-items: center;
-  gap: 0.625rem;
-  min-height: 2.75rem;
-  padding: 0 1.25rem;
-  font-size: 0.875rem;
-  font-weight: 560;
-  cursor: pointer;
-}
-
-/* The real checkbox lies over the drawn one, so clicks, focus and screen readers all meet it. */
-.building-panel__checkbox {
-  position: absolute;
-  left: 1.25rem;
-  width: 1.375rem;
-  height: 1.375rem;
-  margin: 0;
-  border-radius: 0.4375rem;
-  appearance: none;
-  cursor: pointer;
-}
-
-.building-panel__checkbox:focus-visible {
-  outline: 2px solid var(--amber);
-  outline-offset: 2px;
-}
-
-.building-panel__box {
-  display: grid;
-  flex: none;
-  place-items: center;
-  box-sizing: border-box;
-  width: 1.375rem;
-  height: 1.375rem;
-  border: 2px solid var(--ink-soft);
-  border-radius: 0.4375rem;
-  pointer-events: none;
-  transition:
-    background-color 0.2s,
-    border-color 0.2s;
-}
-
-.building-panel__box--checked {
-  border-color: var(--ink);
-  background: var(--ink);
-}
-
-/* The tick draws itself. */
-.building-panel__check {
-  width: 0.9375rem;
-  height: 0.9375rem;
-  color: var(--paper);
-  stroke-dasharray: 22;
-  stroke-dashoffset: 22;
-  transition: stroke-dashoffset 0.28s var(--settle);
-}
-
-.building-panel__box--checked .building-panel__check {
-  stroke-dashoffset: 0;
+  @starting-style {
+    opacity: 0;
+  }
 }
 
 .building-panel__list {
@@ -259,9 +218,20 @@
   --rim: var(--paper);
 
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   border-radius: 1rem;
-  transition: background-color 0.2s;
+  transition:
+    background-color var(--quick),
+    color var(--quick),
+    opacity var(--steady),
+    translate var(--steady) var(--settle);
+
+  /* What a search brings back rises into its place. */
+  @starting-style {
+    opacity: 0;
+    translate: 0 0.5rem;
+  }
 }
 
 .building-panel__item:hover {
@@ -280,7 +250,8 @@
 
 .building-panel__button {
   display: flex;
-  flex: 1 1 auto;
+  /* From nothing, so that a long name wraps rather than the heart beside it. */
+  flex: 1 1 0;
   align-items: center;
   gap: 0.75rem;
   min-width: 0;
@@ -316,7 +287,7 @@
   font-family: 'Mitr', 'Anuphan Variable', sans-serif;
   font-size: 0.9375rem;
   font-variant-numeric: slashed-zero;
-  transition: transform 0.4s var(--spring);
+  transition: transform var(--steady) var(--spring);
 }
 
 .building-panel__button:hover .building-panel__badge {
@@ -400,13 +371,77 @@
   cursor: pointer;
 }
 
+/* On a line of its own under the building. A grid track can grow to its content, which height cannot. */
+.building-panel__more {
+  display: grid;
+  flex: 1 1 100%;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-rows var(--steady) var(--settle),
+    opacity var(--quick);
+}
+
+.building-panel__more--open {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+
+.building-panel__more-inner {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* In the colour of the button over the building on the map that does the same. */
+.building-panel__details {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
+  min-height: 2.75rem;
+  margin: 0.125rem 0.5rem 0.5rem;
+  padding: 0.25rem 0.875rem;
+  border: 0;
+  border-radius: 0.75rem;
+  background: var(--amber);
+  color: var(--on-amber);
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 640;
+  cursor: pointer;
+  transition: scale var(--steady) var(--spring);
+}
+
+.building-panel__details:active {
+  scale: 0.97;
+}
+
+.building-panel__details:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -5px;
+}
+
+.building-panel__details-icon {
+  flex: none;
+  width: 1.125rem;
+  height: 1.125rem;
+  transition: transform var(--steady) var(--settle);
+}
+
+.building-panel__details:hover .building-panel__details-icon {
+  transform: translateX(0.1875rem);
+}
+
 /* How many gave it one, under the heart. */
 .building-panel__count {
   font-size: 0.6875rem;
   font-variant-numeric: tabular-nums;
   font-weight: 640;
   line-height: 1.2;
-  animation: building-panel-tally 0.4s var(--spring);
+  animation: building-panel-tally var(--steady) var(--spring);
 }
 
 @keyframes building-panel-tally {
@@ -425,7 +460,7 @@
   grid-area: 1 / 1;
   width: 1.25rem;
   height: 1.25rem;
-  transition: transform 0.3s var(--settle);
+  transition: transform var(--steady) var(--settle);
 }
 
 .building-panel__save:hover .building-panel__heart {
@@ -443,7 +478,7 @@
 .building-panel__save--saved:hover .building-panel__heart--full {
   opacity: 1;
   transform: none;
-  animation: building-panel-like 0.5s var(--spring);
+  animation: building-panel-like var(--steady) var(--spring);
 }
 
 .building-panel__close:focus-visible {
@@ -471,6 +506,16 @@
 
   .building-panel--open {
     transform: none;
+  }
+
+  /* The details may be shorter than the list, so here it does fade. */
+  .building-panel--behind {
+    opacity: 0;
+    transform: scale(0.95);
+    transition:
+      opacity var(--quick) var(--quick),
+      transform var(--steady) var(--settle),
+      visibility 0s var(--steady);
   }
 
   .building-panel__top {
@@ -522,11 +567,6 @@
     clip-path: inset(50%);
   }
 
-  /* The button beside the map does the same. */
-  .building-panel__setting {
-    display: none;
-  }
-
   .building-panel__list {
     touch-action: pan-y;
   }
@@ -574,14 +614,19 @@
   .building-panel--folded .building-panel__badge {
     background: var(--paper);
   }
+
+  /* The sheet itself changes its height here, for which this has to be open. */
+  .building-panel--folded .building-panel__more {
+    transition: none;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .building-panel,
   .building-panel--open,
-  .building-panel__check,
   .building-panel__badge,
   .building-panel__heart,
+  .building-panel__details-icon,
   .building-panel__close-icon {
     transition: none;
   }

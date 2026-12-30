@@ -13,8 +13,8 @@
   text-wrap: balance;
   box-shadow: var(--raise);
   animation:
-    toast-open 0.45s var(--spring),
-    toast-close 0.3s 3.6s ease-in forwards;
+    toast-open var(--steady) var(--spring),
+    toast-close var(--steady) 3.6s ease-in forwards;
 }
 
 @keyframes toast-open {

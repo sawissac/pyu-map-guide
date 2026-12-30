@@ -19,7 +19,7 @@
   border-radius: 1rem;
   background: var(--mist);
   color: var(--ink-soft);
-  transition: color 0.3s;
+  transition: color var(--quick);
 }
 
 .use-routes__end--set,
@@ -28,7 +28,7 @@
 }
 
 .use-routes__stop {
-  animation: use-routes-pop 0.42s var(--spring);
+  animation: use-routes-pop var(--steady) var(--spring);
 }
 
 @keyframes use-routes-pop {
@@ -50,8 +50,8 @@
   font-size: 0.8125rem;
   font-weight: 700;
   transition:
-    background-color 0.3s,
-    color 0.3s;
+    background-color var(--quick),
+    color var(--quick);
 }
 
 .use-routes__letter--stop,
@@ -68,7 +68,7 @@
   font-weight: 560;
   text-overflow: ellipsis;
   white-space: nowrap;
-  animation: use-routes-swap 0.35s var(--settle);
+  animation: use-routes-swap var(--steady) var(--settle);
 }
 
 @keyframes use-routes-swap {
@@ -93,9 +93,9 @@
   color: var(--ink-soft);
   cursor: pointer;
   transition:
-    background-color 0.2s,
-    color 0.2s,
-    transform 0.35s var(--spring);
+    background-color var(--quick),
+    color var(--quick),
+    transform var(--steady) var(--spring);
 }
 
 .use-routes__icon-button:hover {
@@ -127,7 +127,7 @@
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 1rem;
-  animation: use-routes-swap 0.4s var(--settle);
+  animation: use-routes-swap var(--steady) var(--settle);
 }
 
 .use-routes__sum {
@@ -167,7 +167,7 @@
 
 .use-routes__state--wrong {
   color: var(--alert);
-  animation: use-routes-shake 0.42s;
+  animation: use-routes-shake var(--steady);
 }
 
 @keyframes use-routes-shake {
@@ -188,8 +188,8 @@
   display: flex;
   align-items: center;
   border-radius: 1.125rem;
-  transition: background-color 0.2s;
-  animation: use-routes-pop 0.42s calc(var(--turn) * 30ms) var(--settle) backwards;
+  transition: background-color var(--quick);
+  animation: use-routes-pop var(--steady) calc(var(--turn) * var(--stagger)) var(--settle) backwards;
 }
 
 .use-routes__row:hover {

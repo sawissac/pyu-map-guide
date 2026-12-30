@@ -4,7 +4,7 @@
 }
 
 .count__digit {
-  animation: count-pop 0.45s calc(var(--turn) * 50ms) var(--spring) backwards;
+  animation: count-pop var(--steady) calc(var(--turn) * 50ms) var(--spring) backwards;
 }
 
 @keyframes count-pop {

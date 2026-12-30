@@ -18,10 +18,10 @@
   font-weight: 600;
   cursor: pointer;
   transition:
-    background-color 0.3s,
-    color 0.3s,
-    border-radius 0.35s var(--settle),
-    transform 0.35s var(--spring);
+    background-color var(--quick),
+    color var(--quick),
+    border-radius var(--steady) var(--settle),
+    transform var(--steady) var(--spring);
 }
 
 .room-list__floor:hover {
@@ -49,7 +49,7 @@
 }
 
 .room-list__row {
-  animation: room-list-rise 0.38s calc(var(--turn) * 30ms) var(--settle) backwards;
+  animation: room-list-rise var(--steady) calc(var(--turn) * var(--stagger)) var(--settle) backwards;
 }
 
 @keyframes room-list-rise {
@@ -66,7 +66,7 @@
   min-height: 3rem;
   padding-left: 0.75rem;
   border-radius: 1rem;
-  transition: background-color 0.2s;
+  transition: background-color var(--quick);
 }
 
 .room-list__line:hover {
@@ -104,7 +104,7 @@
   background: none;
   color: var(--ink-soft);
   cursor: pointer;
-  transition: color 0.2s;
+  transition: color var(--quick);
 }
 
 .room-list__edit:hover {
@@ -114,11 +114,18 @@
 .room-list__icon {
   width: 1.125rem;
   height: 1.125rem;
-  transition: rotate 0.35s var(--spring);
+  transition: rotate var(--steady) var(--spring);
 }
 
 .room-list__edit:hover .room-list__icon {
   rotate: -14deg;
+}
+
+/* Set apart from adding, and quieter. The question of either takes the whole width. */
+.room-list__clear {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
 }
 
 .room-list__empty {
@@ -135,7 +142,7 @@
   padding: 0.875rem;
   border-radius: 1.25rem;
   box-shadow: inset 0 0 0 0.0625rem var(--mist-deep);
-  animation: room-list-open 0.42s var(--settle);
+  animation: room-list-open var(--steady) var(--settle);
 }
 
 @keyframes room-list-open {
@@ -168,7 +175,7 @@
   font-size: 0.9375rem;
   font-weight: 560;
   cursor: pointer;
-  transition: background-color 0.25s;
+  transition: background-color var(--quick);
 }
 
 .room-list__cancel:hover {
@@ -180,7 +187,7 @@
   color: var(--alert);
   font-size: 0.875rem;
   line-height: 1.4;
-  animation: room-list-shake 0.42s;
+  animation: room-list-shake var(--steady);
 }
 
 @keyframes room-list-shake {

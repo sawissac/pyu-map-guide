@@ -1,8 +1,8 @@
 /* Plain page, with the 3D set in one large rounded panel and every control floating on it. */
 .app {
   --edge: 1rem;
-  /* Column of round buttons on the right, which stays in view beside an open sidebar. */
-  --tools: 3.25rem;
+  /* The menu on the right, which stays in view beside an open sidebar. */
+  --tools: 4.5rem;
   --sheet: 22rem;
   /* Width the sidebar and the buttons take together. CameraRig leaves this free when it frames something. */
   --sheet-room: calc(var(--sheet) + var(--tools) + 2 * var(--edge) + 0.25rem);
@@ -52,9 +52,8 @@
 /* Controls rise in one after another once the model is there. */
 .app__heading,
 .app__views,
-.app__theme,
 .app__tools {
-  animation: app-rise 0.7s var(--settle) backwards;
+  animation: app-rise var(--grand) var(--settle) backwards;
 }
 
 .app__heading {
@@ -94,7 +93,15 @@
   position: absolute;
   bottom: var(--edge);
   left: var(--edge);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
   animation-delay: 0.12s;
+}
+
+/* One above the other where an open sidebar leaves too little room. */
+.app--sheet-open .app__views {
+  max-width: calc(100% - var(--sheet-room) - var(--edge));
 }
 
 /*
@@ -103,6 +110,7 @@
  */
 .app__views--roaming {
   right: calc(var(--edge) + var(--tools) + 0.625rem);
+  display: block;
   pointer-events: none;
 }
 
@@ -114,25 +122,15 @@
   bottom: var(--edge);
   width: var(--sheet);
   pointer-events: none;
+  transition:
+    opacity var(--quick),
+    translate var(--steady) var(--settle);
 }
 
-.app__theme {
-  position: absolute;
-  top: var(--edge);
-  right: var(--edge);
-  z-index: 2;
-  display: flex;
-  gap: 0.25rem;
-  padding: 0.25rem;
-  border-radius: 1.625rem;
-  background: var(--paper);
-  box-shadow: var(--float);
-  animation-delay: 0.1s;
-}
-
-/* Side by side, but one above the other when a sidebar takes the room beside them. */
-.app--sheet-open .app__theme {
-  flex-direction: column;
+/* Makes way for what is under More. */
+.app--more-open .app__sheet {
+  opacity: 0;
+  translate: 1.75rem 0;
 }
 
 .app__tools {
@@ -142,16 +140,76 @@
   z-index: 2;
   display: grid;
   gap: 0.5rem;
+  justify-items: center;
   animation-delay: 0.24s;
 }
 
-.app__tool {
+.app__zoom {
   display: grid;
   gap: 0.125rem;
   padding: 0.25rem;
   border-radius: 1.625rem;
   background: var(--paper);
   box-shadow: var(--float);
+  /* Rises out of the menu under it. */
+  transition:
+    opacity var(--quick),
+    translate var(--steady) var(--settle);
+
+  @starting-style {
+    opacity: 0;
+    translate: 0 2rem;
+  }
+}
+
+/* Back to where it all can be seen. */
+.app__campus {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 0.5rem;
+  height: 3.25rem;
+  margin: 0;
+  padding: 0 1.125rem 0 0.9375rem;
+  border: 0;
+  border-radius: 1.625rem;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
+  white-space: nowrap;
+  box-shadow: var(--float);
+  cursor: pointer;
+  transition:
+    background-color var(--quick),
+    opacity var(--quick),
+    scale var(--steady) var(--spring),
+    translate var(--steady) var(--settle);
+
+  @starting-style {
+    opacity: 0;
+    translate: 0 0.75rem;
+  }
+}
+
+.app__campus:active {
+  scale: 0.95;
+}
+
+.app__campus:hover {
+  background: var(--mist);
+}
+
+.app__campus:focus-visible {
+  outline: 2px solid var(--amber);
+  outline-offset: 2px;
+}
+
+.app__campus-icon {
+  flex: none;
+  width: 1.375rem;
+  height: 1.375rem;
 }
 
 .app__toast {
@@ -178,6 +236,7 @@
 @media (max-width: 720px) {
   .app {
     --edge: 0.625rem;
+    --tools: 9.5rem;
 
     padding: 0.5rem;
   }
@@ -204,40 +263,77 @@
     height: 66%;
   }
 
-  /* The sheet comes from below here, so the buttons at the top keep their row. */
-  .app--sheet-open .app__theme {
-    flex-direction: row;
-  }
-
   /* Leaves half of the screen to the map. */
   .app__sheet--buildings,
   .app__sheet--activity {
     height: 50%;
   }
 
-  .app--sheet-open .app__views,
+  /* The menu sinks as the sheet comes up in its place. */
   .app--sheet-open .app__tools {
+    opacity: 0;
     visibility: hidden;
+    translate: 0 1.5rem;
+    transition:
+      opacity var(--quick),
+      translate var(--steady) var(--settle),
+      visibility 0s var(--quick);
   }
 
-  /* One bar along the bottom, in the middle, only as wide as its buttons. */
-  .app__views--docked {
-    right: 0;
-    left: 0;
-    width: max-content;
-    margin-inline: auto;
-  }
-
-  /* With that bar holding the sidebar buttons, the rest sit half way up, under a thumb. */
-  .app__tools--middle {
-    top: 50%;
+  /* Up beside the title, where no sheet covers them. */
+  .app__views {
+    top: var(--edge);
+    right: var(--edge);
     bottom: auto;
-    translate: 0 -50%;
+    left: auto;
+    flex-direction: column;
+    align-items: flex-end;
+  }
+
+  .app__views--roaming {
+    top: auto;
+    right: calc(var(--edge) + 5.125rem);
+    bottom: var(--edge);
+    left: var(--edge);
+  }
+
+  .app--sheet-open .app__views {
+    max-width: none;
+  }
+
+  /* Its icon will do where there is so little room. */
+  .app__campus {
+    justify-content: center;
+    width: 3.25rem;
+    padding: 0;
+  }
+
+  .app__campus-label {
+    display: none;
+  }
+
+  /* The menu is a bar along the bottom, in the middle. */
+  .app__tools {
+    right: var(--edge);
+    left: var(--edge);
+    grid-template-columns: minmax(0, 1fr);
+    transition:
+      opacity var(--quick),
+      translate var(--steady) var(--settle),
+      visibility 0s;
+  }
+
+  .app__tools--roaming {
+    left: auto;
+  }
+
+  /* Two fingers do this. */
+  .app__zoom {
+    display: none;
   }
 
   .app__toast {
-    right: calc(var(--tools) + var(--edge));
-    bottom: calc(var(--edge) + 6rem);
+    bottom: calc(var(--edge) + 5rem);
   }
 
   /* The sheet would cover it at the bottom. */
@@ -248,11 +344,27 @@
   }
 }
 
+/* A phone on its side has no room for them above the menu. */
+@media (max-height: 420px) {
+  .app__zoom {
+    display: none;
+  }
+}
+
+/* The narrowest phones have no room for the switch beside the title. */
+@media (max-width: 350px) {
+  .app__views {
+    top: calc(var(--edge) + 3.5rem);
+  }
+
+  .app__views--roaming {
+    top: auto;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .app__heading,
   .app__views,
-  .app__theme,
   .app__tools {
     animation: none;
   }
-}

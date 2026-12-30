@@ -37,9 +37,9 @@
   font-weight: 560;
   cursor: pointer;
   transition:
-    background-color 0.3s,
-    color 0.3s,
-    opacity 0.25s;
+    background-color var(--quick),
+    color var(--quick),
+    opacity var(--quick);
 }
 
 .sign-picker__kind:hover {
@@ -75,7 +75,7 @@
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(2.75rem, 1fr));
   gap: 0.25rem;
-  animation: sign-picker-open 0.35s var(--spring);
+  animation: sign-picker-open var(--steady) var(--spring);
 }
 
 @keyframes sign-picker-open {
@@ -108,7 +108,7 @@
   background: none;
   appearance: none;
   cursor: pointer;
-  transition: background-color 0.2s;
+  transition: background-color var(--quick);
 }
 
 .sign-picker__input:hover {

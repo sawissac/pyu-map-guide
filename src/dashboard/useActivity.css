@@ -13,8 +13,8 @@
   padding-right: 0.375rem;
   border-radius: 1.25rem;
   background: var(--mist);
-  transition: background-color 0.25s;
-  animation: use-activity-deal 0.45s calc(min(var(--turn), 10) * 45ms) var(--settle) backwards;
+  transition: background-color var(--quick);
+  animation: use-activity-deal var(--steady) calc(min(var(--turn), 10) * var(--stagger)) var(--settle) backwards;
 }
 
 @keyframes use-activity-deal {
@@ -85,7 +85,7 @@
   width: 1.125rem;
   height: 1.125rem;
   color: var(--ink-soft);
-  transition: translate 0.35s var(--spring);
+  transition: translate var(--steady) var(--spring);
 }
 
 .use-activity__open:hover .use-activity__arrow {

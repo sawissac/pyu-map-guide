@@ -22,7 +22,7 @@
   font: inherit;
   cursor: pointer;
   pointer-events: auto;
-  animation: point-marker-pop 0.4s var(--spring) backwards;
+  animation: point-marker-pop var(--steady) var(--spring) backwards;
 }
 
 .point-marker__button:focus-visible {
@@ -46,12 +46,12 @@
   white-space: nowrap;
   box-shadow: 0 2px 8px rgb(16 58 122 / 0.35);
   transition:
-    background-color 0.2s,
-    color 0.2s,
-    height 0.25s,
-    max-width 0.25s,
-    padding 0.25s,
-    transform 0.3s var(--spring);
+    background-color var(--quick),
+    color var(--quick),
+    height var(--quick),
+    max-width var(--quick),
+    padding var(--quick),
+    transform var(--steady) var(--spring);
 }
 
 /* No room for the name. The path beside it can be pressed too. */

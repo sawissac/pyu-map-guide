@@ -1,16 +1,26 @@
-import { useThree } from '@react-three/fiber'
-import { useLayoutEffect, type ReactNode } from 'react'
+import { useFrame, useThree } from '@react-three/fiber'
+import { useRef, type ReactNode } from 'react'
+import type { Group } from 'three'
+import type { View } from './view'
 
-/** Everything that stands or is painted on the board, all of which the flat map leaves out. */
-export function Scenery({ hidden, children }: { hidden: boolean; children: ReactNode }) {
+/** How far everything sinks towards the ground while the drawing covers it, as a share of its height. */
+const SINK = 0.8
+
+/** Everything that stands or is painted on the board. It sinks as the flat map covers it, and rises again after it. */
+export function Scenery({ view, children }: { view: View; children: ReactNode }) {
   const gl = useThree((state) => state.gl)
-  const invalidate = useThree((state) => state.invalidate)
+  const group = useRef<Group>(null)
 
-  // Their shadows go and come back with them.
-  useLayoutEffect(() => {
+  useFrame(() => {
+    const all = group.current
+    if (!all) return
+    all.scale.y = 1 - SINK * view.flatness
+    const visible = view.flatness < 1
+    if (all.visible === visible) return
+    all.visible = visible
+    // Their shadows go and come back with them.
     gl.shadowMap.needsUpdate = true
-    invalidate()
-  }, [gl, hidden, invalidate])
+  }, -1)
 
-  return <group visible={!hidden}>{children}</group>
+  return <group ref={group}>{children}</group>
 }

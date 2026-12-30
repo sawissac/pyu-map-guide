@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react'
 import { character, type Rider } from '../lib/character'
 import { RIDERS } from '../lib/riders'
 import { PillGroup } from './PillGroup'
+import { sinkAway } from '../lib/motion'
 import './RoamHelp.css'
 
 /** What does what, by keyboard and by touch: the thing to press, and what it does. */
@@ -46,32 +47,51 @@ const HELP: Record<Rider, { keys: [string[], string][]; touch: [string, string][
 /** The same for the map, before anyone sets out. */
 const MAP_HELP: (typeof HELP)[Rider] = {
   keys: [
-    [['Drag'], 'Move or turn the map, as picked on the right'],
+    [['Drag'], 'Move or turn the map, as picked under More'],
     [['Right drag'], 'The other of the two'],
     [['Scroll'], 'Nearer or further'],
     [['W', 'A', 'S', 'D'], 'Slide the map, as the arrows do'],
     [['Click'], 'Look closer at a building'],
   ],
   touch: [
-    ['Drag', 'Move or turn the map, as picked on the right'],
+    ['Drag', 'Move or turn the map, as picked under More'],
     ['Two fingers', 'Nearer, further and turn'],
     ['Tap', 'Look closer at a building'],
-    ['Ball button', 'Explore as a ball or a bird'],
+    ['More', 'Explore as a ball or bird, settings'],
+  ],
+}
+
+/** The flat map stays north up, so nothing turns it. */
+const FLAT_HELP: (typeof HELP)[Rider] = {
+  keys: [
+    [['Drag'], 'Move the map'],
+    [['Scroll'], 'Nearer or further'],
+    [['W', 'A', 'S', 'D'], 'Slide the map, as the arrows do'],
+    [['Click'], 'Look closer at a building'],
+  ],
+  touch: [
+    ['Drag', 'Move the map'],
+    ['Pinch', 'Nearer or further'],
+    ['Tap', 'Look closer at a building'],
+    ['More', 'Explore as a ball or bird, settings'],
   ],
 }
 
 type RoamHelpProps = {
   /** Whether someone is out exploring. If not, it is about the map. */
   roaming: boolean
+  /** Whether that map is the flat one. */
+  flat: boolean
   rider: Rider
   onRider: (rider: Rider) => void
   onClose: () => void
 }
 
 /** How to move about, and who as when exploring. The character holds still while it is open. */
-export function RoamHelp({ roaming, rider, onRider, onClose }: RoamHelpProps) {
-  const help = roaming ? HELP[rider] : MAP_HELP
+export function RoamHelp({ roaming, flat, rider, onRider, onClose }: RoamHelpProps) {
+  const help = roaming ? HELP[rider] : flat ? FLAT_HELP : MAP_HELP
   const dialog = useRef<HTMLDialogElement>(null)
+  const closing = useRef(false)
   const start = useRef<HTMLButtonElement>(null)
 
   useEffect(() => {
@@ -84,7 +104,10 @@ export function RoamHelp({ roaming, rider, onRider, onClose }: RoamHelpProps) {
     }
   }, [])
 
-  const close = () => {
+  const close = async () => {
+    if (closing.current) return
+    closing.current = true
+    await sinkAway(dialog.current)
     dialog.current?.close()
     // Or focus would go back to the button that leaves, and Enter would press it.
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
@@ -102,7 +125,7 @@ export function RoamHelp({ roaming, rider, onRider, onClose }: RoamHelpProps) {
         // Closes this, and does not also leave.
         event.preventDefault()
         event.stopPropagation()
-        close()
+        void close()
       }}
     >
       <h2 id="roam-help-title" className="roam-help__title">
@@ -137,7 +160,7 @@ export function RoamHelp({ roaming, rider, onRider, onClose }: RoamHelpProps) {
           </div>
         ))}
       </dl>
-      <button ref={start} type="button" className="roam-help__start" data-testid="roam-help-start-button" onClick={close}>
+      <button ref={start} type="button" className="roam-help__start" data-testid="roam-help-start-button" onClick={() => void close()}>
         {roaming ? 'Start exploring' : 'Got it'}
       </button>
     </dialog>

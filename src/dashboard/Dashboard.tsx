@@ -6,15 +6,17 @@ import { setTheme, useTheme } from '../lib/theme'
 import { CampusMap, type MapHandle } from './components/CampusMap'
 import { Gate } from './components/Gate'
 import { Reveal } from './components/Reveal'
+import { CodesPanel } from './components/CodesPanel'
 import { SignIn } from './components/SignIn'
 import { SignOutDialog } from './components/SignOutDialog'
-import { SkeletonMap, SkeletonPanel, SkeletonTabs } from './components/Skeleton'
+import { UndoToast } from './components/UndoToast'
 import './Dashboard.css'
 import { loadCampus } from './lib/api'
-import type { Campus } from './lib/campus'
+import { NO_CAMPUS, type Campus } from './lib/campus'
 import { supabase } from './lib/supabase'
 import type { TabId, Tools } from './lib/tools'
 import { useAccess } from './lib/useAccess'
+import { useRemoval } from './lib/useRemoval'
 import { freeOf, useSheet, useStacked, type Stop } from './lib/useSheet'
 import { useActivity } from './useActivity'
 import { useBuildings } from './useBuildings'
@@ -26,10 +28,6 @@ const TABS: { id: TabId; label: string; icon: TablerIcon }[] = [
   { id: 'routes', label: 'Routes', icon: IconRoute },
   { id: 'activity', label: 'Activity', icon: IconCalendarEvent },
 ]
-/** The skeleton stays at least this long, in ms, so that a quick answer does not make it flash. */
-const SKELETON_MS = 1200
-/** How long it takes to fade, in ms. The same as in Dashboard.css. */
-const FADE_MS = 500
 
 const signOut = () => void supabase?.auth.signOut({ scope: 'local' })
 
@@ -48,7 +46,7 @@ export function Dashboard() {
       <Message title="Not connected yet" text="Put the address and the publishable key of the Supabase project in .env, as VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY." />
     )
   }
-  // One and the same from here on, or the skeleton would start over once the list of admins has answered.
+  // One and the same from here on, or it would come in twice, the second time the list of admins has answered.
   if (access.state === 'admin' || (access.state === 'checking' && access.signedIn)) return <Desk email={access.state === 'admin' ? access.email : null} />
   if (access.state === 'checking') return <Message title="One moment" text="Checking who you are." busy />
   if (access.state === 'out') {
@@ -84,14 +82,11 @@ function Message({ title, text, busy = false, action, onAction }: MessageProps) 
   )
 }
 
-/** The dashboard, behind its skeleton until everything is there. `email` is null while it is still asked whether they are an admin. */
+/** Loads the campus. The dashboard is there from the start, and fills in once it has. `email` is null while it is still asked whether they are an admin. */
 function Desk({ email }: { email: string | null }) {
   const [campus, setCampus] = useState<Campus | null>(null)
   const [problem, setProblem] = useState<string | null>(null)
-  const [rested, setRested] = useState(false)
-  const [faded, setFaded] = useState(false)
   const admin = email !== null
-  const ready = campus !== null && admin && rested
   const load = useCallback(
     () =>
       loadCampus().then(setCampus, (error: unknown) => {
@@ -103,18 +98,7 @@ function Desk({ email }: { email: string | null }) {
     if (admin) void load()
   }, [admin, load])
 
-  useEffect(() => {
-    const timer = setTimeout(() => setRested(true), SKELETON_MS)
-    return () => clearTimeout(timer)
-  }, [])
-
-  useEffect(() => {
-    if (!ready) return
-    const timer = setTimeout(() => setFaded(true), FADE_MS)
-    return () => clearTimeout(timer)
-  }, [ready])
-
-  if (problem && rested) {
+  if (problem) {
     return (
       <Message
         title="Nothing loaded"
@@ -127,32 +111,18 @@ function Desk({ email }: { email: string | null }) {
       />
     )
   }
-  return (
-    <>
-      {ready && <Board campus={campus} onCampus={setCampus} email={email} />}
-      {!faded && <Loading leaving={ready} />}
-    </>
-  )
+  return <Board campus={campus} onCampus={setCampus} email={email} />
 }
 
-/** The dashboard's own shape while it loads, so that nothing jumps when the campus comes in. Fades over the real one when `leaving`. */
-function Loading({ leaving }: { leaving: boolean }) {
-  return (
-    <div className={leaving ? 'dashboard dashboard--leaving' : 'dashboard'} aria-busy={!leaving} aria-hidden={leaving} data-testid="dashboard-loading-content">
-      <div className="dashboard__map dashboard__map--arriving">
-        <SkeletonMap />
-      </div>
-      <div className="dashboard__bar dashboard__bar--arriving">
-        <SkeletonTabs />
-      </div>
-      <aside className="dashboard__panel dashboard__panel--mid">
-        <SkeletonPanel />
-      </aside>
-    </div>
-  )
+type BoardProps = {
+  /** Null until it has loaded. */
+  campus: Campus | null
+  onCampus: (campus: Campus) => void
+  /** Null until it is known that they are an admin. */
+  email: string | null
 }
 
-function Board({ campus, onCampus, email }: { campus: Campus; onCampus: (campus: Campus) => void; email: string }) {
+function Board({ campus: loaded, onCampus, email }: BoardProps) {
   const [tab, setTab] = useState<TabId>('buildings')
   const [message, setMessage] = useState<ToastMessage | null>(null)
   /** What to go on with once it is settled what happens to changes that are not saved. */
@@ -185,17 +155,35 @@ function Board({ campus, onCampus, email }: { campus: Campus; onCampus: (campus:
     return () => window.removeEventListener('beforeunload', onLeave)
   }, [])
 
+  const reload = async () => {
+    try {
+      const fresh = await loadCampus()
+      onCampus(fresh)
+      return fresh
+    } catch {
+      throw new Error('It is saved, but the newest data did not load. Reload the page before you go on.')
+    }
+  }
+  const loading = loaded === null
+  /** Whether all codes are listed in the sidebar. What was open there stays behind them as it is. */
+  const [seeingCodes, setSeeingCodes] = useState(false)
+  /** The button that opened them. */
+  const codesFrom = useRef<Element | null>(null)
+  const leaveCodes = () => {
+    setSeeingCodes(false)
+    // It can only take the focus once it is back.
+    requestAnimationFrame(() => codesFrom.current instanceof HTMLElement && codesFrom.current.focus({ preventScroll: true }))
+  }
+  const { left: campus, phaseOf, remove, undo, undoable } = useRemoval({ campus: loaded ?? NO_CAMPUS, reload, say })
   const tools: Tools = {
     campus,
-    reload: async () => {
-      try {
-        const fresh = await loadCampus()
-        onCampus(fresh)
-        return fresh
-      } catch {
-        throw new Error('It is saved, but the newest data did not load. Reload the page before you go on.')
-      }
+    loading,
+    reload,
+    remove: (removal) => {
+      setMessage(null)
+      remove(removal)
     },
+    phaseOf,
     guard,
     onDirty,
     say,
@@ -209,6 +197,10 @@ function Board({ campus, onCampus, email }: { campus: Campus; onCampus: (campus:
         setTab(goal)
         views[goal].select(buildingId)
       }),
+    seeCodes: () => {
+      codesFrom.current = document.activeElement
+      setSeeingCodes(true)
+    },
   }
   const views = { buildings: useBuildings(tools), custom: useBuildings(tools, true), routes: useRoutes(tools), activity: useActivity(tools) }
   const view = views[tab]
@@ -222,14 +214,17 @@ function Board({ campus, onCampus, email }: { campus: Campus; onCampus: (campus:
   }
 
   return (
-    <main className="dashboard" aria-label="Campus map dashboard">
+    <main className="dashboard" aria-label="Campus map dashboard" aria-busy={loading}>
       <div className="dashboard__map" data-sheet-room>
         <CampusMap
           ref={map}
           buildings={campus.buildings}
+          loading={loading}
+          isGoing={(id) => phaseOf(id) === 'going'}
           freeOf={freeOf}
           {...view.map}
           onPressBuilding={(building) => {
+            setSeeingCodes(false)
             view.map.onPressBuilding(building)
             if (!needsMap) raise()
           }}
@@ -256,6 +251,7 @@ function Board({ campus, onCampus, email }: { campus: Campus; onCampus: (campus:
               data-testid={`dashboard-tab-button-${id}`}
               onClick={() => {
                 raise()
+                setSeeingCodes(false)
                 if (id === tab) return
                 guard(() => {
                   view.discard()
@@ -272,16 +268,30 @@ function Board({ campus, onCampus, email }: { campus: Campus; onCampus: (campus:
 
       <div className="dashboard__tools" role="group" aria-label="You and the page">
         <ToolButton label={theme === 'dark' ? 'Light theme' : 'Dark theme'} icon={IconMoon} activeIcon={IconSun} active={theme === 'dark'} tipSide={beside ? 'right' : 'left'} data-testid="dashboard-theme-button" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')} />
-        <ToolButton label={`Sign out ${email}`} icon={IconLogout} tipSide={beside ? 'right' : 'left'} data-testid="dashboard-sign-out-button" aria-haspopup="dialog" onClick={() => setLeaving({ unsaved: dirty.current })} />
+        <ToolButton label={email ? `Sign out ${email}` : 'Sign out'} disabled={!email} icon={IconLogout} tipSide={beside ? 'right' : 'left'} data-testid="dashboard-sign-out-button" aria-haspopup="dialog" onClick={() => setLeaving({ unsaved: dirty.current })} />
       </div>
 
       <aside ref={sheet} className={`dashboard__panel dashboard__panel--${stop}`} aria-label={TABS[at].label} {...handlers}>
         <button type="button" className="dashboard__grip" data-grip aria-label={GRIP[stop].label} data-testid="dashboard-grip-button" onClick={() => setStop(GRIP[stop].next)}>
           <span className="dashboard__bead" aria-hidden="true" />
         </button>
-        <div key={tab} className="dashboard__view">
+        <div key={tab} className={seeingCodes ? 'dashboard__view dashboard__view--behind' : 'dashboard__view'}>
           {view.panel}
         </div>
+        {seeingCodes && (
+          <div className="dashboard__view" onKeyDown={(event) => event.key === 'Escape' && leaveCodes()}>
+            <CodesPanel
+              campus={campus}
+              onPick={(id) => {
+                // Its form is open already, maybe with changes in it.
+                if ((tab === 'buildings' || tab === 'custom') && view.map.selectedIds.includes(id)) return leaveCodes()
+                setSeeingCodes(false)
+                tools.open('buildings', id)
+              }}
+              onBack={leaveCodes}
+            />
+          </div>
+        )}
         {held && (
           <div key={nudge} className="dashboard__held" role="alertdialog" aria-label="Changes that are not saved" data-testid="dashboard-unsaved-content">
             <p className="dashboard__question">You have changes that are not saved.</p>
@@ -306,10 +316,11 @@ function Board({ campus, onCampus, email }: { campus: Campus; onCampus: (campus:
         )}
       </aside>
 
-      {leaving && <SignOutDialog email={email} unsaved={leaving.unsaved} onClose={() => setLeaving(null)} />}
+      {leaving && email && <SignOutDialog email={email} unsaved={leaving.unsaved} onClose={() => setLeaving(null)} />}
 
       <div className="dashboard__toast">
         <Toast message={message} onDone={() => setMessage(null)} />
+        {undoable && <UndoToast key={undoable.ids.join()} name={undoable.name} many={undoable.ids.length > 1} onUndo={undo} />}
       </div>
     </main>
   )

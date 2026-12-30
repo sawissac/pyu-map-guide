@@ -1,0 +1,85 @@
+.map-switch {
+  position: relative;
+  display: grid;
+  /* Both as wide as each other, so that the thumb fits either. */
+  grid-template-columns: 1fr 1fr;
+  gap: 0.125rem;
+  padding: 0.25rem;
+  border-radius: 1.625rem;
+  background: var(--paper);
+  box-shadow: var(--float);
+  pointer-events: auto;
+  transition:
+    opacity var(--quick),
+    translate var(--steady) var(--settle);
+
+  @starting-style {
+    opacity: 0;
+    translate: 0 0.75rem;
+  }
+}
+
+/* Slides under the name of the map that shows. */
+.map-switch::before {
+  content: '';
+  position: absolute;
+  top: 0.25rem;
+  bottom: 0.25rem;
+  left: 0.25rem;
+  width: calc((100% - 0.625rem) / 2);
+  border-radius: 1.375rem;
+  background: var(--ink);
+  transition: translate var(--steady) var(--settle);
+}
+
+.map-switch--flat::before {
+  translate: calc(100% + 0.125rem) 0;
+}
+
+.map-switch__option {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
+  height: 2.75rem;
+  margin: 0;
+  padding: 0 0.875rem 0 0.75rem;
+  border: 0;
+  border-radius: 1.375rem;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background-color var(--quick),
+    color var(--quick),
+    scale var(--steady) var(--spring);
+}
+
+.map-switch__option:hover {
+  background: var(--mist);
+}
+
+.map-switch__option:focus-visible {
+  outline: 2px solid var(--amber);
+  outline-offset: 2px;
+}
+
+.map-switch__option--selected,
+.map-switch__option--selected:hover {
+  background: none;
+  color: var(--paper);
+}
+
+.map-switch__icon {
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+.map-switch__option:active {
+  scale: 0.96;
+}

@@ -1,6 +1,6 @@
 import { IconPencil } from '@tabler/icons-react'
 import { useState, type CSSProperties, type FormEvent } from 'react'
-import { deleteRoom, saveRoom, type RoomDraft } from '../lib/api'
+import { deleteRoom, deleteRooms, saveRoom, type RoomDraft } from '../lib/api'
 import { roomName, type Building, type Room } from '../lib/campus'
 import { some } from '../lib/some'
 import type { Tools } from '../lib/tools'
@@ -11,19 +11,33 @@ import { AddButton, PanelPart } from './Panel'
 import { Picker } from './Picker'
 import { RemoveButton } from './RemoveButton'
 import './RoomList.css'
+import { Row } from './Row'
 import { SaveButton } from './SaveButton'
 
 const NO_CODE = 'none'
 
+const timesStay = (count: number) => `${some(count, 'activity time')} stay${count === 1 ? 's' : ''}, without a room.`
+
 /** The rooms of a building by floor. A room may go by the code of another building. Each is saved on its own. */
 export function RoomList({ tools, building }: { tools: Tools; building: Building }) {
-  const { campus, reload, say } = tools
+  const { campus, remove, phaseOf } = tools
   const [floor, setFloor] = useState(1)
   /** The room being changed, or `new`. */
   const [editing, setEditing] = useState<string | null>(null)
   const top = Math.max(building.floors ?? 1, ...building.rooms.map((r) => r.floor))
   const here = Math.min(floor, top)
   const rooms = building.rooms.filter((r) => r.floor === here)
+  const timesIn = (rooms: Room[]) => campus.activities.flatMap((a) => a.sessions).filter((s) => rooms.some((r) => r.id === s.room_id)).length
+  /** Those already on their way out are not cleared twice. */
+  const staying = building.rooms.filter((r) => phaseOf(r.id) !== 'going')
+  const stayingHere = staying.filter((r) => r.floor === here)
+  const timesHere = timesIn(stayingHere)
+  const roomsIn = (gone: Room[]) => (gone.length === 1 ? 'the only room' : `all ${gone.length} rooms`)
+  const clear = (gone: Room[]) => {
+    setEditing(null)
+    const ids = gone.map((r) => r.id)
+    remove({ ids, name: gone.length === 1 ? roomName(gone[0], campus.codes) : some(gone.length, 'room'), commit: () => deleteRooms(ids) })
+  }
   const codeOwner = (room: Room) => {
     const code = campus.codes.find((c) => c.id === room.code_id)
     return code && code.building_id !== building.id ? campus.buildings.find((b) => b.id === code.building_id) : undefined
@@ -59,9 +73,9 @@ export function RoomList({ tools, building }: { tools: Tools; building: Building
           {rooms.map((room, i) => {
             const owner = codeOwner(room)
             const name = roomName(room, campus.codes)
-            const used = campus.activities.flatMap((a) => a.sessions).filter((s) => s.room_id === room.id).length
+            const used = timesIn([room])
             return (
-              <li key={room.id} className="room-list__row" style={{ '--turn': Math.min(i, 10) } as CSSProperties} data-testid={`room-list-row-${room.id}`}>
+              <Row key={room.id} phase={phaseOf(room.id)} follows={i > 0 && phaseOf(rooms[i - 1].id) !== null} className="room-list__row" style={{ '--turn': Math.min(i, 10) } as CSSProperties} data-testid={`room-list-row-${room.id}`}>
                 {editing === room.id ? (
                   <RoomForm
                     tools={tools}
@@ -87,17 +101,13 @@ export function RoomList({ tools, building }: { tools: Tools; building: Building
                     <RemoveButton
                       small
                       label={`Delete ${name}`}
-                      question={`Delete ${name}?${used > 0 ? ` ${some(used, 'activity time')} stay${used === 1 ? 's' : ''}, without a room.` : ''}`}
+                      question={used > 0 ? `Delete ${name}? ${timesStay(used)}` : null}
                       testId={`room-list-remove-${room.id}`}
-                      onRemove={async () => {
-                        await deleteRoom(room.id)
-                        await reload()
-                        say(`${name} is deleted.`)
-                      }}
+                      onRemove={() => remove({ ids: [room.id], name, commit: () => deleteRoom(room.id) })}
                     />
                   </div>
                 )}
-              </li>
+              </Row>
             )
           })}
         </ul>
@@ -117,6 +127,28 @@ export function RoomList({ tools, building }: { tools: Tools; building: Building
         />
       )}
       <AddButton label="Add a room" open={editing === 'new'} onPress={() => setEditing(editing === 'new' ? null : 'new')} testId="room-list-add-button" />
+      {staying.length > 0 && (
+        <div className="room-list__clear">
+          {/* A building with one floor needs no more than the other button. */}
+          {top > 1 && stayingHere.length > 0 && (
+            <RemoveButton
+              key={here}
+              label={`Clear floor ${here}`}
+              question={timesHere > 0 ? `Delete ${roomsIn(stayingHere)} on floor ${here}? ${timesStay(timesHere)}` : null}
+              verb="Clear"
+              testId="room-list-clear-floor"
+              onRemove={() => clear(stayingHere)}
+            />
+          )}
+          <RemoveButton
+            label="Clear all rooms"
+            question={[`Delete ${roomsIn(staying)} in ${building.name}?`, timesIn(staying) > 0 && timesStay(timesIn(staying))].filter(Boolean).join(' ')}
+            verb="Clear"
+            testId="room-list-clear-all"
+            onRemove={() => clear(staying)}
+          />
+        </div>
+      )}
     </PanelPart>
   )
 }

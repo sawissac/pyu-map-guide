@@ -61,7 +61,7 @@ So a room says two things separately: where it is, and which code is in its name
 
 PC and PE are the only pair in the app today, as `codes: ['PC', 'PE']` in `src/data/campus.ts`. The room numbers here are examples.
 
-**How it looks.** One marker with a circle for each code, side by side and slightly overlapping, main code first: (PC)(PE). Past three codes the last circle says `+2` and so on. The sidebars show the same group, and the details pop-up shows every code. This is `src/components/CodeGroup.tsx`. The order comes from `position` in `building_codes`.
+**How it looks.** One marker with a circle for each code, side by side and slightly overlapping, main code first: (PC)(PE). Past three codes the last circle says `+2` and so on. The sidebars show the same group, and the details sidebar names every code. This is `src/components/CodeGroup.tsx`. The order comes from `position` in `building_codes`.
 
 ## Who can do what
 
@@ -87,17 +87,23 @@ The database enforces this (row level security), not just the dashboard's screen
 
 ## Dashboard screens
 
-**Sign in.** Email and password. An admin whose `status` in Supabase is `disabled` cannot sign in, and one who is signed in is signed out within about 10 seconds. The database refuses their changes at once. Someone who signs in but is not an admin sees "Not an admin" and a sign-out button. Behind the sign-in is a screenshot of the student map, one for the light theme and one for the dark, in `src/dashboard/pictures`. Signing out asks first, and says so when changes would be lost. While the campus loads, a skeleton stands in for the tabs, the map and the panel. It stays for at least 1.2 seconds, so that a quick answer does not make it flash, and fades into the dashboard.
+**Sign in.** Email and password. An admin whose `status` in Supabase is `disabled` cannot sign in, and one who is signed in is signed out within about 10 seconds. The database refuses their changes at once. Someone who signs in but is not an admin sees "Not an admin" and a sign-out button. Behind the sign-in is a screenshot of the student map, one for the light theme and one for the dark, in `src/dashboard/pictures`. Signing out asks first, and says so when changes would be lost. The tabs, the map and the panel are there while the campus still loads, and can be used. Only what is not known yet is a skeleton: grey rows of the same size as the real ones, and light that crosses the buildings on the map. The real rows fade in on the same spot, and a quick answer shows no grey at all.
+
+**Deleting.** What is deleted leaves the screen at once, and can be undone for 7 seconds with the button or Ctrl+Z. Only then is it deleted in the database, or earlier when something else is saved, the page goes out of sight or the admin signs out. If the database refuses, it comes back and says why. It is asked first only when more goes with it, and always for a building. All of this is in `src/dashboard/lib/heldDelete.ts` and `useRemoval.ts`.
+
+**Lists.** Each keeps its search and how far down it was, so that going back from an item leads to the same place.
 
 **On a phone.** The tabs are along the bottom and the map fills the width. The panel is a sheet over it, at three heights: its title, half the screen, or nearly all of it. It is dragged or pressed at its grip. It makes way while a spot or the ends of a route are to be pressed on the map, and rises for typing. A phone on its side gets the desktop layout, made smaller.
 
 **Buildings.**
 - List with search. Create, edit, delete, turn on or off.
 - Codes are a list inside the building: add, rename, remove, and choose the main one.
+- All codes are listed from A to Z in the sidebar, each with its building and how many rooms it names. It opens from the list of buildings and beside the codes in a form, which stays as it is meanwhile.
 - Rooms are edited inside their building, by floor. Each room has a code to choose. It starts on the building's main code, and any other building's code can be picked.
 - A new building needs no position. Without one it is on no map until the admin presses a spot, or swaps it with a building that has one.
+- The rooms of one floor, or of the whole building, can be cleared in one go and come back with one Undo. Clearing the whole building always asks first. The number of floors stays.
 - A room's floor is chosen from the floors the building has.
-- Delete asks first, and says how many rooms, sessions and custom routes go with it.
+- Delete asks first, and says how many rooms, sessions and custom routes go with it. It can be undone for a few seconds.
 - A code that rooms elsewhere still use cannot be removed, and neither can its building. The dashboard lists those rooms, so they can be given another code first.
 
 **Routes.**
@@ -128,7 +134,7 @@ When a student picks A1 to B10:
 
 All of these are in the app, most of them in `src/lib/campusData.ts`. "Today" below means before that.
 
-- **Names and codes.** `LANDMARKS` in `src/data/campus.ts` stays for the 3D model. Database rows are laid over it by `slug`. Used by the markers, sidebars, details pop-up, directions and the names on the 2D map (`src/lib/paperMap.ts`).
+- **Names and codes.** `LANDMARKS` in `src/data/campus.ts` stays for the 3D model. Database rows are laid over it by `slug`. Used by the markers, sidebars, building details, directions and the names on the 2D map (`src/lib/paperMap.ts`).
 - **Buildings with several codes.** Already in the app: the markers, sidebars, details, search and directions all read a `codes` list, and typing `101` finds every room 101 in the building. The list only has to come from the database.
 - **Rooms with another building's code.** Not in the app yet. A room shows its own code, whichever building it is in, and the details of the SR building say that SR201 is in the PC building.
 - **Search.** Typing a room such as PC101, or a Thai name, finds nothing in the Buildings and Directions sidebars today. Both have to search rooms and Thai names. Picking a room opens its building on the right floor, or walks to that building.

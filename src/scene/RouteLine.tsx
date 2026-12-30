@@ -101,6 +101,13 @@ const reach = { value: 0 }
 const BLUE_LINE = createLineMaterial(reach)
 const DOT_PAINT = new THREE.MeshStandardMaterial({ color: PAINT, emissive: PAINT, emissiveIntensity: 0.6, roughness: 0.85 })
 const CASING = new THREE.MeshStandardMaterial({ color: '#ffffff', emissive: '#ffffff', emissiveIntensity: 0.18, side: THREE.DoubleSide })
+// Among the transparent things only so that it can come after the flat map, which is laid over everything else.
+for (const paint of [BLUE_LINE, DOT_PAINT, CASING]) {
+  paint.transparent = true
+  paint.forceSinglePass = true
+}
+/** After the flat map. */
+const ORDER = 2
 const PLATES = { rim: createPlate(1.25, 0.3), fill: createPlate(0.98, 0.42), middle: createPlate(0.46, 0.47) }
 /** A triangle without any size. It has normals, as the line has, since a shader without them is another one. */
 const NOTHING = new THREE.BufferGeometry()
@@ -182,19 +189,19 @@ export function RouteLine({ route, still }: { route: Route; still: boolean }) {
   const discScale: [number, number, number] = [line.halfWidth * 2.1, line.halfWidth * 2.9, line.halfWidth * 2.1]
   return (
     <>
-      <mesh geometry={line.edge} material={CASING} />
-      <mesh geometry={line.geometry} material={BLUE_LINE} castShadow />
-      {line.dots && <mesh geometry={line.dots} material={DOT_PAINT} />}
+      <mesh renderOrder={ORDER} geometry={line.edge} material={CASING} />
+      <mesh renderOrder={ORDER} geometry={line.geometry} material={BLUE_LINE} castShadow />
+      {line.dots && <mesh renderOrder={ORDER} geometry={line.dots} material={DOT_PAINT} />}
       {/* The start has a white middle, the destination is filled in. */}
       <group position={[sx, 0, sz]} scale={discScale}>
-        <mesh geometry={PLATES.rim} material={CASING} castShadow />
-        <mesh geometry={PLATES.fill} material={DOT_PAINT} />
-        <mesh geometry={PLATES.middle} material={CASING} />
+        <mesh renderOrder={ORDER} geometry={PLATES.rim} material={CASING} castShadow />
+        <mesh renderOrder={ORDER} geometry={PLATES.fill} material={DOT_PAINT} />
+        <mesh renderOrder={ORDER} geometry={PLATES.middle} material={CASING} />
       </group>
       <group ref={end} position={[ex, 0, ez]}>
         <group scale={discScale}>
-          <mesh geometry={PLATES.rim} material={CASING} castShadow />
-          <mesh geometry={PLATES.fill} material={DOT_PAINT} />
+          <mesh renderOrder={ORDER} geometry={PLATES.rim} material={CASING} castShadow />
+          <mesh renderOrder={ORDER} geometry={PLATES.fill} material={DOT_PAINT} />
         </group>
       </group>
     </>

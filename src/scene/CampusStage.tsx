@@ -12,7 +12,7 @@ import { EXPLORE_DPR, MAX_DPR } from '../lib/frameRate'
 import type { Route } from '../lib/routes'
 import type { DragMode, ShotId } from '../lib/shots'
 import { toWorld } from '../lib/space'
-import { TOWER_HEIGHT, TOWER_SPOTS } from '../lib/towers'
+import { TOWER_SPOTS } from '../lib/towers'
 import { subjectFor } from '../lib/subjects'
 import type { Theme } from '../lib/theme'
 import { AddedBuildings } from './AddedBuildings'
@@ -32,6 +32,7 @@ import { Clouds } from './Clouds'
 import { Culling } from './Culling'
 import { Desk } from './Desk'
 import { Fences } from './Fences'
+import { Flattening } from './Flattening'
 import { Birds } from './Birds'
 import { Bridges } from './Bridges'
 import { Roads } from './Roads'
@@ -51,6 +52,7 @@ import { FrameTally } from './FrameTally'
 import { SpeedGuard } from './SpeedGuard'
 import { SportField } from './SportField'
 import { Stores } from './Stores'
+import { TowerPressAreas } from './TowerPressAreas'
 import { Towers } from './Towers'
 import { Trees } from './Trees'
 import { createView, type CameraHandle } from './view'
@@ -67,10 +69,12 @@ type CampusStageProps = {
   /** Takes the zoom buttons' presses. */
   camera: Ref<CameraHandle>
   shotId: ShotId
-  /** The building the camera is on. */
+  /** The building the camera is on, or the tower. */
   buildingId: string | null
   /** Whether that building stands out from the others. */
   highlighted: boolean
+  /** The building the flat map is framed on, if not on the whole campus. */
+  flatOn: string | null
   dragMode: DragMode
   /** Changes whenever a shot is asked for, even the current one. */
   take: number
@@ -87,13 +91,18 @@ type CampusStageProps = {
   showStops: boolean
   /** Whether a press on a path picks the junction nearest to it. */
   pathsPressable: boolean
+  /** Whether the masts answer the pointer. */
+  towersPressable: boolean
   route: Route | null
   theme: Theme
+  /** Told of towers and points as well. */
   onPressBuilding: (id: string) => void
   onHoverBuilding: (id: string | null) => void
   onReframe: () => void
   /** Whether the loading screen has lifted. */
   revealed: boolean
+  /** Called once the first picture is there. */
+  onDrawn: () => void
   /** Called once everything is loaded and runs smoothly. */
   onReady: () => void
 }
@@ -102,6 +111,7 @@ export default function CampusStage({
   camera,
   shotId,
   buildingId,
+  flatOn,
   highlighted,
   dragMode,
   take,
@@ -113,12 +123,14 @@ export default function CampusStage({
   pointIds,
   showStops,
   pathsPressable,
+  towersPressable,
   route,
   theme,
   onPressBuilding,
   onHoverBuilding,
   onReframe,
   revealed,
+  onDrawn,
   onReady,
 }: CampusStageProps) {
   const [view] = useState(createView)
@@ -131,29 +143,29 @@ export default function CampusStage({
     () => [
       ...markerAnchors(
         { markedIds, pointIds, route, showStops },
-        (id) => {
-          const roof = subjectFor(id)?.roof
-          // With the buildings left out, a marker stands on the ground.
-          return roof && flat ? new THREE.Vector3(roof.x, 0.8, roof.z) : roof
-        },
+        (id) => subjectFor(id)?.roof,
         (at) => {
           const [x, z] = toWorld(at)
           return new THREE.Vector3(x, 0.8, z)
         },
       ),
-      // Last, so that they give way to nothing and hide nothing. The flat map has no masts.
-      ...(flat ? [] : TOWER_SPOTS.map(({ id, x, z }) => ({ id: `tower-${id}`, at: new THREE.Vector3(x, TOWER_HEIGHT + 1.4, z), raised: true }))),
+      // Last, so that they give way to nothing and hide nothing.
+      ...TOWER_SPOTS.flatMap(({ placeId }) => {
+        const at = subjectFor(placeId)?.roof
+        return at ? [{ id: placeId, at, raised: true }] : []
+      }),
     ],
-    [flat, markedIds, pointIds, route, showStops],
+    [markedIds, pointIds, route, showStops],
   )
 
-  // What a view from above is framed on: the walk, or on the flat map without one, the main campus.
+  // What a view from above is framed on: the walk, or on the flat map without one, a building or the main campus.
   const area = useMemo(() => {
     const points = route ? [route.start, ...route.line, route.end] : flat ? MAIN_CAMPUS : null
     if (!points) return null
-    const box = new THREE.Box3().setFromPoints(points.map((p) => new THREE.Vector3(toWorld(p)[0], 0, toWorld(p)[1])))
+    const corners = (!route && subjectFor(flatOn)?.corners) || points.map((p) => new THREE.Vector3(toWorld(p)[0], 0, toWorld(p)[1]))
+    const box = new THREE.Box3().setFromPoints(corners)
     return { centre: box.getCenter(new THREE.Vector3()), size: box.getSize(new THREE.Vector3()) }
-  }, [flat, route])
+  }, [flat, flatOn, route])
 
   return (
     <Canvas
@@ -170,11 +182,13 @@ export default function CampusStage({
       <Backdrop />
       <Desk />
       <Ground />
-      {flat && <PaperMap theme={theme} />}
+      <Flattening view={view} flat={flat} still={still} />
+      <PaperMap view={view} theme={theme} flat={flat} revealed={revealed} />
       {/* Never drawn, so they answer presses on the flat map too. */}
       <BuildingPressAreas onPress={onPressBuilding} onHover={onHoverBuilding} />
+      {towersPressable && <TowerPressAreas onPress={onPressBuilding} onHover={onHoverBuilding} />}
       {pathsPressable && <PathPressArea onPress={onPressBuilding} onHover={onHoverBuilding} />}
-      <Scenery hidden={flat}>
+      <Scenery view={view}>
         <GroundPaint />
         <Roads />
         <SportField />
@@ -211,14 +225,14 @@ export default function CampusStage({
         onReframe={onReframe}
       />
       <Culling view={view} culler={culler} revealed={revealed} />
-      <CinemaRenderer view={view} plain={flat} />
+      <CinemaRenderer view={view} />
       <Screenshot />
-      <MarkerProjector nodes={markers} anchors={anchors} />
+      <MarkerProjector view={view} nodes={markers} anchors={anchors} />
       {!revealed && <RouteWarmUp />}
       {route && <RouteLine route={route} still={still} />}
       {!still && <SpeedGuard view={view} onSharpness={setSharpness} />}
       <FrameTally />
-      <Readiness onReady={onReady} />
+      <Readiness onDrawn={onDrawn} onReady={onReady} />
     </Canvas>
   )
 }

@@ -7,22 +7,11 @@
   font-family: 'Anuphan Variable', sans-serif;
 }
 
-/* The skeleton, going away over the real one. */
-.dashboard--leaving {
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 0.5s;
-}
-
 /* Beside the bar, not under it. */
 .dashboard__map {
   position: absolute;
   inset: 0 0 0 5.75rem;
-}
-
-/* The skeleton's only. The real map is there already when the skeleton fades. */
-.dashboard__map--arriving {
-  animation: dashboard-appear 0.7s;
+  animation: dashboard-appear var(--grand);
 }
 
 @keyframes dashboard-appear {
@@ -44,10 +33,7 @@
   overflow-y: auto;
   background: var(--paper);
   box-shadow: var(--float);
-}
-
-.dashboard__bar--arriving {
-  animation: dashboard-arrive 0.6s var(--settle);
+  animation: dashboard-arrive var(--grand) var(--settle);
 }
 
 @keyframes dashboard-arrive {
@@ -72,7 +58,7 @@
   border-radius: 1.25rem;
   background: var(--ink);
   transform: translateY(calc(var(--at) * 100%));
-  transition: transform 0.5s var(--spring);
+  transition: transform var(--steady) var(--spring);
 }
 
 .dashboard__tab {
@@ -94,7 +80,7 @@
   font-weight: 600;
   line-height: 1.2;
   cursor: pointer;
-  transition: color 0.3s;
+  transition: color var(--quick);
 }
 
 .dashboard__tab--selected {
@@ -104,7 +90,7 @@
 .dashboard__icon {
   width: 1.375rem;
   height: 1.375rem;
-  transition: transform 0.4s var(--spring);
+  transition: transform var(--steady) var(--spring);
 }
 
 .dashboard__tab:hover .dashboard__icon {
@@ -118,6 +104,7 @@
   display: flex;
   flex-direction: column;
   gap: 0.375rem;
+  animation: dashboard-appear var(--grand);
 }
 
 .dashboard__panel {
@@ -146,6 +133,11 @@
   min-height: 0;
 }
 
+/* Something else is shown in its place for a while. It keeps what is typed in it. */
+.dashboard__view--behind {
+  display: none;
+}
+
 .dashboard__held {
   position: absolute;
   right: 0.625rem;
@@ -157,7 +149,7 @@
   background: var(--ink);
   color: var(--paper);
   box-shadow: var(--raise);
-  animation: dashboard-held 0.5s var(--spring);
+  animation: dashboard-held var(--steady) var(--spring);
 }
 
 @keyframes dashboard-held {
@@ -200,7 +192,7 @@
   font-size: 0.9375rem;
   font-weight: 640;
   cursor: pointer;
-  transition: transform 0.35s var(--spring);
+  transition: transform var(--steady) var(--spring);
 }
 
 .dashboard__action:active {
@@ -226,7 +218,9 @@
   bottom: 1.25rem;
   left: 10.5rem;
   display: flex;
-  justify-content: center;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
   pointer-events: none;
 }
 
@@ -293,9 +287,6 @@
     height: calc(4rem + env(safe-area-inset-bottom));
     padding: 0.3125rem 0.5rem calc(0.3125rem + env(safe-area-inset-bottom));
     overflow: visible;
-  }
-
-  .dashboard__bar--arriving {
     animation-name: dashboard-arrive-below;
   }
 
@@ -349,7 +340,7 @@
     max-width: 40rem;
     margin: 0 auto;
     border-radius: 1.5rem 1.5rem 0 0;
-    transition: height 0.45s var(--settle);
+    transition: height var(--steady) var(--settle);
   }
 
   .dashboard__panel--low {
@@ -390,8 +381,8 @@
     border-radius: 0.125rem;
     background: var(--mist-deep);
     transition:
-      width 0.35s var(--spring),
-      background-color 0.25s;
+      width var(--steady) var(--spring),
+      background-color var(--quick);
   }
 
   .dashboard__grip:active .dashboard__bead {
@@ -416,8 +407,9 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .dashboard__map--arriving,
-  .dashboard__bar--arriving,
+  .dashboard__map,
+  .dashboard__bar,
+  .dashboard__tools,
   .dashboard__held,
   .dashboard__text--shimmering {
     animation: none;
@@ -427,7 +419,6 @@
     color: var(--ink-soft);
   }
 
-  .dashboard--leaving,
   .dashboard__glider,
   .dashboard__icon,
   .dashboard__action,

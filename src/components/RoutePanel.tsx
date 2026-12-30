@@ -1,8 +1,9 @@
-import { IconAlertCircle, IconArrowsUpDown, IconCube, IconMap, IconSearch, IconX } from '@tabler/icons-react'
+import { IconAlertCircle, IconArrowsUpDown, IconSearch, IconX } from '@tabler/icons-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Landmark } from '../data/campus'
 import { answersTo, roomFor, useCampusData } from '../lib/campusData'
 import { lettersFor } from '../lib/landmarkIcons'
+import { useMorph } from '../lib/motion'
 import { JUNCTIONS, type Route, type RouteStop } from '../lib/routes'
 import { Confetti } from './Confetti'
 import { CodeGroup } from './CodeGroup'
@@ -11,14 +12,6 @@ import './RoutePanel.css'
 
 /** One end of the route. */
 export type RouteEnd = 'from' | 'to'
-
-/** The campus as a model, or flat from above. */
-export type MapType = '3d' | '2d'
-
-const MAP_TYPES = [
-  { id: '3d', label: '3D map', icon: IconCube },
-  { id: '2d', label: '2D map', icon: IconMap },
-] as const
 
 type RoutePanelProps = {
   open: boolean
@@ -38,9 +31,6 @@ type RoutePanelProps = {
   /** What went wrong with the last pick, in words. `id` changes on every try. */
   problem: { id: number; text: string } | null
   savedIds: readonly string[]
-  /** Which map the walk is shown on. */
-  mapType: MapType
-  onMapType: (type: MapType) => void
 }
 
 const PROMPTS: Record<RouteEnd, string> = {
@@ -94,12 +84,11 @@ export function RoutePanel({
   route,
   problem,
   savedIds,
-  mapType,
-  onMapType,
 }: RoutePanelProps) {
   const [query, setQuery] = useState('')
   /** Text that was just cleared, kept for as long as it takes to dissolve. */
   const [cleared, setCleared] = useState<string | null>(null)
+  const panel = useRef<HTMLElement>(null)
   const search = useRef<HTMLInputElement>(null)
 
   const data = useCampusData()
@@ -111,6 +100,9 @@ export function RoutePanel({
     return [...found].sort((a, b) => Number(savedIds.includes(b.id)) - Number(savedIds.includes(a.id)))
   }, [data, query, savedIds])
   const junctions = useMemo(() => JUNCTIONS.filter((j) => matches(`point ${j.id}`, query)), [query])
+
+  // The list of places folds by itself. The steps leave at once, so the sheet closes over them.
+  useMorph(panel, open && route && !choosing ? String(folded) : null)
 
   useEffect(() => {
     // Leave the keyboard down on phones, where the list is what people need to see.
@@ -160,6 +152,7 @@ export function RoutePanel({
 
   return (
     <aside
+      ref={panel}
       id="route-panel-sheet"
       className={panelClass}
       aria-label="Directions"
@@ -180,22 +173,6 @@ export function RoutePanel({
           <IconX className="route-panel__close-icon" stroke={1.9} aria-hidden="true" />
           <span className="route-panel__close-label">Close</span>
         </button>
-      </div>
-
-      <div className="route-panel__maps" role="group" aria-label="Map type">
-        {MAP_TYPES.map(({ id, label, icon: Icon }) => (
-          <button
-            key={id}
-            type="button"
-            className={id === mapType ? 'route-panel__map route-panel__map--selected' : 'route-panel__map'}
-            aria-pressed={id === mapType}
-            data-testid={`route-panel-map-${id}-button`}
-            onClick={() => onMapType(id)}
-          >
-            <Icon className="route-panel__map-icon" stroke={1.75} aria-hidden="true" />
-            {label}
-          </button>
-        ))}
       </div>
 
       <div key={problem?.id} className={problem ? 'route-panel__ends route-panel__ends--wrong' : 'route-panel__ends'}>

@@ -9,10 +9,25 @@
   background: var(--paper);
   box-shadow: var(--float);
   color: var(--ink);
+  transition:
+    opacity var(--quick),
+    translate var(--steady) var(--settle),
+    scale var(--steady) var(--spring);
+
+  @starting-style {
+    opacity: 0;
+    translate: 0 1.5rem;
+    scale: 0.94;
+  }
 }
 
 .screenshot-preview::backdrop {
   background: var(--shade);
+  transition: opacity var(--steady);
+
+  @starting-style {
+    opacity: 0;
+  }
 }
 
 .screenshot-preview__image {
@@ -60,11 +75,16 @@
   font: inherit;
   font-weight: 700;
   cursor: pointer;
+  transition: scale var(--steady) var(--spring);
 }
 
 .screenshot-preview__button--primary {
   background: var(--amber);
   color: var(--on-amber);
+}
+
+.screenshot-preview__button:active {
+  scale: 0.97;
 }
 
 .screenshot-preview__button:focus-visible {

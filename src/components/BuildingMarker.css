@@ -29,11 +29,11 @@
   /* Set by MarkerProjector, to keep an open label on the stage. */
   translate: var(--label-shift, 0) 0;
   transition:
-    background-color 0.25s,
-    color 0.25s,
-    opacity 0.2s,
-    visibility 0.2s,
-    transform 0.35s var(--spring);
+    background-color var(--quick),
+    color var(--quick),
+    opacity var(--quick),
+    visibility var(--quick),
+    transform var(--steady) var(--spring);
 }
 
 .building-marker--open .building-marker__tag {
@@ -43,6 +43,30 @@
 .building-marker--active .building-marker__tag {
   background: var(--ink);
   color: var(--paper);
+}
+
+/* What is picked breathes. Drawn behind the letters, and moved without redrawing. */
+.building-marker--active .building-marker__tag::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--ink);
+  pointer-events: none;
+  animation: building-marker-breathe var(--breath) var(--settle) infinite;
+}
+
+@keyframes building-marker-breathe {
+  from {
+    opacity: 0.45;
+  }
+
+  70%,
+  to {
+    opacity: 0;
+    scale: 1.9;
+  }
 }
 
 .building-marker__tag:focus-visible {
@@ -62,8 +86,8 @@
   width: 1.125rem;
   height: 1.125rem;
   transition:
-    opacity 0.2s,
-    transform 0.35s var(--spring);
+    opacity var(--quick),
+    transform var(--steady) var(--spring);
 }
 
 .building-marker__code {
@@ -76,8 +100,8 @@
   opacity: 0;
   transform: scale(0.5);
   transition:
-    opacity 0.2s,
-    transform 0.35s var(--spring);
+    opacity var(--quick),
+    transform var(--steady) var(--spring);
 }
 
 /* The icon gives way to the code in the same spot. */
@@ -97,7 +121,7 @@
 
   grid-area: 1 / 1;
   font-size: 0.75rem;
-  animation: building-marker-gather 0.35s var(--spring);
+  animation: building-marker-gather var(--steady) var(--spring);
 }
 
 .building-marker--active .building-marker__codes {
@@ -122,8 +146,8 @@
   grid-template-columns: 0fr;
   opacity: 0;
   transition:
-    grid-template-columns 0.36s var(--settle),
-    opacity 0.2s;
+    grid-template-columns var(--steady) var(--settle),
+    opacity var(--quick);
 }
 
 .building-marker--open .building-marker__label {
@@ -159,7 +183,7 @@
   stroke: var(--marker);
   stroke-width: 4;
   paint-order: stroke;
-  animation: building-marker-like 0.5s var(--spring);
+  animation: building-marker-like var(--steady) var(--spring);
 }
 
 /* Under construction. Across from the heart, as a place can have both. */
@@ -196,9 +220,9 @@
   border-radius: 0 0 0.125rem 0.125rem;
   background: var(--marker);
   transition:
-    height 0.35s var(--spring),
-    opacity 0.2s,
-    visibility 0.2s;
+    height var(--steady) var(--spring),
+    opacity var(--quick),
+    visibility var(--quick);
 }
 
 .building-marker--active .building-marker__stem {
@@ -227,7 +251,7 @@
   box-shadow: var(--float);
   cursor: pointer;
   pointer-events: auto;
-  transition: transform 0.3s var(--spring);
+  transition: transform var(--steady) var(--spring);
 }
 
 /* No arrow at its end, so as much room there as at its start. */
@@ -318,12 +342,12 @@
 
 /* The chips pop up out of their marker. The activity one then hops a few times to be noticed. */
 .building-marker__chip {
-  animation: building-marker-pop 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) backwards;
+  animation: building-marker-pop var(--steady) var(--spring) backwards;
 }
 
 .building-marker__chip--activity {
   animation:
-    building-marker-pop 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) backwards,
+    building-marker-pop var(--steady) var(--spring) backwards,
     building-marker-hop 1.8s ease-in-out 0.6s 3;
 }
 
@@ -355,7 +379,8 @@
 
 @media (prefers-reduced-motion: reduce) {
   .building-marker__chip,
-  .building-marker__chip--activity {
+  .building-marker__chip--activity,
+  .building-marker--active .building-marker__tag::before {
     animation: none;
   }
 }

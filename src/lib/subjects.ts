@@ -8,6 +8,7 @@ import { roofTop } from './buildingGeometry'
 import { BUILDINGS } from './plainBuildings'
 import { SHOTS } from './shots'
 import { SCALE, toWorld } from './space'
+import { TOWER_HEIGHT, TOWER_SPOTS } from './towers'
 
 export type Subject = {
   /** Middle of the building, over all its wings. */
@@ -22,6 +23,8 @@ export type Subject = {
   azimuth?: number
   /** How near its close-up may come, as a share of the usual distance. */
   nearest?: number
+  /** Shown in the middle of the picture, as no panel opens beside it. */
+  alone?: boolean
 }
 
 /** The track and the courts below it. */
@@ -79,7 +82,22 @@ function addedSubject(plot: AddedPlot, building: boolean): Subject {
   }
 }
 
-/** Where a landmark stands, and how big it is. */
+/** Half the side of the ground around a mast that counts as its own, in world units. */
+const MAST_GROUND = 3
+
+function towerSubject({ x, z }: (typeof TOWER_SPOTS)[number]): Subject {
+  const corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([sx, sz]) => new THREE.Vector3(x + sx * MAST_GROUND, 0, z + sz * MAST_GROUND))
+  return {
+    centre: new THREE.Vector3(x, TOWER_HEIGHT / 2, z),
+    reach: MAST_GROUND * 2,
+    nearest: 0.75,
+    roof: new THREE.Vector3(x, TOWER_HEIGHT + 1.4, z),
+    corners,
+    alone: true,
+  }
+}
+
+/** Where a landmark or a tower stands, and how big it is. */
 export function subjectFor(id: string | null): Subject | null {
   if (!id) return null
   // Added in the dashboard, where it can also be moved.
@@ -91,7 +109,8 @@ export function subjectFor(id: string | null): Subject | null {
     if (!known.has(key)) known.set(key, plot ? addedSubject(plot, underConstruction) : plainSubject(at))
     return known.get(key) ?? null
   }
-  if (!known.has(id)) known.set(id, id === 'sport-field' ? sportField() : buildingSubject(id))
+  const tower = TOWER_SPOTS.find(({ placeId }) => placeId === id)
+  if (!known.has(id)) known.set(id, tower ? towerSubject(tower) : id === 'sport-field' ? sportField() : buildingSubject(id))
   return known.get(id) ?? null
 }
 

@@ -1,13 +1,20 @@
 import { IconArrowLeft, IconPlus } from '@tabler/icons-react'
-import { useEffect, useRef, type ReactNode } from 'react'
+import { useLayoutEffect, useRef, type ReactNode } from 'react'
 import './Panel.css'
 import { Reveal } from './Reveal'
+
+/** How far down each list was left, by its test id, to come back to it there. */
+const left = new Map<string, number>()
 
 type PanelProps = {
   title: string
   /** One line under the title. */
   note?: ReactNode
   onBack?: () => void
+  /** What the way back is called, if it does not lead to a list. */
+  backLabel?: string
+  /** Puts the focus on the way back, for a panel that was opened from a button that is out of sight now. */
+  backFocused?: boolean
   /** Beside the title. */
   extra?: ReactNode
   /** Stays in sight at the bottom, however long the panel is. */
@@ -17,16 +24,17 @@ type PanelProps = {
 }
 
 /** What a tab shows beside the map: a list, or what was opened from it. */
-export function Panel({ title, note, onBack, extra, foot, children, testId }: PanelProps) {
+export function Panel({ title, note, onBack, backLabel = 'Back to the list', backFocused, extra, foot, children, testId }: PanelProps) {
   const body = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    body.current?.scrollTo(0, 0)
-  }, [title])
+  const isList = !onBack
+  useLayoutEffect(() => {
+    body.current?.scrollTo(0, isList ? (left.get(testId) ?? 0) : 0)
+  }, [isList, testId, title])
   return (
     <div className={onBack ? 'panel panel--deeper' : 'panel'} data-testid={`${testId}-content`}>
       <header className="panel__top" data-grip>
         {onBack && (
-          <button type="button" className="panel__back" aria-label="Back to the list" data-testid={`${testId}-back-button`} onClick={onBack}>
+          <button type="button" className="panel__back" aria-label={backLabel} autoFocus={backFocused} data-testid={`${testId}-back-button`} onClick={onBack}>
             <IconArrowLeft className="panel__icon" stroke={1.9} aria-hidden="true" />
           </button>
         )}
@@ -38,7 +46,7 @@ export function Panel({ title, note, onBack, extra, foot, children, testId }: Pa
         </div>
         {extra}
       </header>
-      <div ref={body} className="panel__body">
+      <div ref={body} className="panel__body" onScroll={isList ? (event) => left.set(testId, event.currentTarget.scrollTop) : undefined}>
         {children}
       </div>
       {foot && <footer className="panel__foot">{foot}</footer>}
@@ -60,9 +68,9 @@ export function PanelPart({ title, note, children }: { title: string; note?: Rea
 }
 
 /** Adds something. Its cross turns as it is pressed, and `open` turns it into the way out. */
-export function AddButton({ label, open = false, onPress, testId }: { label: string; open?: boolean; onPress: () => void; testId: string }) {
+export function AddButton({ label, open = false, disabled = false, onPress, testId }: { label: string; open?: boolean; disabled?: boolean; onPress: () => void; testId: string }) {
   return (
-    <button type="button" className={open ? 'panel__add panel__add--open' : 'panel__add'} aria-expanded={open} data-testid={testId} onClick={onPress}>
+    <button type="button" className={open ? 'panel__add panel__add--open' : 'panel__add'} aria-expanded={open} disabled={disabled} data-testid={testId} onClick={onPress}>
       <IconPlus className="panel__plus" stroke={2.25} aria-hidden="true" />
       <span key={String(open)} className="panel__swap">
         {open ? 'Cancel' : label}

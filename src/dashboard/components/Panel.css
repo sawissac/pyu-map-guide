@@ -3,7 +3,7 @@
   flex: 1;
   flex-direction: column;
   min-height: 0;
-  animation: panel-return 0.42s var(--settle);
+  animation: panel-return var(--steady) var(--settle);
 }
 
 .panel--deeper {
@@ -48,7 +48,7 @@
   background: none;
   color: var(--ink);
   cursor: pointer;
-  transition: background-color 0.25s;
+  transition: background-color var(--quick);
 }
 
 .panel__back:hover {
@@ -58,7 +58,7 @@
 .panel__icon {
   width: 1.375rem;
   height: 1.375rem;
-  transition: translate 0.35s var(--spring);
+  transition: translate var(--steady) var(--spring);
 }
 
 .panel__back:hover .panel__icon {
@@ -137,6 +137,13 @@
   border-top: 0.0625rem solid var(--mist);
 }
 
+/* What can be done with a list, side by side. */
+.panel__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
 .panel__add {
   display: inline-flex;
   align-items: center;
@@ -154,23 +161,35 @@
   font-weight: 600;
   cursor: pointer;
   transition:
-    background-color 0.25s,
-    transform 0.35s var(--spring);
+    background-color var(--quick),
+    transform var(--steady) var(--spring);
 }
 
 .panel__add:hover {
   background: var(--mist-deep);
 }
 
+.panel__add:disabled {
+  color: var(--ink-soft);
+  cursor: progress;
+}
+
 .panel__add:active {
   transform: scale(0.95);
+}
+
+/* The sign of any other button beside the one that adds. */
+.panel__mark {
+  width: 1.125rem;
+  height: 1.125rem;
+  color: var(--amber);
 }
 
 .panel__plus {
   width: 1.125rem;
   height: 1.125rem;
   color: var(--amber);
-  transition: rotate 0.45s var(--spring);
+  transition: rotate var(--steady) var(--spring);
 }
 
 .panel__add:hover .panel__plus {
@@ -183,7 +202,7 @@
 }
 
 .panel__swap {
-  animation: panel-swap 0.32s var(--settle);
+  animation: panel-swap var(--steady) var(--settle);
 }
 
 @keyframes panel-swap {

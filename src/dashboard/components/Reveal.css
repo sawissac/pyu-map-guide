@@ -1,7 +1,7 @@
 .reveal__word {
   display: inline-block;
   white-space: pre;
-  animation: reveal-rise 0.5s calc(min(var(--turn), 12) * 45ms) var(--settle) backwards;
+  animation: reveal-rise var(--steady) calc(min(var(--turn), 12) * 45ms) var(--settle) backwards;
 }
 
 @keyframes reveal-rise {

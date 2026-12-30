@@ -5,6 +5,8 @@ import { BuildingList } from './components/BuildingList'
 import { Count } from './components/Count'
 import { AddButton, Panel, PanelPart } from './components/Panel'
 import { Picker } from './components/Picker'
+import { Row } from './components/Row'
+import { Awaited, LoadingNote } from './components/Skeleton'
 import { Switch } from './components/Switch'
 import { roomName, type Activity, type Building, type Session } from './lib/campus'
 import { timeText, today } from './lib/times'
@@ -16,13 +18,14 @@ const NEW = 'new'
 
 /** The Activity tab: add an activity, then assign it to the one building it goes on in. */
 export function useActivity(tools: Tools): TabView {
-  const { campus, guard, say, show } = tools
+  const { campus, loading, guard, say, show, phaseOf } = tools
   const [buildingId, setBuildingId] = useState<string | null>(null)
   /** The activity that is open, or `new`. With `start` it is assigned to that building right away. */
   const [open, setOpen] = useState<{ id: string; start: Building | null; turn: number } | null>(null)
   /** The building pressed for the open activity, and the one it is in. */
   const [pressed, setPressed] = useState<{ building: Building } | null>(null)
   const [placeId, setPlaceId] = useState<string | null>(null)
+  const [query, setQuery] = useState('')
   const showing = useShowing('activities', tools)
   const building = campus.buildings.find((b) => b.id === buildingId) ?? null
   const activity = campus.activities.find((a) => a.id === open?.id) ?? null
@@ -61,7 +64,7 @@ export function useActivity(tools: Tools): TabView {
     if (at) show([at])
   }
   const card = (a: Activity, sessions: Session[], i: number) => (
-    <li key={a.id} className="use-activity__card" style={{ '--turn': i } as CSSProperties}>
+    <Row key={a.id} phase={phaseOf(a.id)} className="use-activity__card" style={{ '--turn': i } as CSSProperties}>
       <button
         type="button"
         disabled={showing.isBusy(a)}
@@ -86,7 +89,7 @@ export function useActivity(tools: Tools): TabView {
         <IconChevronRight className="use-activity__arrow" stroke={2} aria-hidden="true" />
       </button>
       <Switch label={`Show ${a.name} to students`} on={showing.isOn(a)} busy={showing.isBusy(a)} onChange={(on) => void showing.turn(a, on, a.name)} data-testid={`activity-panel-shown-switch-${a.id}`} />
-    </li>
+    </Row>
   )
 
   const panel = () => {
@@ -125,17 +128,19 @@ export function useActivity(tools: Tools): TabView {
     // Those that still need a building come first.
     const listed = campus.activities.toSorted((a, b) => Number(a.sessions.length > 0) - Number(b.sessions.length > 0) || a.name.localeCompare(b.name))
     return (
-      <Panel title="Activity" note="Add an activity, then assign it to a building." testId="activity-panel">
-        <AddButton label="New activity" onPress={() => go(NEW)} testId="activity-panel-add-button" />
-        {listed.length > 0 && (
-          <PanelPart title="Activities" note={<Count value={listed.length} />}>
-            <ul className="use-activity__rows" data-testid="activity-panel-list">
-              {listed.map((a, i) => card(a, timesOf(a.sessions), i))}
-            </ul>
+      <Panel title="Activity" note={loading ? <LoadingNote /> : 'Add an activity, then assign it to a building.'} testId="activity-panel">
+        <AddButton label="New activity" disabled={loading} onPress={() => go(NEW)} testId="activity-panel-add-button" />
+        {(loading || listed.length > 0) && (
+          <PanelPart title="Activities" note={loading ? undefined : <Count value={listed.length} />}>
+            <Awaited waiting={loading} kind="card" count={3}>
+              <ul className="use-activity__rows" data-testid="activity-panel-list">
+                {listed.map((a, i) => card(a, timesOf(a.sessions), i))}
+              </ul>
+            </Awaited>
           </PanelPart>
         )}
         <PanelPart title="Buildings">
-          <BuildingList buildings={campus.buildings} onPick={(b) => select(b.id)} noteOf={(b) => (counts.get(b.id) === 1 ? '1 activity' : counts.get(b.id) ? `${counts.get(b.id)} activities` : 'No activities')} />
+          <BuildingList tools={tools} buildings={campus.buildings} query={query} onQuery={setQuery} onPick={(b) => select(b.id)} noteOf={(b) => (counts.get(b.id) === 1 ? '1 activity' : counts.get(b.id) ? `${counts.get(b.id)} activities` : 'No activities')} />
         </PanelPart>
       </Panel>
     )

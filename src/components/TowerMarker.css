@@ -1,3 +1,4 @@
+/* Zero-sized anchor; the tag hangs above it, so its stem touches the mast. */
 .tower-marker {
   display: flex;
   flex-direction: column;
@@ -9,24 +10,113 @@
 }
 
 .tower-marker__tag {
+  position: relative;
   display: flex;
   flex: none;
   align-items: center;
   gap: 0.3125rem;
   width: max-content;
+  margin: 0;
   padding: 0.125rem 0.5rem 0.125rem 0.375rem;
+  border: 0;
   border-radius: 1rem;
   background: var(--marker);
   color: var(--ink);
+  font: inherit;
   font-size: 0.6875rem;
   font-weight: 700;
   line-height: 1.5;
   box-shadow: var(--float);
+  cursor: pointer;
+  pointer-events: auto;
+  transform-origin: bottom;
+  transition:
+    background-color var(--quick),
+    color var(--quick),
+    opacity var(--quick),
+    visibility var(--quick),
+    transform var(--steady) var(--spring);
+}
+
+/* Room for a finger, as the tag itself is small. Not below it, where it would take presses from the mast. */
+.tower-marker__tag::after {
+  content: '';
+  position: absolute;
+  inset: -0.75rem -0.375rem 0;
+}
+
+.tower-marker__tag:focus-visible {
+  outline: 2px solid var(--amber);
+  outline-offset: 2px;
+}
+
+.tower-marker__tag:disabled {
+  cursor: default;
+  pointer-events: none;
+}
+
+.tower-marker--hovered .tower-marker__tag {
+  transform: scale(1.1);
+}
+
+.tower-marker--active .tower-marker__tag {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+/* What is picked breathes, as a building does. */
+.tower-marker--active .tower-marker__tag::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--ink);
+  pointer-events: none;
+  animation: tower-marker-breathe var(--breath) var(--settle) infinite;
+}
+
+@keyframes tower-marker-breathe {
+  from {
+    opacity: 0.45;
+  }
+
+  70%,
+  to {
+    opacity: 0;
+    scale: 1.25 1.9;
+  }
 }
 
 .tower-marker__icon {
+  flex: none;
   width: 0.875rem;
   height: 0.875rem;
+}
+
+.tower-marker__text {
+  display: flex;
+  white-space: nowrap;
+}
+
+/* The rest of the words, once picked. A grid track can grow to the width of its content, which width itself cannot. */
+.tower-marker__more {
+  display: grid;
+  grid-template-columns: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-columns var(--steady) var(--settle),
+    opacity var(--quick);
+}
+
+.tower-marker--active .tower-marker__more {
+  grid-template-columns: 1fr;
+  opacity: 1;
+}
+
+.tower-marker__words {
+  min-width: 0;
+  overflow: hidden;
 }
 
 .tower-marker__stem {
@@ -34,4 +124,33 @@
   width: 0.125rem;
   height: 0.5rem;
   background: var(--marker);
+  transition:
+    height var(--steady) var(--spring),
+    background-color var(--quick),
+    opacity var(--quick),
+    visibility var(--quick);
+}
+
+.tower-marker--active .tower-marker__stem {
+  height: 1.125rem;
+  background: var(--ink);
+}
+
+/* MarkerProjector sets the visibility of the marker itself, so its parts are hidden instead. */
+.tower-marker--hidden .tower-marker__tag,
+.tower-marker--hidden .tower-marker__stem {
+  opacity: 0;
+  visibility: hidden;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tower-marker__tag,
+  .tower-marker__more,
+  .tower-marker__stem {
+    transition: none;
+  }
+
+  .tower-marker--active .tower-marker__tag::before {
+    animation: none;
+  }
 }

@@ -20,7 +20,7 @@
   padding: 0.1875rem;
   border-radius: 0.8125rem;
   background: var(--ink-soft);
-  transition: background-color 0.3s;
+  transition: background-color var(--quick);
 }
 
 .switch--on .switch__track {
@@ -34,8 +34,8 @@
   border-radius: 0.625rem;
   background: var(--paper);
   transition:
-    transform 0.4s var(--spring),
-    width 0.25s var(--settle);
+    transform var(--steady) var(--spring),
+    width var(--steady) var(--settle);
 }
 
 .switch--on .switch__knob {

@@ -13,8 +13,8 @@
   color: var(--ink-soft);
   cursor: pointer;
   transition:
-    background-color 0.25s,
-    color 0.25s;
+    background-color var(--quick),
+    color var(--quick);
 }
 
 .keep-button:hover {
@@ -36,7 +36,7 @@
 }
 
 .keep-button--beating .keep-button__icon {
-  animation: keep-button-beat 0.6s var(--spring);
+  animation: keep-button-beat var(--grand) var(--spring);
 }
 
 @keyframes keep-button-beat {

@@ -8,7 +8,7 @@
   color: var(--ink);
   box-shadow: var(--raise);
   font-family: 'Anuphan Variable', sans-serif;
-  animation: sign-out-dialog-open 0.4s var(--settle);
+  animation: sign-out-dialog-open var(--steady) var(--settle);
 }
 
 @keyframes sign-out-dialog-open {
@@ -63,7 +63,7 @@
   font-size: 0.9375rem;
   font-weight: 640;
   cursor: pointer;
-  transition: background-color 0.25s;
+  transition: background-color var(--quick);
 }
 
 .sign-out-dialog__choice:hover {

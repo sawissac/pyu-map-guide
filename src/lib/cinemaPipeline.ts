@@ -315,13 +315,14 @@ void main() {
 const DUST_FRAGMENT = /* glsl */ `
 uniform sampler2D tDepth;
 uniform vec2 uResolution;
+uniform float uShown;
 varying float vAlpha;
 varying float vDepth;
 void main() {
   if (texture(tDepth, gl_FragCoord.xy / uResolution).r < vDepth) discard;
   float r = length(gl_PointCoord - 0.5) * 2.0;
   float disc = 1.0 - smoothstep(0.72, 1.0, r);
-  gl_FragColor = vec4(vec3(1.0, 0.62, 0.28) * 1.5 * disc * vAlpha, 1.0);
+  gl_FragColor = vec4(vec3(1.0, 0.62, 0.28) * 1.5 * disc * vAlpha * uShown, 1.0);
 }
 `
 
@@ -359,10 +360,10 @@ export type FrameSettings = {
   /** Animation clock, in steps. */
   time: number
   /**
-   * Prints the picture as it is: no dust floating over the set, no haze or sun's rays, and no film grade, so that the
-   * colours of a drawing come through true.
+   * How much the picture is printed as it is, from 0 to 1: no dust floating over the set, no haze or sun's rays, and no
+   * film grade, so that the colours of a drawing come through true.
    */
-  plain: boolean
+  plain: number
 }
 
 /** Renders the set through a simulated tilt lens, haze and film grade. */
@@ -521,6 +522,7 @@ export class CinemaPipeline {
           uNight: clayUniforms.uNight,
           uResolution: s.uResolution,
           uPixels: { value: 1 },
+          uShown: { value: 1 },
         },
         transparent: true,
         depthTest: false,
@@ -599,17 +601,18 @@ export class CinemaPipeline {
     renderer.clear()
     renderer.render(scene, camera)
 
-    this.composePass.uniforms.uAir.value = plain ? 0 : 1
-    this.gradePass.uniforms.uPlain.value = plain ? 1 : 0
-    if (!plain) this.draw(this.hazePass, this.haze)
+    this.composePass.uniforms.uAir.value = 1 - plain
+    this.gradePass.uniforms.uPlain.value = plain
+    if (plain < 1) this.draw(this.hazePass, this.haze)
     this.draw(this.preparePass, this.prepared)
     this.draw(this.bokehPass, this.bokeh)
     this.draw(this.composePass, this.composed)
 
     const autoClear = renderer.autoClear
     renderer.autoClear = false
-    if (!plain) {
+    if (plain < 1) {
       this.drift(time)
+      this.dust.material.uniforms.uShown.value = 1 - plain
       renderer.setRenderTarget(this.composed)
       renderer.render(this.dustScene, camera)
     }

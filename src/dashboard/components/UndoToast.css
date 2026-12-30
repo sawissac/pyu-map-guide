@@ -1,0 +1,109 @@
+.undo-toast {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  box-sizing: border-box;
+  max-width: 100%;
+  padding: 0.375rem 0.375rem 0.375rem 1.125rem;
+  border-radius: 1.625rem;
+  background: var(--ink);
+  color: var(--paper);
+  font-size: 0.875rem;
+  font-weight: 560;
+  line-height: 1.4;
+  box-shadow: var(--raise);
+  pointer-events: auto;
+  animation: undo-toast-open var(--steady) var(--spring);
+}
+
+@keyframes undo-toast-open {
+  from {
+    opacity: 0;
+    transform: translateY(1.25rem) scale(0.92);
+  }
+}
+
+.undo-toast__text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.undo-toast__button {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  margin: 0;
+  padding: 0 1rem 0 0.5rem;
+  border: 0;
+  border-radius: 1.375rem;
+  background: color-mix(in srgb, var(--paper) 14%, transparent);
+  color: inherit;
+  font: inherit;
+  font-weight: 640;
+  cursor: pointer;
+  transition:
+    background-color var(--quick),
+    scale var(--steady) var(--spring);
+}
+
+.undo-toast__button:hover {
+  background: color-mix(in srgb, var(--paper) 24%, transparent);
+}
+
+.undo-toast__button:active {
+  scale: 0.95;
+}
+
+.undo-toast__button:focus-visible {
+  outline: 2px solid var(--amber);
+  outline-offset: 2px;
+}
+
+.undo-toast__clock {
+  display: grid;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+}
+
+.undo-toast__ring {
+  grid-area: 1 / 1;
+  width: 100%;
+  height: 100%;
+  rotate: -90deg;
+}
+
+/* What is left of the time to undo it. */
+.undo-toast__left {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-dasharray: 1 1;
+  animation: undo-toast-run-out var(--time) linear forwards;
+}
+
+/* Its clock is stopped then. */
+.undo-toast:hover .undo-toast__left {
+  animation-play-state: paused;
+}
+
+@keyframes undo-toast-run-out {
+  to {
+    stroke-dashoffset: 1;
+  }
+}
+
+.undo-toast__icon {
+  grid-area: 1 / 1;
+  width: 1rem;
+  height: 1rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .undo-toast__left {
+    animation: none;
+  }
+}

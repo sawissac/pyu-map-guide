@@ -26,9 +26,9 @@
   background: none;
   cursor: pointer;
   transition:
-    background-color 0.25s,
-    border-color 0.25s,
-    scale 0.35s var(--spring);
+    background-color var(--quick),
+    border-color var(--quick),
+    scale var(--steady) var(--spring);
 }
 
 .tick__box:focus-visible {
@@ -62,14 +62,14 @@
   stroke-dasharray: 1 1;
   stroke-dashoffset: 1;
   transition:
-    stroke-dashoffset 0.2s,
+    stroke-dashoffset var(--quick),
     opacity 0s 0.2s;
 }
 
 .tick--on .tick__line {
   opacity: 1;
   stroke-dashoffset: 0;
-  transition: stroke-dashoffset 0.32s 0.08s var(--settle);
+  transition: stroke-dashoffset var(--steady) 0.08s var(--settle);
 }
 
 .tick__text {

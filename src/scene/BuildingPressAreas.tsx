@@ -4,7 +4,8 @@ import { LANDMARKS } from '../data/campus'
 import type { MapPoint } from '../data/types'
 import { useCampusData } from '../lib/campusData'
 import { BUILDINGS } from '../lib/plainBuildings'
-import { DRAG_LIMIT, SCALE, clipToMap, toWorld } from '../lib/space'
+import { SCALE, clipToMap, toWorld } from '../lib/space'
+import { PressArea } from './PressArea'
 
 type BuildingPressAreasProps = {
   onPress: (id: string) => void
@@ -53,23 +54,7 @@ export function BuildingPressAreas({ onPress, onHover }: BuildingPressAreasProps
   useEffect(() => () => disposeOf(added), [added])
   useEffect(() => () => material.dispose(), [material])
 
-  return [...areas, ...added].map((area) => (
-    <mesh
-      key={area.key}
-      visible={false}
-      geometry={area.geometry}
-      material={material}
-      onClick={(event) => {
-        event.stopPropagation()
-        if (event.delta <= DRAG_LIMIT) onPress(area.id)
-      }}
-      onPointerOver={(event) => {
-        event.stopPropagation()
-        onHover(area.id)
-      }}
-      // Keeps the path behind the building from answering too.
-      onPointerMove={(event) => event.stopPropagation()}
-      onPointerOut={() => onHover(null)}
-    />
+  return [...areas, ...added].map(({ key, id, geometry }) => (
+    <PressArea key={key} id={id} geometry={geometry} material={material} onPress={onPress} onHover={onHover} />
   ))
 }

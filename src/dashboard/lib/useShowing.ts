@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { showToStudents, type Showable } from './api'
+import { settle } from './heldDelete'
 import type { Tools } from './tools'
 
 type Row = { id: string; is_active: boolean }
@@ -28,6 +29,7 @@ export function useShowing(table: Showable, { reload, say }: Tools): Showing {
   const save = async (row: Row, on: boolean, name: string) => {
     let saved = false
     try {
+      await settle()
       await showToStudents(table, row.id, on)
       saved = true
       await reload()

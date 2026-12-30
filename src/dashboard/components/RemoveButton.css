@@ -14,7 +14,7 @@
   font-size: 0.9375rem;
   font-weight: 560;
   cursor: pointer;
-  transition: background-color 0.25s;
+  transition: background-color var(--quick);
 }
 
 .remove-button--small {
@@ -36,7 +36,7 @@
 .remove-button__icon {
   width: 1.125rem;
   height: 1.125rem;
-  transition: rotate 0.35s var(--spring);
+  transition: rotate var(--steady) var(--spring);
 }
 
 .remove-button:hover .remove-button__icon {
@@ -50,11 +50,7 @@
   border-radius: 1.25rem;
   background: color-mix(in srgb, var(--alert) 10%, var(--paper));
   color: var(--ink);
-  animation: remove-button-open 0.4s var(--settle);
-}
-
-.remove-button__sheet--shaking {
-  animation: remove-button-shake 0.42s;
+  animation: remove-button-open var(--steady) var(--settle);
 }
 
 @keyframes remove-button-open {
@@ -65,20 +61,6 @@
 
   to {
     clip-path: inset(0 0 0 0 round 1.25rem);
-  }
-}
-
-@keyframes remove-button-shake {
-  25% {
-    transform: translateX(-0.4375rem);
-  }
-
-  50% {
-    transform: translateX(0.3125rem);
-  }
-
-  75% {
-    transform: translateX(-0.1875rem);
   }
 }
 
@@ -105,7 +87,7 @@
   font-size: 0.9375rem;
   font-weight: 600;
   cursor: pointer;
-  transition: background-color 0.25s;
+  transition: background-color var(--quick);
 }
 
 .remove-button__choice:hover {
@@ -124,8 +106,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .remove-button__sheet,
-  .remove-button__sheet--shaking {
+  .remove-button__sheet {
     animation: none;
   }
 

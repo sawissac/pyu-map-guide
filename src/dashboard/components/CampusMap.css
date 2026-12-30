@@ -46,7 +46,7 @@
 
 .campus-map__land {
   fill: var(--land);
-  transition: fill 0.7s;
+  transition: fill var(--grand);
 }
 
 .campus-map__paved {
@@ -104,9 +104,9 @@
   stroke: var(--building-edge);
   stroke-width: 1.5;
   transition:
-    fill 0.35s,
-    stroke 0.35s,
-    stroke-width 0.35s var(--spring);
+    fill var(--quick),
+    stroke var(--quick),
+    stroke-width var(--steady) var(--spring);
 }
 
 .campus-map__building--named {
@@ -131,6 +131,29 @@
   stroke-width: 5;
 }
 
+/* Until the buildings are there, light crosses their shapes from west to east. */
+.campus-map__building--awaited {
+  animation: campus-map-light 2.4s calc(var(--along) * 1s) ease-in-out infinite;
+}
+
+@keyframes campus-map-light {
+  0%,
+  50%,
+  100% {
+    fill: var(--building);
+  }
+
+  25% {
+    fill: color-mix(in srgb, var(--amber) 34%, var(--building));
+  }
+}
+
+.campus-map__building--going {
+  opacity: 0.4;
+  pointer-events: none;
+  transition: opacity var(--steady);
+}
+
 /* Where the building will stand once its spot is saved. */
 .campus-map__building--coming {
   fill: color-mix(in srgb, var(--amber) 42%, transparent);
@@ -149,14 +172,14 @@
   stroke-linejoin: round;
   stroke-dasharray: 0.012 0.012;
   pointer-events: none;
-  animation: campus-map-appear 0.4s;
+  animation: campus-map-appear var(--steady);
 }
 
 .campus-map__line--custom {
   stroke: var(--route);
   stroke-width: 11;
   stroke-dasharray: 1 1;
-  animation: campus-map-draw 0.9s var(--settle);
+  animation: campus-map-draw var(--grand) var(--settle);
 }
 
 @keyframes campus-map-appear {
@@ -227,12 +250,12 @@
   box-shadow: var(--float);
   cursor: pointer;
   /* One after another, like the lights of a town coming on. */
-  animation: campus-map-pop 0.5s calc(var(--turn) * 14ms + 0.1s) var(--spring) backwards;
+  animation: campus-map-pop var(--steady) calc(var(--turn) * 14ms + 0.1s) var(--spring) backwards;
   transition:
-    background-color 0.25s,
-    color 0.25s,
-    opacity 0.25s,
-    transform 0.35s var(--spring);
+    background-color var(--quick),
+    color var(--quick),
+    opacity var(--quick),
+    transform var(--steady) var(--spring);
 }
 
 @keyframes campus-map-pop {
@@ -259,6 +282,15 @@
   opacity: 0.55;
 }
 
+.campus-map__marker--going {
+  pointer-events: none;
+}
+
+.campus-map__marker--going .campus-map__tag {
+  opacity: 0;
+  transform: scale(0.3);
+}
+
 .campus-map__marker--selected .campus-map__tag {
   --rim: var(--ink);
 
@@ -278,8 +310,8 @@
   grid-template-columns: 0fr;
   opacity: 0;
   transition:
-    grid-template-columns 0.36s var(--settle),
-    opacity 0.2s;
+    grid-template-columns var(--steady) var(--settle),
+    opacity var(--quick);
 }
 
 .campus-map__marker:hover .campus-map__label,
@@ -323,7 +355,7 @@
   color: var(--on-amber);
   font-size: 0.6875rem;
   font-weight: 700;
-  animation: campus-map-pop 0.45s var(--spring);
+  animation: campus-map-pop var(--steady) var(--spring);
 }
 
 .campus-map__junction {
@@ -344,11 +376,11 @@
   font-size: 0.625rem;
   font-weight: 700;
   cursor: pointer;
-  animation: campus-map-pop 0.4s var(--spring);
+  animation: campus-map-pop var(--steady) var(--spring);
   transition:
-    background-color 0.25s,
-    color 0.25s,
-    transform 0.35s var(--spring);
+    background-color var(--quick),
+    color var(--quick),
+    transform var(--steady) var(--spring);
 }
 
 .campus-map__junction:hover .campus-map__dot,
@@ -381,7 +413,7 @@
   box-shadow: var(--float);
   translate: 0 -0.875rem;
   rotate: -45deg;
-  animation: campus-map-drop 0.55s var(--spring);
+  animation: campus-map-drop var(--grand) var(--spring);
 }
 
 @keyframes campus-map-drop {
@@ -417,7 +449,7 @@
   background: none;
   color: inherit;
   cursor: pointer;
-  transition: background-color 0.2s;
+  transition: background-color var(--quick);
 }
 
 .campus-map__tool:hover {
@@ -432,7 +464,7 @@
 .campus-map__tool-icon {
   width: 1.25rem;
   height: 1.25rem;
-  transition: transform 0.35s var(--spring);
+  transition: transform var(--steady) var(--spring);
 }
 
 .campus-map__tool:active .campus-map__tool-icon {
@@ -456,6 +488,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .campus-map__building--awaited,
   .campus-map__tag,
   .campus-map__count,
   .campus-map__dot,

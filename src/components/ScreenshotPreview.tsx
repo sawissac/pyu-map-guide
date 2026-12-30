@@ -2,6 +2,7 @@ import { IconDownload, IconShare, IconX } from '@tabler/icons-react'
 import { useEffect, useRef, useState } from 'react'
 import { character } from '../lib/character'
 import { canSharePicture, downloadPicture, makeCard, sharePicture } from '../lib/screenshot'
+import { sinkAway } from '../lib/motion'
 import './ScreenshotPreview.css'
 
 type ScreenshotPreviewProps = {
@@ -12,6 +13,7 @@ type ScreenshotPreviewProps = {
 /** The picture just taken, on a card with a memo, to share or download. The character holds still while it is open. */
 export function ScreenshotPreview({ picture, onClose }: ScreenshotPreviewProps) {
   const dialog = useRef<HTMLDialogElement>(null)
+  const closing = useRef(false)
   const image = useRef<HTMLImageElement>(null)
   const [memo, setMemo] = useState('')
   /** The card as it will be shared. Made as the memo is typed, so it is ready the moment it is asked for. */
@@ -42,7 +44,10 @@ export function ScreenshotPreview({ picture, onClose }: ScreenshotPreviewProps) 
     return () => URL.revokeObjectURL(url)
   }, [file])
 
-  const close = () => {
+  const close = async () => {
+    if (closing.current) return
+    closing.current = true
+    await sinkAway(dialog.current)
     dialog.current?.close()
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
     onClose()
@@ -59,7 +64,7 @@ export function ScreenshotPreview({ picture, onClose }: ScreenshotPreviewProps) 
         // Closes this, and does not also leave.
         event.preventDefault()
         event.stopPropagation()
-        close()
+        void close()
       }}
     >
       <img ref={image} className="screenshot-preview__image" alt="The view of the map just taken, with your memo under it" data-testid="screenshot-preview-image" />
@@ -89,7 +94,7 @@ export function ScreenshotPreview({ picture, onClose }: ScreenshotPreviewProps) 
           <IconDownload aria-hidden />
           Download
         </button>
-        <button type="button" className="screenshot-preview__button" data-testid="screenshot-preview-close-button" onClick={close}>
+        <button type="button" className="screenshot-preview__button" data-testid="screenshot-preview-close-button" onClick={() => void close()}>
           <IconX aria-hidden />
           Close
         </button>

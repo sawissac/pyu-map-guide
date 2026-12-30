@@ -1,6 +1,6 @@
 import { IconFocusCentered, IconMinus, IconPlus } from '@tabler/icons-react'
 import { memo, useCallback, useEffect, useImperativeHandle, useRef, type CSSProperties, type MouseEvent, type PointerEvent, type Ref } from 'react'
-import { CAR_PARKS, COURTS, PONDS, TRACK } from '../../data/campus'
+import { CAR_PARKS, COURTS, LANDMARKS, PONDS, TRACK } from '../../data/campus'
 import { SignIcon } from '../../components/SignIcon'
 import { ROADS, WATERWAYS } from '../../data/roads'
 import type { MapPoint } from '../../data/types'
@@ -20,6 +20,8 @@ const HOME: [west: number, north: number, east: number, south: number] = [240, -
 const path = (points: MapPoint[]) => points.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(' ')
 const STREETS = ROADS.filter((r) => r.kind !== 'path').sort((a, b) => Number(a.kind === 'highway') - Number(b.kind === 'highway'))
 const PATHS = ROADS.filter((r) => r.kind === 'path')
+/** The shapes that the buildings of the database will be tied to. */
+const EXPECTED = new Set(LANDMARKS.flatMap((l) => l.footprints))
 
 /** Everything that never changes. */
 const Ground = memo(function Ground() {
@@ -90,13 +92,17 @@ export type CampusMapProps = {
 }
 
 type Props = CampusMapProps & {
+  /** Whether the buildings are still on their way. Light then crosses the campus. */
+  loading: boolean
+  /** Whether a building is being deleted. Its marker then shrinks away. */
+  isGoing: (id: string) => boolean
   /** How much of the map the panel leaves free, from its left edge and `top` on, in CSS pixels. */
   freeOf: (box: { width: number; height: number }) => { top: number; width: number; height: number }
   ref: Ref<MapHandle>
 }
 
 /** The campus from above, to press buildings and junctions on. */
-export function CampusMap({ buildings, selectedIds, onPressBuilding, onPlace, pin, pinned, junctions, onPressJunction, steps, lines = [], counts, freeOf, ref }: Props) {
+export function CampusMap({ buildings, loading, isGoing, selectedIds, onPressBuilding, onPlace, pin, pinned, junctions, onPressJunction, steps, lines = [], counts, freeOf, ref }: Props) {
   const root = useRef<HTMLDivElement>(null)
   const layer = useRef<HTMLDivElement>(null)
   const view = useRef({ x: 0, y: 0, zoom: 0.5 })
@@ -243,7 +249,7 @@ export function CampusMap({ buildings, selectedIds, onPressBuilding, onPlace, pi
     zoomAt(width / 2, top + height / 2, by, true)
   }
   const classOf = (owner?: Building) =>
-    ['campus-map__building', owner && 'campus-map__building--named', owner && !owner.is_active && 'campus-map__building--off', owner && selectedIds.includes(owner.id) && 'campus-map__building--selected'].filter(Boolean).join(' ')
+    ['campus-map__building', owner && 'campus-map__building--named', owner && !owner.is_active && 'campus-map__building--off', owner && selectedIds.includes(owner.id) && 'campus-map__building--selected', owner && isGoing(owner.id) && 'campus-map__building--going'].filter(Boolean).join(' ')
   const ownerOf = new Map(buildings.flatMap((b) => b.shapes.map((id) => [id, b] as const)))
 
   return (
@@ -261,7 +267,9 @@ export function CampusMap({ buildings, selectedIds, onPressBuilding, onPlace, pi
             <Ground />
             {BUILDINGS.map(({ id, points }) => {
               const owner = ownerOf.get(id)
-              return <polygon key={id} className={classOf(owner)} points={path(points)} onClick={owner && (() => onPressBuilding(owner))} />
+              if (!loading || !EXPECTED.has(id)) return <polygon key={id} className={classOf(owner)} points={path(points)} onClick={owner && (() => onPressBuilding(owner))} />
+              // The light comes from the west.
+              return <polygon key={id} className="campus-map__building campus-map__building--awaited" style={{ '--along': ((points[0][0] - HOME[0]) / (HOME[2] - HOME[0])).toFixed(2) } as CSSProperties} points={path(points)} />
             })}
             {buildings.map((b) => b.plot && <polygon key={b.id} className={classOf(b)} points={path(b.plot.walls)} onClick={() => onPressBuilding(b)} />)}
             {pinned && <polygon key={path(pinned.walls)} className="campus-map__building campus-map__building--coming" points={path(pinned.walls)} />}
@@ -295,7 +303,7 @@ export function CampusMap({ buildings, selectedIds, onPressBuilding, onPlace, pi
             const { id, codes, name, icon, is_active: on } = building
             const letters = lettersFor({ icon, codes: codes.map((c) => c.code) })
             const count = counts?.get(id) ?? 0
-            const className = ['campus-map__marker', selectedIds.includes(id) && 'campus-map__marker--selected', !on && 'campus-map__marker--off', letters.length === 0 && 'campus-map__marker--minor']
+            const className = ['campus-map__marker', selectedIds.includes(id) && 'campus-map__marker--selected', !on && 'campus-map__marker--off', isGoing(id) && 'campus-map__marker--going', letters.length === 0 && 'campus-map__marker--minor']
             return (
               <button
                 key={id}

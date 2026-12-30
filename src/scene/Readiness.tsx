@@ -13,10 +13,16 @@ const OWN_PACE_AFTER = 4000
 /** After this long the map shows in any case. */
 const LONGEST_WAIT = 8000
 
+type ReadinessProps = {
+  /** The first picture is there, though the next ones may still stutter. */
+  onDrawn: () => void
+  onReady: () => void
+}
+
 /** Tells when everything is loaded and the set runs smoothly, so the loading screen can lift. */
-export function Readiness({ onReady }: { onReady: () => void }) {
+export function Readiness({ onDrawn, onReady }: ReadinessProps) {
   const invalidate = useThree((state) => state.invalidate)
-  const progress = useRef({ fonts: false, first: 0, last: 0, gaps: [] as number[], done: false })
+  const progress = useRef({ fonts: false, first: 0, last: 0, gaps: [] as number[], drawn: false, done: false })
 
   useEffect(() => {
     const loaded = () => {
@@ -34,8 +40,12 @@ export function Readiness({ onReady }: { onReady: () => void }) {
     if (p.done) return
     const now = performance.now()
     if (p.first === 0) p.first = now
+    else if (!p.drawn) {
+      p.drawn = true
+      onDrawn()
+    }
     // The first frames build shaders, so they are long and start the count again.
-    else if (p.fonts) p.gaps = [...p.gaps, now - p.last].slice(-STEADY_FRAMES)
+    if (p.last > 0 && p.fonts) p.gaps = [...p.gaps, now - p.last].slice(-STEADY_FRAMES)
     p.last = now
 
     const waited = now - p.first

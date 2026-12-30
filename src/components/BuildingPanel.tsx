@@ -1,9 +1,10 @@
-import { IconBarrierBlock, IconCheck, IconHeart, IconHeartFilled, IconSearch, IconX } from '@tabler/icons-react'
+import { IconBarrierBlock, IconChevronRight, IconHeart, IconHeartFilled, IconSearch, IconX } from '@tabler/icons-react'
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import type { Landmark } from '../data/campus'
 import { answersTo, buildingOfRoom, roomFor, useCampusData } from '../lib/campusData'
 import { useHearts } from '../lib/hearts'
 import { lettersFor } from '../lib/landmarkIcons'
+import { useMorph } from '../lib/motion'
 import { CodeGroup } from './CodeGroup'
 import { SignIcon } from './SignIcon'
 import './BuildingPanel.css'
@@ -17,6 +18,8 @@ const listed = (buildings: Landmark[]) =>
 /** Where the sidebar folds. The same width as in BuildingPanel.css. */
 const narrowQuery = window.matchMedia('(max-width: 720px)')
 
+const stillQuery = window.matchMedia('(prefers-reduced-motion: reduce)')
+
 /** 1.2K rather than 1234, as there is little room under the heart. */
 const short = new Intl.NumberFormat('en', { notation: 'compact' })
 
@@ -24,34 +27,39 @@ type BuildingPanelProps = {
   selectedId: string | null
   /** Called for the picked building too, to let it go. `room` is the one that was searched for, if that is how it was found. */
   onSelect: (id: string, room?: string) => void
+  /** Opens the details of a building, with its floors and rooms. `room` is as in onSelect. */
+  onShowDetails: (id: string, room?: string) => void
   savedIds: readonly string[]
   onToggleSaved: (building: Landmark) => void
   open: boolean
+  /** The details of a building lie over it. */
+  behind: boolean
   onClose: () => void
   /** On a phone, leaves only the picked building, so the map can be seen and pressed. No effect on wider screens. */
   folded: boolean
   onFold: (folded: boolean) => void
-  /** Whether every building code is shown on the map. */
-  showCodes: boolean
-  onShowCodesChange: (show: boolean) => void
 }
 
 /** Sidebar with the list of buildings. Fills the box its parent gives it. */
 export function BuildingPanel({
   selectedId,
   onSelect,
+  onShowDetails,
   savedIds,
   onToggleSaved,
   open,
+  behind,
   onClose,
   folded,
   onFold,
-  showCodes,
-  onShowCodesChange,
 }: BuildingPanelProps) {
+  const panel = useRef<HTMLElement>(null)
   const close = useRef<HTMLButtonElement>(null)
   const list = useRef<HTMLDivElement>(null)
   const selectedItem = useRef<HTMLLIElement>(null)
+  /** What opens under the picked building. */
+  const selectedMore = useRef<HTMLDivElement>(null)
+  const wasOpen = useRef(false)
   const search = useRef<HTMLInputElement>(null)
   const [query, setQuery] = useState('')
 
@@ -83,19 +91,28 @@ export function BuildingPanel({
     if (open) close.current?.focus({ preventScroll: true })
   }, [open])
 
+  // On a phone it is as tall as what is in it.
+  useMorph(panel, open && narrowQuery.matches ? `${folded} ${selectedId}` : null)
+
   // A building picked on the model may be out of sight in the list.
   useEffect(() => {
+    // Rolls there if the list was in view already.
+    const behavior = open && wasOpen.current && !narrowQuery.matches && !stillQuery.matches ? 'smooth' : 'auto'
+    wasOpen.current = open
     if (!open || !list.current || !selectedItem.current) return
     const view = list.current.getBoundingClientRect()
     const item = selectedItem.current.getBoundingClientRect()
-    if (item.top < view.top) list.current.scrollTop -= view.top - item.top + 8
-    else if (item.bottom > view.bottom - 48) list.current.scrollTop += item.bottom - view.bottom + 52
+    // It has only begun to open.
+    const bottom = item.bottom + (selectedMore.current ? selectedMore.current.scrollHeight - selectedMore.current.offsetHeight : 0)
+    if (item.top < view.top) list.current.scrollBy({ top: item.top - view.top - 8, behavior })
+    else if (bottom > view.bottom - 48) list.current.scrollBy({ top: bottom - view.bottom + 52, behavior })
   }, [open, folded, selectedId])
 
-  const panelClass = ['building-panel', open && 'building-panel--open', folded && 'building-panel--folded'].filter(Boolean).join(' ')
+  const panelClass = ['building-panel', open && 'building-panel--open', behind && 'building-panel--behind', folded && 'building-panel--folded'].filter(Boolean).join(' ')
 
   return (
     <aside
+      ref={panel}
       id="building-panel-sheet"
       className={panelClass}
       aria-label="Buildings"
@@ -161,19 +178,6 @@ export function BuildingPanel({
           </button>
         )}
       </div>
-      <label className="building-panel__setting">
-        <input
-          type="checkbox"
-          className="building-panel__checkbox"
-          checked={showCodes}
-          data-testid="building-panel-codes-switch"
-          onChange={(event) => onShowCodesChange(event.target.checked)}
-        />
-        <span className={showCodes ? 'building-panel__box building-panel__box--checked' : 'building-panel__box'} aria-hidden="true">
-          <IconCheck className="building-panel__check" stroke={3} />
-        </span>
-        Show codes on the map
-      </label>
       <div ref={list} id="building-panel-list" className="building-panel__list" data-testid="building-panel-list">
         {found.length === 0 && (
           <p className="building-panel__empty" data-testid="building-panel-empty-message">
@@ -193,6 +197,8 @@ export function BuildingPanel({
                 const detail = letters.length > 0 ? building.detail : [...(building.codes ?? []), building.detail].join(' · ')
                 const room = roomFor(data, building.id, query)
                 const listsRooms = data.details[building.id]?.rooms?.some((floor) => floor.length > 0)
+                /** On the picked building, and on one found by its room. */
+                const detailed = selected || room !== undefined
                 const about = room
                   ? `Room ${room} is here`
                   : building.id === unlisted?.id
@@ -247,6 +253,22 @@ export function BuildingPanel({
                         </span>
                       )}
                     </button>
+                    {/* Shops and stops have no details. */}
+                    {section.id === 'buildings' && (
+                      <div className={detailed ? 'building-panel__more building-panel__more--open' : 'building-panel__more'} inert={!detailed}>
+                        <div ref={selected ? selectedMore : undefined} className="building-panel__more-inner">
+                          <button
+                            type="button"
+                            className="building-panel__details"
+                            data-testid={`building-panel-details-button-${building.id}`}
+                            onClick={() => onShowDetails(building.id, room)}
+                          >
+                            {listsRooms ? 'View floors and rooms' : 'View details'}
+                            <IconChevronRight className="building-panel__details-icon" stroke={2.25} aria-hidden="true" />
+                          </button>
+                        </div>
+                      </div>
+                    )}
                   </li>
                 )
               })}

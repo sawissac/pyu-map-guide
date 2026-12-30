@@ -1,7 +1,7 @@
 .code-stack {
   display: inline-flex;
   flex: none;
-  transition: scale 0.4s var(--spring);
+  transition: scale var(--steady) var(--spring);
 }
 
 .code-stack:hover {

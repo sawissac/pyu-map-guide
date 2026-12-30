@@ -38,7 +38,7 @@
 .title-card__arrow {
   width: 0.6875rem;
   height: 0.6875rem;
-  transition: transform 0.3s var(--settle);
+  transition: transform var(--steady) var(--settle);
 }
 
 .title-card__credit:hover {

@@ -7,9 +7,6 @@ One line per id: `<testid>` — Component / element.
 
 ## App
 - `app-map-credit-link` — App / OpenStreetMap credit link
-- `app-theme-button` — App / light or dark mode
-- `app-help-button` — App / how to use the map, or how to move
-- `app-screenshot-button` — App / take a picture of the view
 - `screenshot-preview-dialog` — ScreenshotPreview / the picture just taken
 - `screenshot-preview-image` — ScreenshotPreview / the card with the picture
 - `screenshot-preview-memo-input` — ScreenshotPreview / memo written under the picture
@@ -26,9 +23,9 @@ One line per id: `<testid>` — Component / element.
 - `building-panel-search-input` — BuildingPanel / search field
 - `building-panel-erase-button` — BuildingPanel / clears the search
 - `building-panel-empty-message` — BuildingPanel / shown when nothing matches
-- `building-panel-codes-switch` — BuildingPanel / checkbox for codes on the map
 - `building-panel-list` — BuildingPanel / list container
 - `building-panel-item-<building id>` — BuildingPanel / building button
+- `building-panel-details-button-<building id>` — BuildingPanel / opens the details of the picked building
 - `building-panel-save-button-<building id>` — BuildingPanel / heart that saves a place
 - `building-panel-works-message-<id>` — BuildingPanel / says that it is under construction
 - `building-panel-heart-count-<building id>` — BuildingPanel / how many visitors gave it a heart
@@ -50,7 +47,22 @@ One line per id: `<testid>` — Component / element.
 - `route-panel-result-content` — RoutePanel / time, distance and steps
 - `route-panel-step-list` — RoutePanel / list of steps
 - `route-panel-clear-button` — RoutePanel / clears the route
-- `route-panel-map-<3d|2d>-button` — RoutePanel / shows the walk on the model or on the 2D map
+
+## MainMenu and MoreMenu
+The buttons that open a sidebar are listed with it.
+- `main-menu-content` — MainMenu / the menu
+- `main-menu-more-button` — MainMenu / opens the rest of the menu
+- `main-menu-more-content` — MainMenu / the rest of the menu
+- `app-character-button` — MoreMenu / puts the ball or bird on the map. MainMenu / leaves again
+- `shot-picker-above-button` — MoreMenu / looks at the model from above
+- `app-screenshot-button` — MoreMenu / take a picture of the view
+- `map-labels-codes-button` — MoreMenu / building codes on or off
+- `app-theme-button` — MoreMenu / dark mode on or off
+- `drag-picker-<rotate|move>-button` — MoreMenu / what dragging does
+- `app-help-button` — MoreMenu / how to use the map, or how to move
+
+## MapSwitch
+- `map-switch-<3d|2d>-button` — MapSwitch / shows the campus as the model or as the 2D map
 
 ## App, 2D map
 - `flat-map-zoom-in-button` — App / brings the flat map nearer
@@ -74,15 +86,13 @@ One line per id: `<testid>` — Component / element.
 
 ## PillGroup and ToolButton
 Ids come from the caller.
-- `shot-picker-<shot id>-button` — App / camera view button
-- `drag-picker-<rotate|move>-button` — App / what dragging does
-- `map-labels-codes-button` — App / building codes on or off
 
 ## StageFallback
 - `stage-boundary-error-message` — StageBoundary / WebGL failure message
 
 ## StageLoading
-- `stage-loading-message` — StageLoading / loading message
+- `stage-loading-content` — StageLoading / the loading screen
+- `stage-loading-message` — StageLoading / what is being waited for
 
 ## RoamControls
 - `roam-controls-content` — RoamControls / root
@@ -95,9 +105,6 @@ Ids come from the caller.
 - `roam-help-rider-ball-button` — RoamHelp / explore as the ball
 - `roam-help-rider-bird-button` — RoamHelp / explore as the bird
 - `roam-help-start-button` — RoamHelp / start exploring
-
-## App (character)
-- `app-character-button` — App / explore button, puts the ball or bird on the map
 
 ## ActivityPanel
 - `activity-panel-content` — ActivityPanel / the sidebar
@@ -112,24 +119,24 @@ Ids come from the caller.
 - `building-marker-activity-button-<id>` — BuildingMarker / the Activity chip over a building
 
 ## BuildingDetails
-- `building-details-content` — BuildingDetails / the pop-up
-- `building-details-close-button` — BuildingDetails / closes it
+- `building-details-content` — BuildingDetails / the sidebar about one building
+- `building-details-back-button` — BuildingDetails / back to the list of buildings
+- `building-details-close-button` — BuildingDetails / closes the sidebar
 - `building-details-elsewhere-message` — BuildingDetails / rooms with its code that are in another building
 - `building-details-works-message` — BuildingDetails / says that it is under construction
-- `building-details-floor-button-<n>` — BuildingDetails / shows floor n
-- `floor-plan-room-list` — FloorPlan / the rooms of the floor
+- `floor-plan-room-list` — FloorPlan / the rooms, floor under floor
 - `floor-plan-room-item-<name>` — FloorPlan / one room
 - `floor-plan-room-input` — FloorPlan / the room number to find
-- `floor-plan-find-button` — FloorPlan / finds that room
+- `floor-plan-erase-button` — FloorPlan / clears the search
 - `floor-plan-result-message` — FloorPlan / what the search came to
 - `building-marker-details-button-<id>` — BuildingMarker / opens the pop-up
 
 ## TowerMarker
-- `tower-marker-item-<id>` — TowerMarker / the tag over one mast
+- `tower-marker-item-<id>` — TowerMarker / the tag over one mast, a button that flies to it
 
 ## Dashboard (dashboard)
 - `dashboard-grip-button` — Dashboard / phones only, makes the panel taller or folds it
-- `dashboard-loading-content` — Dashboard
+- `dashboard-loading-message` — Skeleton / says in a panel that the campus is loading
 - `dashboard-message-button` — Dashboard
 - `dashboard-message-content` — Dashboard
 - `dashboard-sign-out-button` — Dashboard
@@ -165,6 +172,7 @@ Ids come from the caller.
 - `building-editor-active-input` — BuildingEditor
 - `building-editor-construction-input` — BuildingEditor / marks it as under construction
 - `building-editor-activity-button` — BuildingEditor
+- `building-editor-all-codes-button` — BuildingEditor / opens the list of all codes
 - `building-editor-code-add-button` — BuildingEditor
 - `building-editor-code-input` — BuildingEditor
 - `building-editor-code-item-<code>` — BuildingEditor
@@ -195,6 +203,14 @@ Ids come from the caller.
 - `building-list-search-input` — BuildingList
 - `building-list-shown-switch-<slug>` — BuildingList / shows the building to students, or hides it
 
+## CodesPanel (dashboard)
+- `codes-panel-content` — CodesPanel / all codes in the sidebar
+- `codes-panel-back-button` — CodesPanel
+- `codes-panel-search-input` — CodesPanel
+- `codes-panel-empty-message` — CodesPanel / no code matches
+- `codes-panel-list` — CodesPanel
+- `codes-panel-item-<code>` — CodesPanel / one code, opens its building
+
 ## CampusMap (dashboard)
 - `campus-map-building-item-<slug>` — CampusMap
 - `campus-map-content` — CampusMap
@@ -223,9 +239,15 @@ Ids come from the caller.
 - `<testId>-confirm-button` — RemoveButton
 - `<testId>-content` — RemoveButton
 
+## UndoToast (dashboard)
+- `undo-toast-content` — UndoToast / says what was deleted
+- `undo-toast-undo-button` — UndoToast
+
 ## RoomList (dashboard)
 - `room-list-add-button` — RoomList
 - `room-list-cancel-button` — RoomList
+- `room-list-clear-all-…` — RoomList / clears every room of the building; the shared part inside adds its own ending
+- `room-list-clear-floor-…` — RoomList / clears the rooms of the floor in view; the shared part inside adds its own ending
 - `room-list-code-…` — the shared part inside adds its own ending
 - `room-list-edit-button-<id>` — RoomList
 - `room-list-empty-message` — RoomList
@@ -264,6 +286,7 @@ Ids come from the caller.
 
 ## useBuildings (dashboard)
 - `buildings-panel-add-button` — useBuildings
+- `buildings-panel-codes-button` — useBuildings / opens the list of all codes
 - `buildings-panel-…` — the shared part inside adds its own ending
 
 ## useRoutes (dashboard)

@@ -23,6 +23,9 @@ type Pose = {
   lens: Lens
 }
 
+/** The view of the model that the flat map was opened from, and what was asked for then. */
+type Before = { pose: Pose; shotId: ShotId; buildingId: string | null }
+
 type Move = { from: Pose; to: Pose; elapsed: number; duration: number }
 
 /** Area of the set that must stay in frame, in world units: [width, height]. */
@@ -86,7 +89,7 @@ function poseFor(shotId: ShotId, subject: Subject | null, area: RouteArea | null
     // Long buildings need the camera further back, and small ones let it come nearer.
     const room = Math.max(subject.nearest ?? 1, (subject.reach * (portrait ? 1.35 : 2.5)) / w)
     // An upright tablet has only half its width left beside the panel.
-    w *= portrait ? room / (1 - panelShare) : room
+    w *= portrait && !subject.alone ? room / (1 - panelShare) : room
     h *= room
   }
   if (routed && !area) {
@@ -128,7 +131,7 @@ function poseFor(shotId: ShotId, subject: Subject | null, area: RouteArea | null
   }
   if (shotId === 'closeup' && subject) {
     // Keep the building clear of the panel.
-    const aside = Math.min(0.5 * panelShare, portrait ? 0.25 : 0.2)
+    const aside = subject.alone ? 0 : Math.min(0.5 * panelShare, portrait ? 0.25 : 0.2)
     target.copy(subject.centre).addScaledVector(cameraRight(azimuth), aside * distance * halfV * aspect * 2)
     const away = cameraRight(azimuth + 90)
     const halfDepth = Math.max(...subject.corners.map((corner) => Math.abs(corner.clone().sub(subject.centre).dot(away))))
@@ -301,12 +304,13 @@ export function CameraRig({ ref, view, shotId, buildingId, area, dragMode, take,
   /** Picture height of the close-up whose zone shows now. It may still be fading after another is asked for. */
   const zoneSpan = useRef(0)
   const opened = useRef(false)
+  const before = useRef<Before | null>(null)
   /** How the viewer looks around the ball. */
   const look = useRef({ pitch: BEHIND.pitch, distance: BEHIND.distance, swing: 0, side: 0 })
   /** The camera on its way to its place behind the ball. */
   const follow = useRef<(Pose & { age: number }) | null>(null)
   /** What the camera answered last: the request, the size of the window, and whether the set could be seen. */
-  const answered = useRef({ take: -1, shotId, width: 0, height: 0, revealed: false })
+  const answered = useRef({ take: -1, shotId, buildingId, width: 0, height: 0, revealed: false })
   const flat = shotId === 'flat'
   const aspect = size.width / Math.max(1, size.height)
 
@@ -349,22 +353,38 @@ export function CameraRig({ ref, view, shotId, buildingId, area, dragMode, take,
   }, [scene])
 
   useEffect(() => {
-    if (roaming) return
+    if (roaming) {
+      before.current = null
+      return
+    }
     const subject = subjectFor(buildingId)
     const asked = poseFor(shotId, subject, area, size.width, aspect)
     // Until a view is asked for. Not behind the loading screen, which needs the whole set in the picture.
     // The flat map always opens fitted, as it is there to be read as a whole.
-    const goal = take === 0 && revealed && shotId !== 'flat' ? openingPose(asked, aspect) : asked
+    const fitted = take === 0 && revealed && shotId !== 'flat' ? openingPose(asked, aspect) : asked
+    const last = answered.current
+    const sized = last.width === size.width && last.height === size.height
+    if (!sized) before.current = null
+    // Back from the flat map, the model shows as it was left, unless something else was picked meanwhile. A walk may
+    // have changed, so it is framed anew.
+    const left = before.current
+    const back = left && last.shotId === 'flat' && shotId !== 'flat' && shotId !== 'route' && left.shotId === shotId && left.buildingId === buildingId
+    const goal = back ? left.pose : fitted
+    const lastLens = lens.current ?? view.lens
     lens.current = goal.lens
     zone.current =
       shotId === 'closeup' && subject
-        ? { zone: zoneAround(subject.corners), span: spanOf(goal.distance, verticalFov(goal.lens.focalLength, aspect)), distance: goal.distance }
+        ? { zone: zoneAround(subject.corners), span: spanOf(fitted.distance, verticalFov(fitted.lens.focalLength, aspect)), distance: fitted.distance }
         : null
-    const last = answered.current
     // The loading screen lifting counts too, since the opening view is another than the one behind it.
     const called = last.take !== take || last.shotId !== shotId || last.revealed !== revealed
-    const resized = !called && (last.width !== size.width || last.height !== size.height)
-    answered.current = { take, shotId, width: size.width, height: size.height, revealed }
+    const resized = !called && !sized
+    if (shotId === 'flat' && last.shotId !== 'flat' && opened.current) {
+      // Where the camera was going counts, if it was still on its way.
+      const pose = move.current?.to ?? { ...readPose(camera, controls.current?.target ?? view.focus, view.lens), lens: lastLens }
+      before.current = { pose, shotId: last.shotId, buildingId: last.buildingId }
+    }
+    answered.current = { take, shotId, buildingId, width: size.width, height: size.height, revealed }
 
     if (!still && !opened.current && !revealed) {
       // Behind the loading screen, look at the whole set, so that all of it is loaded before anyone sees it.

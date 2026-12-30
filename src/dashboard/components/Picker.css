@@ -29,7 +29,7 @@
   font-size: 1rem;
   text-align: left;
   cursor: pointer;
-  transition: background-color 0.25s;
+  transition: background-color var(--quick);
 }
 
 .picker__button:hover {
@@ -47,7 +47,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  animation: picker-swap 0.32s var(--settle);
+  animation: picker-swap var(--steady) var(--settle);
 }
 
 .picker__value--empty {
@@ -67,7 +67,7 @@
   width: 1.125rem;
   height: 1.125rem;
   color: var(--ink-soft);
-  transition: rotate 0.35s var(--spring);
+  transition: rotate var(--steady) var(--spring);
 }
 
 .picker--open .picker__arrow {
@@ -86,7 +86,7 @@
   background: var(--paper);
   box-shadow: var(--raise);
   /* Out of the button's own shape. */
-  animation: picker-grow 0.38s var(--settle);
+  animation: picker-grow var(--steady) var(--settle);
 }
 
 @keyframes picker-grow {
@@ -173,7 +173,7 @@
   font-size: 0.9375rem;
   text-align: left;
   cursor: pointer;
-  animation: picker-swap 0.3s calc(var(--turn) * 22ms) var(--settle) backwards;
+  animation: picker-swap var(--steady) calc(var(--turn) * var(--stagger)) var(--settle) backwards;
 }
 
 .picker__option:hover,

@@ -52,7 +52,7 @@ const movedTo = (building: Building, sessions: Row[]): Row[] =>
 
 /** An activity: what it is first, and once that is saved, the one building it is in with the times there. */
 export function ActivityEditor({ tools, activity, start, pressed, onPlace, onBack, onSaved }: ActivityEditorProps) {
-  const { campus, reload, onDirty, say } = tools
+  const { campus, reload, onDirty, say, remove } = tools
   const made = useRef(0)
   const [first, setFirst] = useState(() => draftOf(activity))
   const [draft, setDraft] = useState<Draft>(() => (start ? { ...first, sessions: movedTo(start, first.sessions) } : first))
@@ -197,14 +197,12 @@ export function ActivityEditor({ tools, activity, start, pressed, onPlace, onBac
       {activity && (
         <RemoveButton
           label="Delete activity"
-          question={`Delete ${activity.name}${activity.sessions.length > 0 ? ` with its ${some(activity.sessions.length, 'time')}` : ''}? This cannot be undone.`}
+          question={activity.sessions.length > 0 ? `Delete ${activity.name} with its ${some(activity.sessions.length, 'time')}?` : null}
           testId="activity-editor-remove"
-          onRemove={async () => {
-            await deleteActivity(activity.id)
+          onRemove={() => {
             onDirty(false)
             onBack()
-            await reload()
-            say(`${activity.name} is deleted.`)
+            remove({ ids: [activity.id], name: activity.name, commit: () => deleteActivity(activity.id) })
           }}
         />
       )}

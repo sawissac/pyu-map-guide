@@ -17,7 +17,7 @@
   height: 100%;
   object-fit: cover;
   animation:
-    gate-appear 0.9s,
+    gate-appear var(--grand),
     gate-settle 9s var(--settle);
 }
 
@@ -52,7 +52,7 @@
 
 /* Mostly over at once, so it only shows when it takes a while. */
 .gate--brief .gate__panel {
-  animation: gate-appear 0.4s 0.6s backwards;
+  animation: gate-appear var(--steady) 0.6s backwards;
 }
 
 /* In the middle, and still reachable from its top when there is too little room. */

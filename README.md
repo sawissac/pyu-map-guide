@@ -21,13 +21,23 @@ To publish on every push instead, connect the repository in the Cloudflare dashb
 
 ## Exploring and screenshots
 
-The ball button sets out on the map as a football or a macaw: W, A, S, D or the arrows to move, Shift to go faster, Space to jump or fly up, drag to look around. Tablets and phones get a joystick on the left and the buttons on the right. The "?" beside the theme button shows the controls. The camera button takes a square picture of the view with a memo under it, to share or download (`src/lib/screenshot.ts`).
+Explore, under More in the menu, sets out on the map as a football or a macaw: W, A, S, D or the arrows to move, Shift to go faster, Space to jump or fly up, drag to look around. Tablets and phones get a joystick on the left and the buttons on the right. Help, under More, shows the controls. Take a screenshot, there too, takes a square picture of the view with a memo under it, to share or download (`src/lib/screenshot.ts`).
 
 The character is drawn by `src/scene/Character.tsx` and moved by `src/lib/ballPhysics.ts` and `birdPhysics.ts`.
 
-## Directions
+## The 2D map
 
-The directions panel switches between the model and a 2D map. The 2D map is the same desk seen from straight above, north up, with a flat drawing of the campus (`src/lib/paperMap.ts`) on the board in place of the model (`src/scene/Scenery.tsx`). The drawing is in the manner of a phone's street map, with flat building shapes and their names, and its colours for both themes are in `paperMap.ts`. It slides and zooms, but does not turn.
+The 3D and 2D buttons switch between the model and a 2D map, with directions open or without. On a phone they are at the top right. The 2D map is the same desk seen from straight above, north up, with a flat drawing of the campus (`src/lib/paperMap.ts`) on the board over the model. `src/scene/Flattening.tsx` blends one into the other while the camera travels: it writes `view.flatness`, from 0 to 1, which the model (`Scenery.tsx`), the drawing (`PaperMap.tsx`), the labels and the film grade follow. Back in 3D, the camera returns to the view it left, unless another building was picked meanwhile or directions are open. The drawing is in the manner of a phone's street map, with flat building shapes and their names, and its colours for both themes are in `paperMap.ts`. It slides and zooms, but does not turn.
+
+## Motion
+
+Times and curves are tokens in `src/index.css`, beside the colours. Use them in place of numbers:
+
+- `--quick` for colours and fades, `--steady` for moves and changes of size, `--grand` for entrances.
+- `--settle` for things that arrive, `--spring` for things that are pressed or pop up.
+- `--stagger` for the wait between things that come in together, `--breath` for the pulse of what is picked on the map.
+
+With reduced motion the times are 0, so anything timed by them is there at once. A looping animation still has to be turned off by itself. `src/lib/motion.ts` does what CSS cannot: it changes the size of a box from one state to the next, and lets a dialog leave before it closes.
 
 ## Where things are
 
@@ -36,7 +46,7 @@ The directions panel switches between the model and a 2D map. The 2D map is the 
 | `src/data/` | The map itself, in reference-map pixels (north up). The reference map is 2000 x 1509. The model carries on east to x = 2980 and north to y = -320, set in `src/lib/space.ts`. `buildings.ts` and `roads.ts` are traced from the street map, and from OpenStreetMap beyond its edges. Campus buildings are then drawn over with right angles only (`square` in `src/lib/outlines.ts`), except the eight-sided arena (`ARENA_OUTLINE` in `campus.ts`) and the chapel with its four arms (`fourArms`). `campus.ts` holds what the university's own maps add: building names and codes, roof colours, ponds, running track, courts, car parks, the flagpole. |
 | `src/lib/` | Geometry builders, the clay material, lens maths, the film pipeline, camera shots, route finding (`routes.ts`), roofs (`roofGeometry.ts`), the buildings with a model of their own (`photoModels.ts`), theme. |
 | `src/scene/` | React Three Fiber components that make up the set. |
-| `src/components/` | HTML interface: labels over buildings, building sidebar, directions, round buttons, loading screen. Colours are tokens in `src/index.css`, with a dark set beside the light one. Icons are [Tabler Icons](https://tabler.io/icons) (MIT). |
+| `src/components/` | HTML interface: labels over buildings, building sidebar, directions, the menu, loading screen. Colours are tokens in `src/index.css`, with a dark set beside the light one. Icons are [Tabler Icons](https://tabler.io/icons) (MIT). |
 | `.claude/skills/threejs-*` | three.js skills from [cloudai-x/threejs-skills](https://github.com/cloudai-x/threejs-skills) (MIT). |
 
 ## Dashboard
@@ -101,7 +111,7 @@ These buildings are modelled after photographs by Ryomaandres on Wikimedia Commo
 
 ## Cell towers
 
-`src/data/towers.ts` holds the nearest masts found around the campus. None is mapped on the campus itself, so each stands at the edge of the model on the side it is on, tagged with how far away it really is from the chapel. Two come from OpenStreetMap and one from a place listed on Google Maps; check Google's terms before relying on that one.
+`src/data/towers.ts` holds the nearest masts found around the campus. None is mapped on the campus itself, so each stands at the edge of the model on the side it is on, tagged with how far away it really is from the chapel. Pressing a mast or its tag flies the camera to it, and pressing it again goes back. Two come from OpenStreetMap and one from a place listed on Google Maps; check Google's terms before relying on that one.
 
 ## OpenStreetMap
 

@@ -121,4 +121,4 @@ export function mulberry32(seed: number): () => number {
 export const PHONE_WIDTH = 720
 
 /** Room a side panel and the buttons beside it take on the right, in CSS pixels. Matches --sheet-room in App.css. */
-export const PANEL_ROOM = 440
+export const PANEL_ROOM = 460

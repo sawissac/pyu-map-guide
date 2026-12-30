@@ -13,9 +13,9 @@
   transform: translateX(1.75rem) scale(0.985);
   transform-origin: bottom right;
   transition:
-    opacity 0.22s,
-    transform 0.42s var(--settle),
-    visibility 0s 0.42s;
+    opacity var(--quick),
+    transform var(--steady) var(--settle),
+    visibility 0s var(--steady);
 }
 
 .route-panel--open {
@@ -24,8 +24,8 @@
   visibility: visible;
   transform: none;
   transition:
-    opacity 0.22s,
-    transform 0.42s var(--settle),
+    opacity var(--quick),
+    transform var(--steady) var(--settle),
     visibility 0s;
 }
 
@@ -50,7 +50,7 @@
   font-size: 1.125rem;
   font-weight: 400;
   line-height: 1.3;
-  animation: route-panel-swap 0.4s var(--settle);
+  animation: route-panel-swap var(--steady) var(--settle);
 }
 
 .route-panel__close {
@@ -70,7 +70,7 @@
   font-weight: 600;
   white-space: nowrap;
   cursor: pointer;
-  transition: background-color 0.2s;
+  transition: background-color var(--quick);
 }
 
 .route-panel__close:hover {
@@ -81,7 +81,7 @@
   flex: none;
   width: 1.125rem;
   height: 1.125rem;
-  transition: transform 0.4s var(--spring);
+  transition: transform var(--steady) var(--spring);
 }
 
 .route-panel__close:hover .route-panel__close-icon {
@@ -89,54 +89,6 @@
 }
 
 /* A switch between the two maps. */
-.route-panel__maps {
-  display: grid;
-  flex: none;
-  grid-template-columns: 1fr 1fr;
-  gap: 0.125rem;
-  margin: 0 0.625rem 0.5rem;
-  padding: 0.1875rem;
-  border-radius: 1.375rem;
-  background: var(--mist);
-}
-
-.route-panel__map {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.375rem;
-  min-height: 2.25rem;
-  margin: 0;
-  padding: 0 0.75rem;
-  border: 0;
-  border-radius: 1.1875rem;
-  background: none;
-  color: var(--ink);
-  font: inherit;
-  font-size: 0.875rem;
-  font-weight: 600;
-  cursor: pointer;
-  transition:
-    background-color 0.25s,
-    color 0.25s;
-}
-
-.route-panel__map:focus-visible {
-  outline: 2px solid var(--amber);
-  outline-offset: 2px;
-}
-
-.route-panel__map--selected {
-  background: var(--ink);
-  color: var(--paper);
-}
-
-.route-panel__map-icon {
-  flex: none;
-  width: 1.125rem;
-  height: 1.125rem;
-}
-
 .route-panel__ends {
   display: flex;
   flex: none;
@@ -146,7 +98,7 @@
 }
 
 .route-panel__ends--wrong {
-  animation: route-panel-shake 0.42s;
+  animation: route-panel-shake var(--steady);
 }
 
 .route-panel__fields {
@@ -173,8 +125,8 @@
   text-align: left;
   cursor: pointer;
   transition:
-    background-color 0.25s,
-    box-shadow 0.25s;
+    background-color var(--quick),
+    box-shadow var(--quick);
 }
 
 .route-panel__field:hover {
@@ -223,7 +175,7 @@
   line-height: 1.35;
   text-overflow: ellipsis;
   white-space: nowrap;
-  animation: route-panel-swap 0.36s var(--settle);
+  animation: route-panel-swap var(--steady) var(--settle);
 }
 
 .route-panel__value--empty {
@@ -245,8 +197,8 @@
   color: inherit;
   cursor: pointer;
   transition:
-    background-color 0.2s,
-    opacity 0.2s;
+    background-color var(--quick),
+    opacity var(--quick);
 }
 
 .route-panel__swap:hover {
@@ -261,7 +213,7 @@
 .route-panel__swap-icon {
   width: 1.25rem;
   height: 1.25rem;
-  transition: transform 0.4s var(--spring);
+  transition: transform var(--steady) var(--spring);
 }
 
 .route-panel__swap:active .route-panel__swap-icon {
@@ -294,8 +246,8 @@
   min-height: 0;
   opacity: 0;
   transition:
-    grid-template-rows 0.42s var(--settle),
-    opacity 0.25s;
+    grid-template-rows var(--steady) var(--settle),
+    opacity var(--quick);
 }
 
 .route-panel__picker--open {
@@ -362,7 +314,7 @@
   font-size: 1rem;
   white-space: pre;
   pointer-events: none;
-  animation: route-panel-dissolve 0.42s ease-out forwards;
+  animation: route-panel-dissolve var(--steady) ease-out forwards;
 }
 
 .route-panel__erase {
@@ -451,7 +403,7 @@
   font: inherit;
   text-align: left;
   cursor: pointer;
-  transition: background-color 0.2s;
+  transition: background-color var(--quick);
 }
 
 .route-panel__option-button:hover {
@@ -541,7 +493,7 @@
   border-radius: 50%;
   background: var(--route);
   color: #ffffff;
-  animation: route-panel-pop 0.5s var(--spring);
+  animation: route-panel-pop var(--steady) var(--spring);
 }
 
 .route-panel__tick {
@@ -557,7 +509,7 @@
   stroke-linecap: round;
   stroke-linejoin: round;
   stroke-dasharray: 1;
-  animation: route-panel-draw 0.4s 0.3s var(--settle) backwards;
+  animation: route-panel-draw var(--steady) 0.3s var(--settle) backwards;
 }
 
 .route-panel__time {
@@ -576,7 +528,7 @@
 
 .route-panel__digit {
   display: inline-block;
-  animation: route-panel-pop 0.5s var(--spring) backwards;
+  animation: route-panel-pop var(--steady) var(--spring) backwards;
 }
 
 /* For screen readers, which would read the loose digits one by one. */
@@ -627,7 +579,7 @@
   min-height: 2.5rem;
   font-size: 0.9375rem;
   font-weight: 560;
-  animation: route-panel-swap 0.4s var(--settle) backwards;
+  animation: route-panel-swap var(--steady) var(--settle) backwards;
 }
 
 .route-panel__stop {
@@ -682,8 +634,8 @@
   white-space: nowrap;
   cursor: pointer;
   transition:
-    background-color 0.2s,
-    transform 0.25s var(--settle);
+    background-color var(--quick),
+    transform var(--quick) var(--settle);
 }
 
 .route-panel__clear:hover {

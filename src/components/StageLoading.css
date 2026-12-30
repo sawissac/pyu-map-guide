@@ -1,6 +1,6 @@
 /*
- * Everything that must keep moving only uses transform and opacity. Building the model keeps the page's own thread
- * busy, and those two carry on without it.
+ * Everything that must keep moving only uses transforms and opacity. Building the model keeps the page's own thread
+ * busy, and those carry on without it.
  */
 .stage-loading {
   position: absolute;
@@ -10,8 +10,8 @@
   place-items: center;
   background: var(--mist);
   transition:
-    opacity 0.7s ease-out,
-    visibility 0s 0.7s;
+    opacity var(--grand) ease-out,
+    visibility 0s var(--grand);
 }
 
 .stage-loading--done {
@@ -20,202 +20,264 @@
   pointer-events: none;
 }
 
-/* Out of sight, it would go on animating for as long as the map is open. */
-.stage-loading--done .stage-loading__fold,
-.stage-loading--done .stage-loading__pin,
-.stage-loading--done .stage-loading__drop {
-  animation-play-state: paused;
-}
-
 .stage-loading__middle {
   display: grid;
   justify-items: center;
-  gap: 1.75rem;
-  transition: transform 0.7s var(--settle);
+  gap: 2.25rem;
 }
 
-.stage-loading--done .stage-loading__middle {
-  transform: scale(1.18);
-}
-
+/* A width that divides by three, or a gap would show between the folds. */
 .stage-loading__map {
   position: relative;
   display: flex;
-  width: 8.25rem;
-  height: 6rem;
-  perspective: 30rem;
+  width: 27rem;
+  height: 20.25rem;
+  perspective: 60rem;
+  transition: scale var(--grand) var(--settle);
+}
+
+/* The sheet comes closer, and the model is there in its place. */
+.stage-loading--done .stage-loading__map {
+  scale: 1.5;
+}
+
+/* The shadow of the open sheet, which it only casts once it lies flat. */
+.stage-loading__map::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 1.375rem;
+  box-shadow: var(--raise);
+  animation: stage-loading-appear var(--grand) 0.7s backwards;
 }
 
 .stage-loading__fold {
+  position: relative;
   flex: 1 1 0;
   overflow: hidden;
-  background: #9cc56a;
-  animation: stage-loading-fold-left 2.6s cubic-bezier(0.6, 0, 0.3, 1) infinite;
+  background: var(--land);
+  animation: stage-loading-appear var(--steady) backwards;
 }
 
+/* The creases. */
+.stage-loading__fold::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+
+/* First the left side opens, then the right. Both swing a little past flat before they settle. */
 .stage-loading__fold--left {
-  border-radius: 0.625rem 0 0 0.625rem;
+  border-radius: 1.375rem 0 0 1.375rem;
   transform-origin: right;
+  animation: stage-loading-open-left 0.9s 0.2s var(--spring) backwards;
 }
 
-.stage-loading__fold--centre {
-  filter: brightness(0.94);
-  animation: none;
+.stage-loading__fold--left::after {
+  background: linear-gradient(to left, rgb(0 0 0 / 0.16), transparent 22%);
+}
+
+.stage-loading__fold--centre::after {
+  background: linear-gradient(to right, rgb(255 255 255 / 0.08), transparent 14%, transparent 78%, rgb(0 0 0 / 0.16));
 }
 
 .stage-loading__fold--right {
-  border-radius: 0 0.625rem 0.625rem 0;
+  border-radius: 0 1.375rem 1.375rem 0;
   transform-origin: left;
-  animation-name: stage-loading-fold-right;
+  animation: stage-loading-open-right 0.9s 0.4s var(--spring) backwards;
+}
+
+.stage-loading__fold--right::after {
+  background: linear-gradient(to right, rgb(255 255 255 / 0.08), transparent 14%);
 }
 
 .stage-loading__drawing {
+  position: absolute;
+  inset: 0;
   display: block;
   width: 100%;
   height: 100%;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
-.stage-loading__lake {
-  fill: #5fb4d6;
+/*
+ * On a sheet of their own over the ground. They show once the model goes up, and not before the sheet is open. They only
+ * fade: a move would wait for the busy thread and leave them beside their places, to jump there when it is free.
+ */
+.stage-loading__drawing--roofs {
+  opacity: 0;
+  transition: opacity var(--grand) 0.7s;
+}
+
+.stage-loading--building .stage-loading__drawing--roofs {
+  opacity: 1;
+}
+
+.stage-loading__pond {
+  fill: var(--water);
+}
+
+.stage-loading__stream {
+  fill: none;
+  stroke: var(--water);
+}
+
+.stage-loading__paved {
+  fill: var(--street);
+  opacity: 0.55;
+}
+
+.stage-loading__path {
+  fill: none;
+  stroke: var(--street);
+  opacity: 0.6;
 }
 
 .stage-loading__road {
   fill: none;
-  stroke: #ffffff;
-  stroke-width: 7;
+  stroke: var(--street);
 }
 
-.stage-loading__pin {
-  position: absolute;
-  bottom: 2.375rem;
-  left: 50%;
-  width: 2.25rem;
-  height: 2.8125rem;
-  margin-left: -1.125rem;
-  transform-origin: bottom;
-  animation: stage-loading-pin 2.6s infinite;
+.stage-loading__roof {
+  fill: var(--mist-deep);
 }
 
-.stage-loading__pin-shape {
-  display: block;
-  width: 100%;
-  height: 100%;
+/* Out of sight, it would go on for as long as the map is open. */
+.stage-loading--done .stage-loading__step {
+  animation: none;
 }
 
-.stage-loading__pin-body {
-  fill: #1d3a42;
+.stage-loading__words {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  transition: opacity var(--quick);
 }
 
-.stage-loading__pin-eye {
-  fill: #fffaf0;
-}
-
-/* Ring that spreads where the pin lands. */
-.stage-loading__drop {
-  position: absolute;
-  bottom: 1.75rem;
-  left: 50%;
-  width: 3rem;
-  height: 1.25rem;
-  margin-left: -1.5rem;
-  border-radius: 50%;
-  background: rgb(29 58 66 / 0.3);
+.stage-loading--done .stage-loading__words {
   opacity: 0;
-  animation: stage-loading-drop 2.6s ease-out infinite;
 }
 
-.stage-loading__text {
+.stage-loading__name {
   margin: 0;
   color: var(--ink);
   font-family: 'Mitr', 'Anuphan Variable', sans-serif;
-  font-size: 1.125rem;
-  white-space: nowrap;
+  font-size: 1.625rem;
+  font-weight: 400;
+  line-height: 1.3;
 }
 
-@keyframes stage-loading-fold-left {
-  0%,
-  100% {
-    transform: rotateY(74deg);
-  }
-  35%,
-  80% {
-    transform: rotateY(14deg);
-  }
+.stage-loading__text {
+  margin: 0.25rem 0 0;
+  color: var(--ink-soft);
+  font-family: 'Anuphan Variable', system-ui, sans-serif;
+  font-size: 1rem;
+  font-weight: 500;
+  line-height: 1.5;
 }
 
-@keyframes stage-loading-fold-right {
-  0%,
-  100% {
-    transform: rotateY(-74deg);
-  }
-  35%,
-  80% {
-    transform: rotateY(-14deg);
-  }
+.stage-loading__line {
+  display: block;
+  animation: stage-loading-rise var(--steady) var(--settle) backwards;
 }
 
-@keyframes stage-loading-pin {
-  0%,
-  26% {
+.stage-loading__steps {
+  display: flex;
+  gap: 0.375rem;
+  margin-top: 1.125rem;
+}
+
+.stage-loading__step {
+  width: 2rem;
+  height: 0.25rem;
+  border-radius: 0.125rem;
+  background: var(--mist-deep);
+  transition: background-color var(--steady);
+}
+
+.stage-loading__step--done {
+  background: var(--amber);
+}
+
+.stage-loading__step--current {
+  background: var(--amber);
+  animation: stage-loading-glow 1.4s ease-in-out infinite alternate;
+}
+
+@keyframes stage-loading-appear {
+  from {
     opacity: 0;
-    transform: translateY(-3.5rem) scale(1);
-    animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.5);
-  }
-  44% {
-    opacity: 1;
-    transform: translateY(0) scale(1.12, 0.84);
-    animation-timing-function: ease-out;
-  }
-  54% {
-    transform: translateY(-0.5rem) scale(0.96, 1.05);
-    animation-timing-function: ease-in;
-  }
-  62%,
-  84% {
-    opacity: 1;
-    transform: none;
-  }
-  96%,
-  100% {
-    opacity: 0;
-    transform: translateY(-1rem) scale(0.9);
   }
 }
 
-@keyframes stage-loading-drop {
-  0%,
-  43% {
-    opacity: 0;
-    transform: scale(0.2);
+@keyframes stage-loading-open-left {
+  from {
+    transform: rotateY(90deg);
   }
-  46% {
-    opacity: 1;
+}
+
+@keyframes stage-loading-open-right {
+  from {
+    transform: rotateY(-90deg);
   }
-  74%,
-  100% {
+}
+
+@keyframes stage-loading-rise {
+  from {
     opacity: 0;
-    transform: scale(1.5);
+    translate: 0 0.5rem;
+  }
+}
+
+@keyframes stage-loading-glow {
+  from {
+    opacity: 0.35;
+  }
+}
+
+@media (max-width: 720px) {
+  .stage-loading__middle {
+    gap: 1.75rem;
+  }
+
+  .stage-loading__map {
+    width: 18rem;
+    height: 13.5rem;
+  }
+
+  .stage-loading__name {
+    font-size: 1.375rem;
+  }
+}
+
+/* A phone on its side. */
+@media (max-height: 460px) {
+  .stage-loading__middle {
+    gap: 1rem;
+  }
+
+  .stage-loading__map {
+    width: 15rem;
+    height: 11.25rem;
+  }
+
+  .stage-loading__steps {
+    margin-top: 0.625rem;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .stage-loading,
-  .stage-loading__middle {
-    transition: none;
-  }
-
+  .stage-loading__map::before,
   .stage-loading__fold,
+  .stage-loading__fold--left,
   .stage-loading__fold--right,
-  .stage-loading__pin,
-  .stage-loading__drop {
+  .stage-loading__line,
+  .stage-loading__step--current {
     animation: none;
   }
 
-  .stage-loading__fold--left {
-    transform: rotateY(14deg);
-  }
-
-  .stage-loading__fold--right {
-    transform: rotateY(-14deg);
+  .stage-loading__drawing--roofs {
+    transition: none;
   }
 }

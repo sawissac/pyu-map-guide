@@ -39,10 +39,10 @@
   border-radius: 1.25rem;
   background: var(--mist);
   color: var(--ink);
-  animation: building-editor-pop 0.45s var(--spring);
+  animation: building-editor-pop var(--steady) var(--spring);
   transition:
-    background-color 0.3s,
-    color 0.3s;
+    background-color var(--quick),
+    color var(--quick);
 }
 
 .building-editor__chip--main {
@@ -101,23 +101,16 @@
 .building-editor__cross {
   width: 0.9375rem;
   height: 0.9375rem;
-  transition: rotate 0.35s var(--spring);
+  transition: rotate var(--steady) var(--spring);
 }
 
 .building-editor__off:hover .building-editor__cross {
   rotate: 90deg;
 }
 
-.building-editor__line {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  gap: 0.5rem;
-}
-
-/* In line with the field, which has its name above it. */
 .building-editor__small {
   height: 2.75rem;
-  margin: 1.5rem 0 0;
+  margin: 0;
   padding: 0 1.125rem;
   border: 0;
   border-radius: 0.875rem;
@@ -127,7 +120,7 @@
   font-size: 0.9375rem;
   font-weight: 600;
   cursor: pointer;
-  transition: opacity 0.25s;
+  transition: opacity var(--quick);
 }
 
 .building-editor__small:disabled {
@@ -164,8 +157,8 @@
   line-height: 1;
   cursor: pointer;
   transition:
-    background-color 0.25s,
-    transform 0.35s var(--spring);
+    background-color var(--quick),
+    transform var(--steady) var(--spring);
 }
 
 .building-editor__step:hover {
@@ -211,7 +204,7 @@
   font-size: 0.9375rem;
   font-weight: 560;
   cursor: pointer;
-  transition: background-color 0.25s;
+  transition: background-color var(--quick);
 }
 
 .building-editor__link:hover {
@@ -223,7 +216,7 @@
   width: 1.125rem;
   height: 1.125rem;
   color: var(--ink-soft);
-  transition: translate 0.35s var(--spring);
+  transition: translate var(--steady) var(--spring);
 }
 
 .building-editor__link:hover .building-editor__icon--leading {
@@ -249,7 +242,7 @@
 
 .building-editor__hint--problem {
   color: var(--alert);
-  animation: building-editor-shake 0.42s;
+  animation: building-editor-shake var(--steady);
 }
 
 @keyframes building-editor-shake {

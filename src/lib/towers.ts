@@ -30,13 +30,18 @@ function onBoard([x, y]: MapPoint): MapPoint {
   return [fromX + (x - fromX) * t, fromY + (y - fromY) * t]
 }
 
-/** Each tower with where its mast stands on the model, and how far off it really is from the chapel. */
+/**
+ * Each tower with where its mast stands on the model, and how far off it really is from the chapel. `placeId` is what it
+ * goes by among everything on the map that can be pressed.
+ */
 export const TOWER_SPOTS = TOWERS.map((tower) => {
   const real = fromLatLon(tower.lat, tower.lon)
   const [x, z] = toWorld(onBoard(real))
   const metres = Math.hypot(real[0] - CHAPEL.centre[0], real[1] - CHAPEL.centre[1]) / PER_METRE
-  return { ...tower, x, z, distance: `${(metres / 1000).toFixed(1)} km` }
+  return { ...tower, placeId: `tower-${tower.id}`, x, z, distance: `${(metres / 1000).toFixed(1)} km` }
 })
+
+export const isTower = (placeId: string | null) => TOWER_SPOTS.some((tower) => tower.placeId === placeId)
 
 const RED = '#c4533c'
 const WHITE = '#eee9dd'

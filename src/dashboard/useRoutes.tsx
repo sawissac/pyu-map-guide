@@ -5,7 +5,9 @@ import { Count } from './components/Count'
 import { Field } from './components/Field'
 import { AddButton, Panel, PanelPart } from './components/Panel'
 import { RemoveButton } from './components/RemoveButton'
+import { Row } from './components/Row'
 import { SaveButton } from './components/SaveButton'
+import { Awaited, LoadingNote } from './components/Skeleton'
 import { Switch } from './components/Switch'
 import { Tick } from './components/Tick'
 import { deleteRoute, saveRoute, type RouteDraft } from './lib/api'
@@ -31,7 +33,7 @@ function walk(from: Place | null, to: Place | null, stops: Place[] = []): Route 
 
 /** The Routes tab: press the start and the end on the map, then the points to walk past. */
 export function useRoutes(tools: Tools): TabView {
-  const { campus, reload, guard, onDirty, say, show } = tools
+  const { campus, loading, reload, guard, onDirty, say, show, remove, phaseOf } = tools
   const [draft, setDraft] = useState<RouteDraft | null>(null)
   const [first, setFirst] = useState<RouteDraft>(EMPTY)
   const { state, problem, fault, run, fail, clear } = useSaving()
@@ -210,50 +212,51 @@ export function useRoutes(tools: Tools): TabView {
         {draft.id && (
           <RemoveButton
             label="Delete route"
-            question={`Delete the special route from ${from?.label ?? '?'} to ${to?.label ?? '?'}? Students then get the usual one.`}
             testId="route-editor-remove"
-            onRemove={async () => {
-              await deleteRoute(draft.id!)
+            onRemove={() => {
+              const id = draft.id!
+              onDirty(false)
               discard()
-              await reload()
-              say('The route is deleted.')
+              remove({ ids: [id], name: `The route from ${from?.label ?? '?'} to ${to?.label ?? '?'}`, commit: () => deleteRoute(id) })
             }}
           />
         )}
       </Panel>
     ) : (
-      <Panel title="Special routes" note="Press a start and an end on the map. Pairs without a special route use the shortest way." testId="routes-panel">
-        <AddButton label="Add a route" onPress={() => open(EMPTY)} testId="routes-panel-add-button" />
-        {campus.routes.length === 0 ? (
-          <p className="use-routes__empty" data-testid="routes-panel-empty-message">
-            No special routes yet, so students always get the shortest way.
-          </p>
-        ) : (
-          <ul className="use-routes__rows" data-testid="routes-panel-list">
-            {campus.routes.map((route, i) => {
-              const [a, b] = [placeIn(campus, route.from_point_id), placeIn(campus, route.to_point_id)]
-              return (
-                <li key={route.id} className="use-routes__row" style={{ '--turn': Math.min(i, 12) } as CSSProperties}>
-                  <button type="button" disabled={showing.isBusy(route)} className={showing.isOn(route) ? 'use-routes__open' : 'use-routes__open use-routes__open--off'} data-testid={`routes-panel-item-${route.id}`} onClick={() => open(draftOf(route))}>
-                    <span className="use-routes__pair">
-                      {a?.label ?? '?'}
-                      {route.both_ways ? <IconArrowsExchange className="use-routes__icon" stroke={2} aria-label="and back to" /> : <IconArrowDown className="use-routes__icon use-routes__icon--onward" stroke={2} aria-label="to" />}
-                      {b?.label ?? '?'}
-                    </span>
-                    <span className="use-routes__via">{showing.isOn(route) ? `Past ${route.stops.flatMap((id) => placeIn(campus, id)?.label ?? []).join(', ')}` : 'Hidden from students'}</span>
-                  </button>
-                  <Switch
-                    label={`Show the route from ${a?.label ?? '?'} to ${b?.label ?? '?'} to students`}
-                    on={showing.isOn(route)}
-                    busy={showing.isBusy(route)}
-                    onChange={(on) => void showing.turn(route, on, `the route from ${a?.label ?? '?'} to ${b?.label ?? '?'}`)}
-                    data-testid={`routes-panel-shown-switch-${route.id}`}
-                  />
-                </li>
-              )
-            })}
-          </ul>
-        )}
+      <Panel title="Special routes" note={loading ? <LoadingNote /> : 'Press a start and an end on the map. Pairs without a special route use the shortest way.'} testId="routes-panel">
+        <AddButton label="Add a route" disabled={loading} onPress={() => open(EMPTY)} testId="routes-panel-add-button" />
+        <Awaited waiting={loading} kind="route" count={3}>
+          {campus.routes.length === 0 ? (
+            <p className="use-routes__empty" data-testid="routes-panel-empty-message">
+              No special routes yet, so students always get the shortest way.
+            </p>
+          ) : (
+            <ul className="use-routes__rows" data-testid="routes-panel-list">
+              {campus.routes.map((route, i) => {
+                const [a, b] = [placeIn(campus, route.from_point_id), placeIn(campus, route.to_point_id)]
+                return (
+                  <Row key={route.id} phase={phaseOf(route.id)} className="use-routes__row" style={{ '--turn': Math.min(i, 12) } as CSSProperties}>
+                    <button type="button" disabled={showing.isBusy(route)} className={showing.isOn(route) ? 'use-routes__open' : 'use-routes__open use-routes__open--off'} data-testid={`routes-panel-item-${route.id}`} onClick={() => open(draftOf(route))}>
+                      <span className="use-routes__pair">
+                        {a?.label ?? '?'}
+                        {route.both_ways ? <IconArrowsExchange className="use-routes__icon" stroke={2} aria-label="and back to" /> : <IconArrowDown className="use-routes__icon use-routes__icon--onward" stroke={2} aria-label="to" />}
+                        {b?.label ?? '?'}
+                      </span>
+                      <span className="use-routes__via">{showing.isOn(route) ? `Past ${route.stops.flatMap((id) => placeIn(campus, id)?.label ?? []).join(', ')}` : 'Hidden from students'}</span>
+                    </button>
+                    <Switch
+                      label={`Show the route from ${a?.label ?? '?'} to ${b?.label ?? '?'} to students`}
+                      on={showing.isOn(route)}
+                      busy={showing.isBusy(route)}
+                      onChange={(on) => void showing.turn(route, on, `the route from ${a?.label ?? '?'} to ${b?.label ?? '?'}`)}
+                      data-testid={`routes-panel-shown-switch-${route.id}`}
+                    />
+                  </Row>
+                )
+              })}
+            </ul>
+          )}
+        </Awaited>
       </Panel>
     ),
   }

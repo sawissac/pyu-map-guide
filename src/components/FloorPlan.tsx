@@ -1,5 +1,5 @@
-import { IconSearch } from '@tabler/icons-react'
-import { useRef, useState, type CSSProperties, type FormEvent } from 'react'
+import { IconSearch, IconX } from '@tabler/icons-react'
+import { useRef, useState, type Ref } from 'react'
 import './FloorPlan.css'
 
 type FloorPlanProps = {
@@ -7,103 +7,106 @@ type FloorPlanProps = {
   floors: string[][]
   /** What rooms are for, by name. */
   uses?: Record<string, string>
-  /** The floor being looked at. */
-  floor: number
-  /** A room on that floor that was already searched for. */
+  /** A room that was already searched for. It is marked. */
   wanted?: string
-  /** Asked for when the room searched for is on another floor. */
-  onFloorChange: (floor: number) => void
+  /** Gets hold of that room, to bring it into view. */
+  wantedRef: Ref<HTMLLIElement>
 }
 
 /** A room name or what was typed for one, without spaces, apostrophes or capitals. */
 const plain = (text: string) => text.replace(/[\s'’]+/g, '').toLowerCase()
 
-/** Puts room names in a sentence: A, B and C. */
-const LISTED = new Intl.ListFormat('en')
+/** The most letters in a room name that fit a tile of the usual width. */
+const SHORT_NAME = 6
 
-/** The rooms of one floor. A room is found by typing its number or what it is for, on whichever floor it is. */
-export function FloorPlan({ floors, uses = {}, floor, wanted: first, onFloorChange }: FloorPlanProps) {
-  const list = useRef<HTMLUListElement>(null)
+/** The rooms of a building, floor under floor. Typing a number, or what a room is for, leaves only the rooms that fit. */
+export function FloorPlan({ floors, uses = {}, wanted, wantedRef }: FloorPlanProps) {
+  const search = useRef<HTMLInputElement>(null)
   const [query, setQuery] = useState('')
-  /** What the last search came to: the rooms that fit and their floor, or no floor when there are none. */
-  const [result, setResult] = useState<{ wanted: string; rooms: string[]; floor: number | null } | null>(
-    first && floors[floor]?.includes(first) ? { wanted: first, rooms: [first], floor } : null,
-  )
 
-  const rooms = floors[floor] ?? []
-  const found = result?.floor === floor ? result.rooms : []
+  const words = plain(query)
+  const fits = (room: string) => plain(room).includes(words) || plain(uses[room] ?? '').includes(words)
+  const listed = floors
+    .map((rooms, i) => ({ number: i + 1, rooms: words ? rooms.filter(fits) : rooms }))
+    // A floor nothing is known of yet still says so, but not among what a search came to.
+    .filter(({ rooms }) => !words || rooms.length > 0)
+  const count = listed.reduce((sum, { rooms }) => sum + rooms.length, 0)
 
-  const find = (event: FormEvent) => {
-    event.preventDefault()
-    const wanted = plain(query)
-    if (!wanted) return
-    // The letters in front of a number may be left off: 101 finds PC101, and any other 101 in a building with two codes.
-    const byNumber = (room: string) => plain(room) === wanted || plain(room).replace(/^[a-z]+/, '') === wanted
-    // Part of a name will do, once there is enough of it to mean something.
-    const byName = (room: string) => wanted.length > 2 && plain(uses[room] ?? '').includes(wanted)
-    const is = floors.flat().some(byNumber) ? byNumber : byName
-    // Where it fits on more than one floor, the floor in view wins.
-    const on = rooms.some(is) ? floor : floors.findIndex((onThat) => onThat.some(is))
-    if (on < 0) return setResult({ wanted: query.trim(), rooms: [], floor: null })
-    const i = floors[on].findIndex(is)
-    setResult({ wanted: query.trim(), rooms: floors[on].filter(is), floor: on })
-    onFloorChange(on)
-    // Puts a phone's keyboard away, off the rooms.
-    ;(document.activeElement as HTMLElement | null)?.blur()
-    // Another floor's rooms are not there to scroll to until they have been drawn.
-    requestAnimationFrame(() => list.current?.children[i]?.scrollIntoView({ block: 'nearest' }))
+  const clear = () => {
+    setQuery('')
+    search.current?.focus({ preventScroll: true })
   }
 
   return (
     <div className="floor-plan">
-      <form className="floor-plan__finder" role="search" onSubmit={find}>
+      <div className="floor-plan__finder">
+        <IconSearch className="floor-plan__icon" stroke={2} aria-hidden="true" />
         <input
+          ref={search}
           className="floor-plan__input"
           type="text"
-          autoCapitalize="characters"
           enterKeyHint="search"
           autoComplete="off"
-          aria-label="Room number or name"
-          placeholder="Room number or name"
+          spellCheck={false}
+          aria-label="Find a room by number or name"
+          placeholder="Find a room"
           value={query}
           data-testid="floor-plan-room-input"
           onChange={(event) => setQuery(event.target.value)}
+          onKeyDown={(event) => {
+            // Puts a phone's keyboard away, off the rooms.
+            if (event.key === 'Enter') event.currentTarget.blur()
+            // The first press of Escape clears the words, the next leaves the building.
+            if (event.key === 'Escape' && query) {
+              event.stopPropagation()
+              setQuery('')
+            }
+          }}
         />
-        <button type="submit" className="floor-plan__button" data-testid="floor-plan-find-button">
-          <IconSearch className="floor-plan__icon" stroke={2.25} aria-hidden="true" />
-          Find
-        </button>
-      </form>
+        {query && (
+          <button type="button" className="floor-plan__erase" aria-label="Clear search" data-testid="floor-plan-erase-button" onClick={clear}>
+            <IconX className="floor-plan__erase-icon" stroke={2} aria-hidden="true" />
+          </button>
+        )}
+      </div>
 
       {/* Stays on the page when empty, so that a screen reader hears what arrives in it. */}
-      <p
-        className={result?.floor === null ? 'floor-plan__result floor-plan__result--missing' : 'floor-plan__result'}
-        role="status"
-        data-testid="floor-plan-result-message"
-      >
-        {result && (result.floor === null
-          ? `Nothing found for “${result.wanted}”.`
-          : `${LISTED.format(result.rooms)} ${result.rooms.length > 1 ? 'are' : 'is'} on floor ${result.floor + 1}.`)}
+      <p className="floor-plan__result" role="status" data-testid="floor-plan-result-message">
+        {words && (count === 0 ? `No room matches “${query.trim()}”.` : `${count} ${count === 1 ? 'room' : 'rooms'} found`)}
       </p>
 
-      <section className="floor-plan__floor" aria-label={`Floor ${floor + 1}`}>
-        <h3 className="floor-plan__title">
-          Floor {floor + 1} · {rooms.length} {rooms.length === 1 ? 'room' : 'rooms'}
-        </h3>
-        <ul ref={list} className="floor-plan__rooms" data-testid="floor-plan-room-list">
-          {rooms.map((room, order) => (
-            <li
-              key={room}
-              className={found.includes(room) ? 'floor-plan__room floor-plan__room--found' : 'floor-plan__room'}
-              style={{ '--order': order } as CSSProperties}
-              data-testid={`floor-plan-room-item-${room}`}
-            >
-              <span className="floor-plan__number">{room}</span>
-              <span className={uses[room] ? 'floor-plan__use' : 'floor-plan__use floor-plan__use--unnamed'}>{uses[room] ?? 'Room'}</span>
-            </li>
-          ))}
-        </ul>
-      </section>
+      <div className="floor-plan__floors" data-testid="floor-plan-room-list">
+        {listed.map(({ number, rooms }) => (
+          <section key={number} className="floor-plan__floor" aria-labelledby={`floor-plan-floor-${number}`}>
+            <h3 id={`floor-plan-floor-${number}`} className="floor-plan__title">
+              Floor {number}
+            </h3>
+            {rooms.length > 0 ? (
+              <ul className="floor-plan__rooms">
+                {rooms.map((room) => (
+                  <li
+                    key={room}
+                    ref={room === wanted ? wantedRef : undefined}
+                    className={[
+                      'floor-plan__room',
+                      (uses[room] || room.length > SHORT_NAME) && 'floor-plan__room--described',
+                      room === wanted && 'floor-plan__room--found',
+                    ]
+                      .filter(Boolean)
+                      .join(' ')}
+                    data-testid={`floor-plan-room-item-${room}`}
+                  >
+                    <span className="floor-plan__number">{room}</span>
+                    {uses[room] && <span className="floor-plan__use">{uses[room]}</span>}
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="floor-plan__empty">Rooms are not added yet.</p>
+            )}
+          </section>
+        ))}
+      </div>
     </div>
   )
 }

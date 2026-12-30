@@ -1,23 +1,4 @@
-import {
-  IconArrowsMove,
-  IconBallFootball,
-  IconBuildings,
-  IconCalendarEvent,
-  IconCamera,
-  IconHelp,
-  IconMap2,
-  IconMinus,
-  IconMoon,
-  IconPlus,
-  IconRotateClockwise,
-  IconRoute,
-  IconStackFront,
-  IconSun,
-  IconTag,
-  IconX,
-  IconZoomIn,
-  type TablerIcon,
-} from '@tabler/icons-react'
+import { IconBuildings, IconCalendarEvent, IconDoorExit, IconMap2, IconMinus, IconPlus, IconRoute } from '@tabler/icons-react'
 import { invalidate } from '@react-three/fiber'
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import type { Rider } from './lib/character'
@@ -29,16 +10,18 @@ import { TitleCard } from './components/TitleCard'
 import { BuildingMarker } from './components/BuildingMarker'
 import { BuildingPanel } from './components/BuildingPanel'
 import { FpsCounter } from './components/FpsCounter'
-import { PillGroup } from './components/PillGroup'
+import { MainMenu, type MainMenuItem } from './components/MainMenu'
+import { MoreMenu } from './components/MoreMenu'
 import { PointMarker } from './components/PointMarker'
 import { RoamControls } from './components/RoamControls'
 import { RoamHelp } from './components/RoamHelp'
 import { ScreenshotPreview } from './components/ScreenshotPreview'
 import { askForPicture } from './lib/screenshot'
-import { TOWER_SPOTS } from './lib/towers'
-import { RoutePanel, type MapType, type RouteEnd } from './components/RoutePanel'
+import { isTower, TOWER_SPOTS } from './lib/towers'
+import { MapSwitch, type MapType } from './components/MapSwitch'
+import { RoutePanel, type RouteEnd } from './components/RoutePanel'
 import { StageBoundary } from './components/StageFallback'
-import { StageLoading } from './components/StageLoading'
+import { StageLoading, type LoadingStep } from './components/StageLoading'
 import { StopMarker } from './components/StopMarker'
 import { Toast, type ToastMessage } from './components/Toast'
 import { ToolButton } from './components/ToolButton'
@@ -49,34 +32,15 @@ import type { MarkerNodes } from './lib/markerNodes'
 import { JUNCTIONS, junctionsAlong } from './lib/routes'
 import { toggleSaved, useSavedPlaces } from './lib/savedPlaces'
 import { mapUnder, useDragThrough } from './lib/dragThrough'
-import { SHOTS, type DragMode, type ShotId } from './lib/shots'
+import type { DragMode, ShotId } from './lib/shots'
 import type { CameraHandle } from './scene/view'
 import { setTheme, useTheme } from './lib/theme'
 
-const CampusStage = lazy(() => import('./scene/CampusStage'))
+const loadStage = () => import('./scene/CampusStage')
+const CampusStage = lazy(loadStage)
 
 /** How much one press of a zoom button brings the flat map nearer. */
 const ZOOM_STEP = 1.5
-
-/** Building shown when Close-up is asked for before any has been picked. */
-const CLOSE_UP_DEFAULT = 'pc'
-
-const SHOT_ICONS: Partial<Record<ShotId, TablerIcon>> = {
-  campus: IconMap2,
-  closeup: IconZoomIn,
-  above: IconStackFront,
-}
-
-/** Shots people can pick by hand. The route has its own, which comes with it. */
-const VIEWS = SHOTS.flatMap(({ id, label }) => {
-  const icon = SHOT_ICONS[id]
-  return icon ? [{ id, label, icon }] : []
-})
-
-const DRAG_MODES: { id: DragMode; label: string; icon: TablerIcon }[] = [
-  { id: 'rotate', label: 'Rotate', icon: IconRotateClockwise },
-  { id: 'move', label: 'Move', icon: IconArrowsMove },
-]
 
 /** Below this the sidebar comes up over the model, so it folds once a building is picked. */
 const narrowQuery = window.matchMedia('(max-width: 720px)')
@@ -89,12 +53,6 @@ const roomyQuery = window.matchMedia('(min-width: 1080px) and (orientation: land
 
 /** Whether the map can be shown clear of the open route panel: beside it, or on a phone above it. */
 const hasRoom = () => roomyQuery.matches || narrowQuery.matches
-function subscribeToWidth(onChange: () => void) {
-  narrowQuery.addEventListener('change', onChange)
-  return () => narrowQuery.removeEventListener('change', onChange)
-}
-const isNarrow = () => narrowQuery.matches
-
 const motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)')
 
 function subscribeToMotion(onChange: () => void) {
@@ -108,7 +66,9 @@ let messages = 0
 
 export default function App() {
   const [ready, setReady] = useState(false)
+  const [loadingStep, setLoadingStep] = useState<LoadingStep>(0)
   const [shotId, setShotId] = useState<ShotId>('campus')
+  /** What the camera was last sent to: a building, or a tower. */
   const [buildingId, setBuildingId] = useState<string | null>(null)
   const [hoveredId, setHoveredId] = useState<string | null>(null)
   const [dragMode, setDragMode] = useState<DragMode>('move')
@@ -121,19 +81,21 @@ export default function App() {
   const [picture, setPicture] = useState<Blob | null>(null)
   /** Bumped on every request, so asking for the current shot again re-frames it. */
   const [take, setTake] = useState(0)
-  /** Whether the picture is none of the views on the buttons. The opening one is closer than the whole campus. */
-  const [reframed, setReframed] = useState(true)
   const [showCodes, setShowCodes] = useState(true)
   /** On a phone, the building sidebar folds down to the picked building. */
   const [listFolded, setListFolded] = useState(false)
   const [panel, setPanel] = useState<Panel | null>(null)
+  /** While More is open, the sidebar is out of sight. It comes back as it was left, with its route or its building. */
+  const [moreOpen, setMoreOpen] = useState(false)
   const [ends, setEnds] = useState<Record<RouteEnd, string | null>>({ from: null, to: null })
   const [choosing, setChoosing] = useState<RouteEnd | null>('from')
-  /** Which map walks are shown on. It stays as picked while the page is open. */
+  /** Whether the campus shows as a model or as a flat map. It stays as picked while the page is open. */
   const [mapType, setMapType] = useState<MapType>('3d')
   const camera = useRef<CameraHandle>(null)
-  /** The building whose details are popped up. */
+  /** The building whose details were last asked for. */
   const [detailsId, setDetailsId] = useState<string | null>(null)
+  /** Whether the building sidebar has gone from its list into the details of the picked building. */
+  const [inDetails, setInDetails] = useState(false)
   /** The room its details open on, if one was searched for. */
   const [wantedRoom, setWantedRoom] = useState<string>()
   /** The activity last pressed in the list, or on the map. */
@@ -146,6 +108,14 @@ export default function App() {
   /** The view a building was picked from, and whether the sidebar was open there. Letting the building go leads back. */
   const origin = useRef<{ shotId: ShotId; listed: boolean }>({ shotId: 'campus', listed: false })
   const panelButtons = useRef<Partial<Record<Panel, HTMLButtonElement | null>>>({})
+  // The loading screen says what is being waited for. If the code fails to load, StageBoundary tells.
+  useEffect(() => {
+    loadStage().then(
+      () => setLoadingStep((step) => (step === 0 ? 1 : step)),
+      () => {},
+    )
+  }, [])
+
   const still = useSyncExternalStore(subscribeToMotion, () => motionQuery.matches)
   const dragThrough = useDragThrough()
   const theme = useTheme()
@@ -153,15 +123,15 @@ export default function App() {
 
   const data = useCampusData()
   const { landmarks, activities } = data
-  const isShown = (id: string) => landmarks.some((l) => l.id === id) || JUNCTIONS.some((j) => j.id === id)
+  const isShown = (id: string) => landmarks.some((l) => l.id === id) || JUNCTIONS.some((j) => j.id === id) || isTower(id)
 
   const route = useMemo(() => (ends.from && ends.to ? walkBetween(data, ends.from, ends.to) : null), [data, ends])
   const routing = panel === 'route'
-  /** The flat map, a drawn map laid on the board and seen from straight above, is only there for directions. */
-  const flat = routing && mapType === '2d'
-  const narrow = useSyncExternalStore(subscribeToWidth, isNarrow)
-  /** On a phone the sidebar buttons ride in the pill of camera views, wherever that pill is showing. */
-  const docked = narrow && !flat && !roaming
+  /** The flat map is a drawn map laid on the board and seen from straight above. Exploring is for the model. */
+  const flat = mapType === '2d' && !roaming
+  /** Directions on the flat map have a view of their own. */
+  const viewable = !(flat && routing)
+  const detailing = inDetails && panel === 'buildings' && detailsId !== null && detailsId === buildingId
   /** Shows over its building, while the list is open and the camera is still on it. */
   const shownActivity = activities.find((a) => panel === 'activity' && a.id === activityId && a.landmarkId === buildingId)
   /** While an activity shows, its building has the only marker on the map. */
@@ -180,9 +150,16 @@ export default function App() {
     // Any view of the map takes the camera back from the ball.
     setRoaming(false)
     setShotId(id)
-    setReframed(false)
     setTake((n) => n + 1)
   }, [])
+
+  /** Changes between the model and the flat map, keeping to the building or the walk in view. */
+  const pickMap = (type: MapType) => {
+    if (type === mapType) return
+    setHoveredId(null)
+    setMapType(type)
+    frame(shotId)
+  }
 
   const say = (text: string) => setToast({ id: (messages += 1), text })
 
@@ -191,28 +168,27 @@ export default function App() {
     if (shotId !== 'closeup') origin.current = { shotId: shotId === 'above' ? 'above' : 'campus', listed: panel === 'buildings' }
   }, [panel, shotId])
 
-  const pickShot = useCallback(
-    (id: ShotId) => {
-      // Whole campus starts over. From above keeps the picked building, to show where it is.
-      if (id === 'campus') {
-        setBuildingId(null)
-        setPanel((current) => (current === 'buildings' ? null : current))
-      }
-      if (id === 'closeup') {
-        rememberView()
-        setBuildingId((current) => current ?? (landmarks.find((l) => l.id === CLOSE_UP_DEFAULT) ?? landmarks[0]).id)
-      }
-      // The list helps to go to the next building. On a phone it would cover the map.
-      if (id !== 'campus' && !narrowQuery.matches) setPanel((current) => current ?? 'buildings')
-      frame(id)
-    },
-    [frame, landmarks, rememberView],
-  )
+  /** Starts over with the whole campus in view and nothing picked. */
+  const showCampus = () => {
+    setBuildingId(null)
+    setInDetails(false)
+    setPanel((current) => (current === 'buildings' ? null : current))
+    frame('campus')
+  }
+
+  /** Shows the details of the picked building in the sidebar, in place of the list. */
+  const openDetails = (id: string, room?: string) => {
+    setWantedRoom(room)
+    setDetailsId(id)
+    setInDetails(true)
+    setPanel('buildings')
+  }
 
   /** Picks a building, from the sidebar or the model, and shows it in the sidebar. Picking the same one again goes back to how it was. */
   const toggleBuilding = (id: string) => {
     if (id === buildingId) {
       setBuildingId(null)
+      setInDetails(false)
       if (shotId !== 'closeup') {
         frame(shotId)
         return
@@ -225,16 +201,35 @@ export default function App() {
       setBuildingId(id)
       setPanel('buildings')
       setListFolded(true)
+      // With details open, those of the next building take their place. Shops and stops have none.
+      if (detailing && data.buildings.some((b) => b.id === id)) openDetails(id)
+      else setInDetails(false)
       frame('closeup')
     }
   }
 
+  /** Flies to a tower, with nothing beside it as there is no more to tell. Picking the same one again goes back to how it was. */
+  const toggleTower = (id: string) => {
+    if (id === buildingId) {
+      setBuildingId(null)
+      frame(shotId === 'closeup' ? origin.current.shotId : shotId)
+      return
+    }
+    rememberView()
+    setBuildingId(id)
+    setPanel(null)
+    setInDetails(false)
+    setActivityId(null)
+    frame('closeup')
+  }
+
   /** Picks a building in the list. Where a room was searched for, its details open on the floor of that room. */
-  const pickListed = (id: string, room?: string) => {
-    if (!room || id !== buildingId) toggleBuilding(id)
-    if (!room) return
-    setWantedRoom(room)
-    setDetailsId(id)
+  const pickListed = (id: string, room?: string) => (room ? showListed(id, room) : toggleBuilding(id))
+
+  /** Opens the details of a building in the list, and flies there if it was not picked yet. */
+  const showListed = (id: string, room?: string) => {
+    if (id !== buildingId) toggleBuilding(id)
+    openDetails(id, room)
   }
 
   /** Flies to where an activity is, with the list of activities beside it. */
@@ -300,6 +295,7 @@ export default function App() {
       return
     }
     setPanel(next)
+    setInDetails(false)
     setListFolded(false)
     setActivityId(null)
     // A route is only there while its panel is.
@@ -310,7 +306,7 @@ export default function App() {
     if (next === 'route') {
       // Looking for a place means sliding along the map, not turning it.
       setDragMode('move')
-      if (buildingId && !narrowQuery.matches) {
+      if (buildingId && !isTower(buildingId) && !narrowQuery.matches) {
         // Going somewhere from the building in view is the likeliest walk.
         setEnds({ from: buildingId, to: null })
         setChoosing('to')
@@ -328,6 +324,7 @@ export default function App() {
     // On a phone the buttons are only back once the panel has gone.
     requestAnimationFrame(() => button?.focus({ preventScroll: true }))
     setPanel(null)
+    setInDetails(false)
     setActivityId(null)
     if (!routing) return
     forgetRoute()
@@ -354,7 +351,6 @@ export default function App() {
     if (panel) closePanel()
     setBuildingId(null)
     setHoveredId(null)
-    setReframed(true)
     setRoaming(true)
     setHelping(true)
   }
@@ -390,7 +386,9 @@ export default function App() {
     if (roaming) return
     // A building that admins have hidden still stands on the model, but answers to nothing.
     if (!isShown(id)) return
-    if (routing && choosing) pickEnd(id)
+    if (isTower(id)) {
+      toggleTower(id)
+    } else if (routing && choosing) pickEnd(id)
     else if (!route) toggleBuilding(id)
   }
 
@@ -403,47 +401,39 @@ export default function App() {
 
   const stageClass = [
     'app__stage',
-    dragMode === 'move' && 'app__stage--drag-move',
+    (flat || dragMode === 'move') && 'app__stage--drag-move',
     hoveredId && 'app__stage--over-building',
     roaming && 'app__stage--roaming',
   ]
     .filter(Boolean)
     .join(' ')
 
-  const activityButton = (
-    <ToolButton
-      ref={(node) => {
-        panelButtons.current.activity = node
-      }}
-      label="Activity"
-      icon={IconCalendarEvent}
-      activeIcon={IconX}
-      active={panel === 'activity'}
-      aria-expanded={panel === 'activity'}
-      aria-controls="activity-panel-sheet"
-      data-testid="activity-panel-open-button"
-      onClick={() => openPanel('activity')}
-    />
-  )
-  const buildingsButton = (
-    <ToolButton
-      ref={(node) => {
-        panelButtons.current.buildings = node
-      }}
-      label="Buildings"
-      icon={IconBuildings}
-      activeIcon={IconX}
-      active={panel === 'buildings'}
-      prominent
-      aria-expanded={panel === 'buildings'}
-      aria-controls="building-panel-sheet"
-      data-testid="building-panel-open-button"
-      onClick={() => openPanel('buildings')}
-    />
-  )
+  const opener = (id: Panel, label: string, icon: MainMenuItem['icon'], sheet: string): MainMenuItem => ({
+    id,
+    label,
+    icon,
+    open: panel === id && !moreOpen,
+    controls: `${sheet}-sheet`,
+    testId: `${sheet}-open-button`,
+    ref: (node) => {
+      panelButtons.current[id] = node
+    },
+    onPick: () => {
+      // Out of sight behind More, it only has to come back.
+      if (panel !== id || !moreOpen) openPanel(id)
+    },
+  })
+  /** Out exploring, the only way is back. */
+  const menuItems: MainMenuItem[] = roaming
+    ? [{ id: 'leave', label: 'Leave', icon: IconDoorExit, testId: 'app-character-button', onPick: toggleRoaming }]
+    : [
+        opener('buildings', 'Buildings', IconBuildings, 'building-panel'),
+        opener('route', 'Directions', IconRoute, 'route-panel'),
+        opener('activity', 'Activity', IconCalendarEvent, 'activity-panel'),
+      ]
 
   return (
-    <div className={panel ? 'app app--sheet-open' : 'app'}>
+    <div className={['app', panel && 'app--sheet-open', moreOpen && 'app--more-open'].filter(Boolean).join(' ')}>
       <main className={stageClass} aria-label="3D model of the campus">
         <StageBoundary>
           <Suspense fallback={null}>
@@ -453,6 +443,7 @@ export default function App() {
               // The camera stays with the picked building while directions open. Only its colour stops standing out.
               buildingId={buildingId}
               highlighted={!routing}
+              flatOn={shotId === 'closeup' && !routing && !isTower(buildingId) ? buildingId : null}
               dragMode={dragMode}
               take={take}
               still={still}
@@ -463,15 +454,14 @@ export default function App() {
               pointIds={pointIds}
               showStops={!choosingOnMap}
               pathsPressable={choosingOnMap}
+              towersPressable={!flat && !routing}
               route={route}
               theme={theme}
               onPressBuilding={press}
               onHoverBuilding={(id) => setHoveredId(id && isShown(id) ? id : null)}
-              onReframe={() => {
-                setReframed(true)
-                setFolded(true)
-              }}
+              onReframe={() => setFolded(true)}
               revealed={ready}
+              onDrawn={() => setLoadingStep(2)}
               onReady={() => setReady(true)}
             />
             <div
@@ -488,6 +478,30 @@ export default function App() {
                 return (
                   <div key={id} className={active || hovered ? 'app__marker app__marker--raised' : 'app__marker'}>
                     <PointMarker id={id} active={active} hovered={hovered} onPick={press} onHover={setHoveredId} nodes={markers} />
+                  </div>
+                )
+              })}
+              {/* Before the buildings, whose tags lie on top where the two meet. */}
+              {TOWER_SPOTS.map(({ id, placeId, name, distance }) => {
+                // The flat map has no masts, so their tags fade away there.
+                const active = !flat && activeIds.includes(placeId)
+                const hovered = !flat && hoveredId === placeId
+                return (
+                  <div key={id} className={active || hovered ? 'app__marker app__marker--raised' : 'app__marker'}>
+                    <TowerMarker
+                      id={id}
+                      placeId={placeId}
+                      name={name}
+                      distance={distance}
+                      shown={showCodes && !flat}
+                      // The masts really stand off the map, so no walk leads there.
+                      pressable={!routing}
+                      active={active}
+                      hovered={hovered}
+                      onPick={press}
+                      onHover={setHoveredId}
+                      nodes={markers}
+                    />
                   </div>
                 )
               })}
@@ -508,11 +522,8 @@ export default function App() {
                       nameless={routing}
                       onShowActivity={shownActivity?.landmarkId === building.id ? () => pickActivity(shownActivity) : undefined}
                       onShowDetails={
-                        building.id === buildingId && !routing && !roaming && panel !== 'activity' && data.buildings.includes(building)
-                          ? () => {
-                              setWantedRoom(undefined)
-                              setDetailsId(building.id)
-                            }
+                        building.id === buildingId && !routing && !roaming && !detailing && panel !== 'activity' && data.buildings.includes(building)
+                          ? () => openDetails(building.id)
                           : undefined
                       }
                       onPick={press}
@@ -522,12 +533,6 @@ export default function App() {
                   </div>
                 )
               })}
-              {!flat &&
-                TOWER_SPOTS.map((tower) => (
-                  <div key={tower.id} className="app__marker">
-                    <TowerMarker id={tower.id} name={tower.name} distance={tower.distance} nodes={markers} />
-                  </div>
-                ))}
               {!choosingOnMap && route && junctionsAlong(route).map((stop, i) => (
                 <div key={`${route.from}-${route.to}-${stop.id}`} className="app__marker">
                   <StopMarker id={stop.id} order={i} nodes={markers} />
@@ -542,48 +547,47 @@ export default function App() {
                   {SHOWS_FPS && <FpsCounter />}
                 </div>
 
-                {/* The camera views are for the model. The flat map has its one. */}
-                {!flat && (
-                  <div className={['app__views', roaming && 'app__views--roaming', docked && 'app__views--docked'].filter(Boolean).join(' ')}>
-                    {roaming ? (
-                      <RoamControls rider={rider} onRider={setRider} />
-                    ) : (
-                      <PillGroup
-                        label="Camera view"
-                        options={VIEWS}
-                        activeId={reframed ? null : shotId}
-                        onPick={pickShot}
-                        testId="shot-picker"
-                      >
-                        {docked && (
-                          <>
-                            {activityButton}
-                            {buildingsButton}
-                          </>
-                        )}
-                      </PillGroup>
-                    )}
-                  </div>
-                )}
+                <div className={roaming ? 'app__views app__views--roaming' : 'app__views'}>
+                  {roaming ? (
+                    <RoamControls rider={rider} onRider={setRider} />
+                  ) : (
+                    <>
+                      <MapSwitch mapType={mapType} onMapType={pickMap} />
+                      {viewable && (
+                        <button type="button" className="app__campus" aria-label="Whole campus" data-testid="shot-picker-campus-button" onClick={showCampus}>
+                          <IconMap2 className="app__campus-icon" stroke={1.75} aria-hidden="true" />
+                          <span className="app__campus-label">Whole campus</span>
+                        </button>
+                      )}
+                    </>
+                  )}
+                </div>
 
-                <div className="app__sheet app__sheet--buildings">
+                <div className="app__sheet app__sheet--buildings" inert={moreOpen}>
                   <BuildingPanel
                     selectedId={buildingId}
                     onSelect={pickListed}
+                    onShowDetails={showListed}
                     savedIds={savedIds}
                     onToggleSaved={saveBuilding}
-                    open={panel === 'buildings'}
+                    open={panel === 'buildings' && !detailing}
+                    behind={detailing}
                     onClose={closePanel}
                     folded={listFolded}
                     onFold={setListFolded}
-                    showCodes={showCodes}
-                    onShowCodesChange={setShowCodes}
+                  />
+                  <BuildingDetails
+                    building={landmarks.find((l) => l.id === detailsId)}
+                    room={wantedRoom}
+                    open={detailing}
+                    onBack={() => setInDetails(false)}
+                    onClose={closePanel}
                   />
                 </div>
-                <div className="app__sheet app__sheet--activity">
+                <div className="app__sheet app__sheet--activity" inert={moreOpen}>
                   <ActivityPanel selectedId={shownActivity?.id ?? null} onSelect={pickActivity} open={panel === 'activity'} onClose={closePanel} />
                 </div>
-                <div className="app__sheet">
+                <div className="app__sheet" inert={moreOpen}>
                   <RoutePanel
                     open={routing}
                     onClose={closePanel}
@@ -610,103 +614,43 @@ export default function App() {
                     route={route}
                     problem={problem}
                     savedIds={savedIds}
-                    mapType={mapType}
-                    onMapType={(type) => {
-                      setHoveredId(null)
-                      setMapType(type)
-                    }}
                   />
                 </div>
 
-                {helping && <RoamHelp roaming={roaming} rider={rider} onRider={setRider} onClose={() => setHelping(false)} />}
+                {helping && <RoamHelp roaming={roaming} flat={flat} rider={rider} onRider={setRider} onClose={() => setHelping(false)} />}
                 {picture && <ScreenshotPreview picture={picture} onClose={() => setPicture(null)} />}
 
-                <div className="app__theme">
-                  <ToolButton label="Screenshot" icon={IconCamera} data-testid="app-screenshot-button" onClick={takeScreenshot} />
-                  <ToolButton
-                    label="Help"
-                    icon={IconHelp}
-                    aria-haspopup="dialog"
-                    data-testid="app-help-button"
-                    onClick={() => setHelping(true)}
-                  />
-                  <ToolButton
-                    label={theme === 'dark' ? 'Light mode' : 'Dark mode'}
-                    icon={IconMoon}
-                    activeIcon={IconSun}
-                    active={theme === 'dark'}
-                    data-testid="app-theme-button"
-                    onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
-                  />
-                </div>
-
-                <div className={docked ? 'app__tools app__tools--middle' : 'app__tools'}>
-                  <div className="app__tool">
-                    <ToolButton
-                      label="Explore"
-                      icon={IconBallFootball}
-                      activeIcon={IconX}
-                      active={roaming}
-                      aria-pressed={roaming}
-                      data-testid="app-character-button"
-                      onClick={toggleRoaming}
-                    />
-                  </div>
-                  <div className="app__tool">
-                    <ToolButton
-                      ref={(node) => {
-                        panelButtons.current.route = node
-                      }}
-                      label="Navigation"
-                      icon={IconRoute}
-                      activeIcon={IconX}
-                      active={routing}
-                      aria-expanded={routing}
-                      aria-controls="route-panel-sheet"
-                      data-testid="route-panel-open-button"
-                      onClick={() => openPanel('route')}
-                    />
-                  </div>
-                  {!roaming && !flat && (
-                    <div className="app__tool app__tool--stack">
-                      {DRAG_MODES.map((mode) => (
-                        <ToolButton
-                          key={mode.id}
-                          label={mode.label}
-                          icon={mode.icon}
-                          active={dragMode === mode.id}
-                          aria-pressed={dragMode === mode.id}
-                          data-testid={`drag-picker-${mode.id}-button`}
-                          onClick={() => setDragMode(mode.id)}
-                        />
-                      ))}
-                      <ToolButton
-                        label="Codes"
-                        icon={IconTag}
-                        active={showCodes}
-                        aria-pressed={showCodes}
-                        data-testid="map-labels-codes-button"
-                        onClick={() => setShowCodes((shown) => !shown)}
-                      />
-                    </div>
-                  )}
+                <div className={roaming ? 'app__tools app__tools--roaming' : 'app__tools'}>
                   {flat && (
-                    <div className="app__tool">
+                    <div className="app__zoom">
                       <ToolButton label="Zoom in" icon={IconPlus} data-testid="flat-map-zoom-in-button" onClick={() => camera.current?.zoomBy(ZOOM_STEP)} />
                       <ToolButton label="Zoom out" icon={IconMinus} data-testid="flat-map-zoom-out-button" onClick={() => camera.current?.zoomBy(1 / ZOOM_STEP)} />
                     </div>
                   )}
-                  {!docked && (
-                    <>
-                      <div className="app__tool">{activityButton}</div>
-                      <div className="app__tool">{buildingsButton}</div>
-                    </>
-                  )}
+                  <MainMenu
+                    items={menuItems}
+                    upright={roaming}
+                    open={moreOpen}
+                    onOpen={setMoreOpen}
+                    more={(close) => (
+                      <MoreMenu
+                        roaming={roaming}
+                        flat={flat}
+                        onExplore={toggleRoaming}
+                        onAbove={() => frame('above')}
+                        onScreenshot={takeScreenshot}
+                        onHelp={() => setHelping(true)}
+                        showCodes={showCodes}
+                        onShowCodes={setShowCodes}
+                        dark={theme === 'dark'}
+                        onDark={(dark) => setTheme(dark ? 'dark' : 'light')}
+                        dragMode={dragMode}
+                        onDragMode={setDragMode}
+                        onClose={close}
+                      />
+                    )}
+                  />
                 </div>
-
-                {landmarks.filter((l) => l.id === detailsId).map((building) => (
-                  <BuildingDetails key={building.id} building={building} room={wantedRoom} onClose={() => setDetailsId(null)} />
-                ))}
 
                 <div className="app__toast">
                   <Toast message={toast} onDone={() => setToast(null)} />
@@ -714,7 +658,7 @@ export default function App() {
               </>
             )}
           </Suspense>
-          <StageLoading done={ready} />
+          <StageLoading step={loadingStep} done={ready} />
         </StageBoundary>
       </main>
     </div>

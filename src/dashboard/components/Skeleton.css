@@ -1,167 +1,64 @@
-.skeleton__map {
-  position: absolute;
-  inset: 0;
-  overflow: hidden;
-  background: light-dark(#eceeec, #1b2431);
+.skeleton {
+  position: relative;
 }
 
-.skeleton__drawing {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-}
-
-.skeleton__road {
-  fill: none;
-  stroke: light-dark(#ffffff, #2a3546);
-  stroke-width: 22;
-}
-
-.skeleton__pond {
-  fill: light-dark(#cfe6f8, #17293f);
-}
-
-.skeleton__block {
-  fill: light-dark(#d9dedd, #2c384a);
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: skeleton-breathe 2.4s calc(var(--turn) * 160ms) ease-in-out infinite alternate;
-}
-
-@keyframes skeleton-breathe {
-  from {
-    opacity: 0.55;
-    transform: scale(0.97);
-  }
-}
-
-/* Draws itself, waits, and fades. */
-.skeleton__route {
-  fill: none;
-  stroke: var(--amber);
-  stroke-width: 6;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  stroke-dasharray: 1 1;
-  animation: skeleton-travel 3.6s ease-in-out infinite;
-}
-
-@keyframes skeleton-travel {
-  0% {
-    opacity: 0;
-    stroke-dashoffset: 1;
-  }
-
-  8% {
-    opacity: 0.8;
-  }
-
-  65%,
-  80% {
-    opacity: 0.8;
-    stroke-dashoffset: 0;
-  }
-
-  100% {
-    opacity: 0;
-    stroke-dashoffset: 0;
-  }
-}
-
-.skeleton__pin {
-  fill: var(--paper);
-  stroke: light-dark(#b9c4c6, #4a586d);
-  stroke-width: 3;
-  transform-box: fill-box;
-  transform-origin: center;
-  animation:
-    skeleton-drop 0.6s calc(var(--turn) * 90ms) var(--spring) backwards,
-    skeleton-bob 1.8s calc(0.6s + var(--turn) * 150ms) ease-in-out infinite alternate;
-}
-
-@keyframes skeleton-drop {
-  from {
-    opacity: 0;
-    transform: translateY(-1.5rem) scale(0.4);
-  }
-}
-
-@keyframes skeleton-bob {
-  to {
-    transform: translateY(-0.4375rem);
-  }
-}
-
-/* A band of light that crosses the whole map. */
-.skeleton__light {
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(105deg, transparent 35%, light-dark(rgb(255 255 255 / 0.6), rgb(255 255 255 / 0.07)) 50%, transparent 65%);
-  animation: skeleton-cross 2.4s cubic-bezier(0.45, 0.05, 0.4, 0.95) infinite;
-}
-
-@keyframes skeleton-cross {
-  from {
-    transform: translateX(-100%);
-  }
-
-  to {
-    transform: translateX(100%);
-  }
-}
-
-.skeleton__tabs {
-  display: grid;
-  gap: 1.5rem;
-  margin: auto 0;
-}
-
-.skeleton__tab {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.5rem;
-  animation: skeleton-arrive 0.5s calc(var(--turn) * 70ms) var(--settle) backwards;
-}
-
-@keyframes skeleton-arrive {
-  from {
-    opacity: 0;
-    transform: translateX(-1rem);
-  }
-}
-
-.skeleton__panel {
-  display: flex;
-  flex-direction: column;
-  gap: 1.125rem;
-  overflow: hidden;
-  padding: 1.5rem 1.25rem;
-}
-
-.skeleton__text {
-  margin: 0;
+.skeleton__note {
   background: linear-gradient(100deg, var(--ink-soft) 35%, var(--mist-deep) 50%, var(--ink-soft) 65%) 100% 0 / 250% 100%;
   background-clip: text;
   color: transparent;
-  font-size: 0.9375rem;
-  line-height: 1.5;
   animation: skeleton-shimmer 1.6s linear infinite;
 }
 
+/* Not there at first, so that a quick answer shows no grey at all. */
+.skeleton__rows {
+  display: flex;
+  flex-direction: column;
+  animation: skeleton-appear var(--steady) var(--quick) backwards;
+}
+
+@keyframes skeleton-appear {
+  from {
+    opacity: 0;
+  }
+}
+
+/* Over the real rows, which decide how long the list is. */
+.skeleton__rows--leaving {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  opacity: 0;
+  pointer-events: none;
+  animation: skeleton-leave var(--steady);
+}
+
+@keyframes skeleton-leave {
+  from {
+    opacity: 1;
+  }
+}
+
+/* The sizes are those of the rows it stands in for, so that nothing moves when they come. */
 .skeleton__row {
   display: flex;
   align-items: center;
-  gap: 0.875rem;
-  animation: skeleton-rise 0.5s calc(var(--turn) * 60ms) var(--settle) backwards;
+  gap: 0.75rem;
+  box-sizing: border-box;
+  min-height: 3.5rem;
+  padding: 0.5rem 0.5rem 0.5rem 0.625rem;
 }
 
-@keyframes skeleton-rise {
-  from {
-    opacity: 0;
-    transform: translateY(0.75rem);
-  }
+.skeleton__row--route {
+  padding-left: 0.75rem;
+}
+
+.skeleton__row--card {
+  min-height: 4.25rem;
+  margin-bottom: 0.5rem;
+  padding-right: 0.875rem;
+  padding-left: 0.875rem;
+  border-radius: 1.25rem;
+  background: var(--mist);
 }
 
 .skeleton__lines {
@@ -171,13 +68,13 @@
   gap: 0.4375rem;
 }
 
-/* Light that drifts unevenly, slower at its ends. */
+/* One band of light goes down the list, row by row. */
 .skeleton__bone {
   display: block;
   flex: none;
   border-radius: 1.125rem;
   background: linear-gradient(105deg, var(--mist) 30%, var(--mist-deep) 48%, var(--mist) 70%) 100% 0 / 280% 100%;
-  animation: skeleton-shimmer 2.1s cubic-bezier(0.45, 0.05, 0.4, 0.95) infinite;
+  animation: skeleton-shimmer 2.1s calc(var(--turn) * 0.09s) cubic-bezier(0.45, 0.05, 0.4, 0.95) infinite;
 }
 
 @keyframes skeleton-shimmer {
@@ -186,31 +83,14 @@
   }
 }
 
-.skeleton__bone--icon {
+.skeleton__row--card .skeleton__bone {
+  background-image: linear-gradient(105deg, var(--mist-deep) 30%, var(--paper) 48%, var(--mist-deep) 70%);
+}
+
+.skeleton__bone--sign {
   width: 1.75rem;
   height: 1.75rem;
-  border-radius: 0.625rem;
-}
-
-.skeleton__bone--word {
-  width: 3rem;
-  height: 0.625rem;
-}
-
-.skeleton__bone--title {
-  width: 55%;
-  height: 1.75rem;
-}
-
-.skeleton__bone--field {
-  width: 100%;
-  height: 2.75rem;
-  border-radius: 0.875rem;
-}
-
-.skeleton__bone--badge {
-  width: 2.25rem;
-  height: 2.25rem;
+  margin: 0 0.375rem;
   border-radius: 50%;
 }
 
@@ -219,41 +99,24 @@
   height: 0.875rem;
 }
 
-.skeleton__bone--note {
+.skeleton__bone--detail {
   width: 38%;
   height: 0.625rem;
 }
 
-@media (max-width: 560px), (max-width: 860px) and (min-height: 480px) {
-  .skeleton__tabs {
-    grid-template-columns: repeat(4, 1fr);
-    flex: 1;
-    align-items: center;
-    gap: 0;
-    margin: 0;
-  }
-
-  .skeleton__tab {
-    gap: 0.375rem;
-  }
+.skeleton__bone--switch {
+  width: 2.75rem;
+  height: 1.625rem;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .skeleton__block,
-  .skeleton__route,
-  .skeleton__pin,
-  .skeleton__tab,
-  .skeleton__row,
   .skeleton__bone,
-  .skeleton__text {
+  .skeleton__note {
     animation: none;
   }
 
-  .skeleton__text {
-    color: var(--ink-soft);
-  }
-
-  .skeleton__light {
-    display: none;
+  .skeleton__note {
+    background: none;
+    color: inherit;
   }
 }

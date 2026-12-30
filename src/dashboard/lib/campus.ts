@@ -157,3 +157,27 @@ export function joined(rows: Rows): Campus {
     })),
   }
 }
+
+export const NO_CAMPUS: Campus = { buildings: [], codes: [], rooms: [], activities: [], places: [], routes: [] }
+
+/** The campus as it will be once some things are deleted, with all that goes with them. What is untouched stays the same object. */
+export function without(campus: Campus, gone: ReadonlySet<string>): Campus {
+  if (gone.size === 0) return campus
+  const stays = ({ id }: { id: string }) => !gone.has(id)
+  const rooms = campus.rooms.filter((r) => stays(r) && !gone.has(r.building_id))
+  const lost = new Set(campus.places.flatMap((p) => (p.building && !stays(p.building) ? [p.id] : [])))
+  return {
+    buildings: campus.buildings.filter(stays).map((b) => (b.rooms.every(stays) ? b : { ...b, rooms: b.rooms.filter(stays) })),
+    codes: campus.codes.filter((c) => !gone.has(c.building_id)),
+    rooms,
+    activities: campus.activities
+      .filter(stays)
+      .map((a) =>
+        a.sessions.some((s) => gone.has(s.building_id) || gone.has(s.room_id ?? ''))
+          ? { ...a, sessions: a.sessions.filter((s) => !gone.has(s.building_id)).map((s) => (gone.has(s.room_id ?? '') ? { ...s, room_id: null } : s)) }
+          : a,
+      ),
+    places: campus.places.filter((p) => !lost.has(p.id)),
+    routes: campus.routes.filter((r) => stays(r) && !lost.has(r.from_point_id) && !lost.has(r.to_point_id)),
+  }
+}

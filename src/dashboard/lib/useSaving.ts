@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { settle } from './heldDelete'
 
 export type SaveState = 'idle' | 'busy' | 'done'
 
@@ -21,6 +22,7 @@ export function useSaving() {
       setProblem(null)
       setState('busy')
       try {
+        await settle()
         await work()
         setState('done')
         timer.current = window.setTimeout(() => setState('idle'), 1800)

@@ -20,7 +20,7 @@
   box-shadow:
     0 0 0 2px #ffffff,
     0 3px 10px rgb(16 58 122 / 0.45);
-  animation: stop-marker-pop 0.45s var(--spring) backwards;
+  animation: stop-marker-pop var(--steady) var(--spring) backwards;
 }
 
 @keyframes stop-marker-pop {

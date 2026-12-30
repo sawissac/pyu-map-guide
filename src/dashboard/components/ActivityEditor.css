@@ -15,7 +15,7 @@
 
 .activity-editor__state--wrong {
   color: var(--alert);
-  animation: activity-editor-shake 0.42s;
+  animation: activity-editor-shake var(--steady);
 }
 
 @keyframes activity-editor-shake {
@@ -51,7 +51,7 @@
   padding: 0.25rem 0.875rem 0.75rem;
   border: 0.0625rem solid var(--mist-deep);
   border-radius: 1.25rem;
-  animation: activity-editor-open 0.45s var(--spring);
+  animation: activity-editor-open var(--steady) var(--spring);
 }
 
 @keyframes activity-editor-open {
@@ -79,7 +79,7 @@
   color: var(--ink-soft);
   font-size: 0.875rem;
   line-height: 1.45;
-  animation: activity-editor-note 0.35s var(--settle);
+  animation: activity-editor-note var(--steady) var(--settle);
 }
 
 .activity-editor__note--clash {
@@ -115,7 +115,7 @@
   font-size: 0.875rem;
   font-weight: 560;
   cursor: pointer;
-  transition: background-color 0.25s;
+  transition: background-color var(--quick);
 }
 
 .activity-editor__small:hover {

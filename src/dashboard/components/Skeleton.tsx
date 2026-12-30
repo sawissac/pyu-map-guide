@@ -1,84 +1,61 @@
-import type { CSSProperties } from 'react'
+import { useEffect, useState, type CSSProperties, type ReactNode } from 'react'
 import './Skeleton.css'
 
-/** Buildings of the drawn stand-in: left, top, width and height. */
-const BLOCKS = [
-  [90, 96, 150, 84],
-  [300, 70, 96, 110],
-  [610, 90, 190, 76],
-  [120, 300, 110, 120],
-  [330, 320, 170, 72],
-  [640, 290, 104, 128],
-  [820, 330, 120, 74],
-  [80, 540, 176, 76],
-  [380, 520, 104, 110],
-  [600, 550, 200, 70],
-]
-const PINS = [
-  [165, 128],
-  [705, 118],
-  [415, 346],
-  [692, 344],
-  [168, 568],
-  [432, 575],
-]
-/** From the first pin to the last, along the roads. */
-const ROUTE = 'M165 128 V236 H545 V474 H432 V575'
+/** After this long, in ms, it is said that it takes longer than it should. */
+const SLOW_MS = 7000
+/** How wide the names of the rows are, in percent, so that they look like names. */
+const NAMES = [62, 84, 70, 52, 78, 58, 74, 66]
 
-const turn = (i: number) => ({ '--turn': i }) as CSSProperties
-
-/** Stands in for the map while it loads: a campus of grey blocks, over which light drifts and a route draws itself. */
-export function SkeletonMap() {
+/** Says that the campus is on its way, where the note of a panel will stand. */
+export function LoadingNote() {
+  const [slow, setSlow] = useState(false)
+  useEffect(() => {
+    const timer = setTimeout(() => setSlow(true), SLOW_MS)
+    return () => clearTimeout(timer)
+  }, [])
   return (
-    <div className="skeleton__map" aria-hidden="true">
-      <svg className="skeleton__drawing" viewBox="0 0 1000 700" preserveAspectRatio="xMidYMid slice">
-        <path className="skeleton__road" d="M-300 236 H1300 M-300 474 H1300 M545 -200 V900 M270 236 V900 M860 -200 V474" />
-        <path className="skeleton__pond" d="M905 120 q70 -40 130 10 t60 120 q-60 50 -140 10 t-50 -140Z" />
-        {BLOCKS.map(([x, y, width, height], i) => (
-          <rect key={`${x} ${y}`} className="skeleton__block" style={turn(i)} x={x} y={y} width={width} height={height} rx={10} />
-        ))}
-        <path className="skeleton__route" d={ROUTE} pathLength={1} />
-        {PINS.map(([cx, cy], i) => (
-          <circle key={`${cx} ${cy}`} className="skeleton__pin" style={turn(i)} cx={cx} cy={cy} r={17} />
-        ))}
-      </svg>
-      <div className="skeleton__light" />
-    </div>
+    <span key={String(slow)} className="skeleton__note" role="status" data-testid="dashboard-loading-message">
+      {slow ? 'Still loading. The connection seems slow.' : 'Loading the campus'}
+    </span>
   )
 }
 
-/** Stands in for the tabs of the left bar. */
-export function SkeletonTabs() {
-  return (
-    <div className="skeleton__tabs" aria-hidden="true">
-      {[0, 1, 2, 3].map((i) => (
-        <div key={i} className="skeleton__tab" style={turn(i)}>
-          <span className="skeleton__bone skeleton__bone--icon" />
-          <span className="skeleton__bone skeleton__bone--word" />
-        </div>
-      ))}
-    </div>
-  )
+/** What a list is made of: buildings with a sign, routes without one, or activities as cards. */
+type Kind = 'building' | 'route' | 'card'
+
+function Rows({ kind, count }: { kind: Kind; count: number }) {
+  return NAMES.slice(0, count).map((width, i) => (
+    <span key={width} className={`skeleton__row skeleton__row--${kind}`} style={{ '--turn': i, '--width': `${width}%` } as CSSProperties}>
+      {kind === 'building' && <span className="skeleton__bone skeleton__bone--sign" />}
+      <span className="skeleton__lines">
+        <span className="skeleton__bone skeleton__bone--name" />
+        <span className="skeleton__bone skeleton__bone--detail" />
+      </span>
+      <span className="skeleton__bone skeleton__bone--switch" />
+    </span>
+  ))
 }
 
-/** Stands in for the panel: its name, a field, and a list. */
-export function SkeletonPanel() {
+type AwaitedProps = {
+  /** Whether the rows are still on their way. */
+  waiting: boolean
+  kind: Kind
+  /** How many rows stand in for them. */
+  count?: number
+  children: ReactNode
+}
+
+/** A list that is still loading: grey rows of the same size as its own, which fade as those come in on the same spot. */
+export function Awaited({ waiting, kind, count = NAMES.length, children }: AwaitedProps) {
+  const [gone, setGone] = useState(!waiting)
   return (
-    <div className="skeleton__panel">
-      <p className="skeleton__text" role="status">
-        Loading the campus
-      </p>
-      <span className="skeleton__bone skeleton__bone--title" />
-      <span className="skeleton__bone skeleton__bone--field" />
-      {[62, 84, 70, 78, 56, 74, 66, 80].map((width, i) => (
-        <div key={width} className="skeleton__row" style={{ ...turn(i), '--width': `${width}%` } as CSSProperties}>
-          <span className="skeleton__bone skeleton__bone--badge" />
-          <span className="skeleton__lines">
-            <span className="skeleton__bone skeleton__bone--name" />
-            <span className="skeleton__bone skeleton__bone--note" />
-          </span>
+    <div className="skeleton">
+      {!waiting && children}
+      {!gone && (
+        <div className={waiting ? 'skeleton__rows' : 'skeleton__rows skeleton__rows--leaving'} aria-hidden="true" onAnimationEnd={(event) => event.animationName === 'skeleton-leave' && setGone(true)}>
+          <Rows kind={kind} count={count} />
         </div>
-      ))}
+      )}
     </div>
   )
 }

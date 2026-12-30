@@ -12,6 +12,8 @@ export type View = {
   zoneStrength: number
   /** How much the lens blurs, from 0 to 1. Less only when far from a picked house. */
   lensBlur: number
+  /** How far the model has turned into the flat map, from 0 to 1. Written by Flattening. */
+  flatness: number
   /** Whether someone is dragging the map. Drawing gets lighter meanwhile, so it keeps up with the hand. */
   dragging: boolean
   /** Whether a handheld draws fewer frames, because nobody has touched the map for a while. */
@@ -19,7 +21,7 @@ export type View = {
 }
 
 export function createView(): View {
-  return { lens: { ...getShot('campus').lens }, focus: new THREE.Vector3(), zone: null, zoneStrength: 0, lensBlur: 1, dragging: false, idle: false }
+  return { lens: { ...getShot('campus').lens }, focus: new THREE.Vector3(), zone: null, zoneStrength: 0, lensBlur: 1, flatness: 0, dragging: false, idle: false }
 }
 
 /** What the page can ask of the camera. */

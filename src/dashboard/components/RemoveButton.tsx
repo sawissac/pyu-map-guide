@@ -1,33 +1,41 @@
 import { IconTrash } from '@tabler/icons-react'
-import { useState } from 'react'
-import { useSaving } from '../lib/useSaving'
+import { useEffect, useRef, useState } from 'react'
 import './RemoveButton.css'
 
 type RemoveButtonProps = {
   label: string
-  /** What goes with it, asked before anything is deleted. */
-  question: string
-  onRemove: () => Promise<void>
+  /** Asked first when more goes with it than what is named. Without it, one press deletes, as it can be undone. */
+  question?: string | null
+  /** Why it cannot be deleted now. */
+  blocked?: string | null
+  /** The word on the button that goes ahead. */
+  verb?: string
+  onRemove: () => void
   testId: string
   /** Only the bin, for a row. */
   small?: boolean
 }
 
-/** Deletes something. The button opens into the question, so that one press is never enough. */
-export function RemoveButton({ label, question, onRemove, testId, small = false }: RemoveButtonProps) {
-  const [asking, setAsking] = useState(false)
-  const { state, problem, fault, run, clear } = useSaving()
-  if (!asking) {
+/** Deletes something. The button opens into a question when there is something to know first. */
+export function RemoveButton({ label, question, blocked, verb = 'Delete', onRemove, testId, small = false }: RemoveButtonProps) {
+  /** After a question it is back, and takes the focus from it. */
+  const [stage, setStage] = useState<'idle' | 'asking' | 'back'>('idle')
+  const sheet = useRef<HTMLDivElement>(null)
+  // It opens at the end of a long form.
+  useEffect(() => {
+    if (stage === 'asking') sheet.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+  }, [stage])
+
+  const text = blocked ?? question
+  if (stage !== 'asking' || !text) {
     return (
       <button
         type="button"
         className={small ? 'remove-button remove-button--small' : 'remove-button'}
         aria-label={small ? label : undefined}
+        autoFocus={stage === 'back'}
         data-testid={`${testId}-button`}
-        onClick={() => {
-          clear()
-          setAsking(true)
-        }}
+        onClick={() => (text ? setStage('asking') : onRemove())}
       >
         <IconTrash className="remove-button__icon" stroke={1.9} aria-hidden="true" />
         {!small && label}
@@ -35,21 +43,26 @@ export function RemoveButton({ label, question, onRemove, testId, small = false 
     )
   }
   return (
-    <div key={fault} className={fault > 0 ? 'remove-button__sheet remove-button__sheet--shaking' : 'remove-button__sheet'} role="alertdialog" aria-label={label} data-testid={`${testId}-content`}>
-      <p className="remove-button__question">{problem ?? question}</p>
+    <div
+      ref={sheet}
+      className="remove-button__sheet"
+      role="alertdialog"
+      aria-label={label}
+      data-testid={`${testId}-content`}
+      onKeyDown={(event) => {
+        if (event.key === 'Escape') setStage('back')
+      }}
+    >
+      <p className="remove-button__question">{text}</p>
       <div className="remove-button__row">
-        <button type="button" className="remove-button__choice" autoFocus data-testid={`${testId}-cancel-button`} onClick={() => setAsking(false)}>
-          Keep
+        <button type="button" className="remove-button__choice" autoFocus data-testid={`${testId}-cancel-button`} onClick={() => setStage('back')}>
+          {blocked ? 'Close' : 'Keep'}
         </button>
-        <button
-          type="button"
-          className="remove-button__choice remove-button__choice--final"
-          disabled={state === 'busy'}
-          data-testid={`${testId}-confirm-button`}
-          onClick={() => void run(onRemove)}
-        >
-          {state === 'busy' ? 'Deleting' : 'Delete'}
-        </button>
+        {!blocked && (
+          <button type="button" className="remove-button__choice remove-button__choice--final" data-testid={`${testId}-confirm-button`} onClick={onRemove}>
+            {verb}
+          </button>
+        )}
       </div>
     </div>
   )

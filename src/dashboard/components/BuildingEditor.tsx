@@ -56,7 +56,7 @@ type BuildingEditorProps = {
 }
 
 export function BuildingEditor({ tools, building, spot, onMove, placing, onBack, onOpen, onSaved }: BuildingEditorProps) {
-  const { campus, reload, onDirty, say, open } = tools
+  const { campus, reload, onDirty, say, open, remove, seeCodes } = tools
   const [first, setFirst] = useState(() => draftOf(building))
   const [draft, setDraft] = useState(first)
   const [code, setCode] = useState('')
@@ -89,20 +89,30 @@ export function BuildingEditor({ tools, building, spot, onMove, placing, onBack,
     setCodeFault((n) => n + 1)
   }
 
+  const typed = code.trim().toUpperCase()
+  /** The other building that goes by the code that is typed. */
+  const typedOwner = typed ? campus.buildings.find((b) => b.id !== building?.id && b.codes.some((c) => c.code === typed)) : undefined
+  /** Says under the field what adding the code will do. */
+  const codeHint = () => {
+    if (!typed) return building ? 'Type a new code to create it, or one that exists to move it here.' : 'Type a new code to create it. One that exists can move here once the building is saved.'
+    if (!typedOwner) return first.codes.some((c) => c.code === typed) ? `${typed} was taken off just now. Press Add, then save, to put it back.` : `${typed} is a new code. Press Add, then save the building.`
+    if (!building) return `${typed} belongs to ${typedOwner.name}. It can move here once this building is saved.`
+    return `${typed} belongs to ${typedOwner.name}. ${changed ? 'Save your other changes first. Then it can move here.' : 'Press Move to bring it here.'}`
+  }
+
   /** The codes with the one that is typed, or null when it cannot be used. */
   const withTyped = (): Draft['codes'] | null => {
-    const typed = code.trim().toUpperCase()
     if (!typed) return draft.codes
     const other = campus.codes.find((c) => c.code === typed && c.building_id !== building?.id)
     if (other) {
-      refuseCode(`${typed} belongs to ${campus.buildings.find((b) => b.id === other.building_id)?.name ?? 'another building'}. ${building ? 'Press Add to move it here.' : 'Use another one, or leave this empty and add it once the building is saved.'}`)
+      refuseCode(`${typed} belongs to ${campus.buildings.find((b) => b.id === other.building_id)?.name ?? 'another building'}. ${building ? 'Press Move to bring it here.' : 'Use another one, or leave this empty and add it once the building is saved.'}`)
       return null
     }
     // One that was taken off and is put back keeps its rooms.
     return [...draft.codes, first.codes.find((c) => c.code === typed) ?? { code: typed }]
   }
   const addCode = () => {
-    const theirs = campus.codes.find((c) => c.code === code.trim().toUpperCase() && c.building_id !== building?.id)
+    const theirs = campus.codes.find((c) => c.code === typed && c.building_id !== building?.id)
     if (building && theirs) return bringCode(theirs.id)
     const codes = withTyped()
     if (!codes) return
@@ -159,6 +169,8 @@ export function BuildingEditor({ tools, building, spot, onMove, placing, onBack,
   }
 
   const sessions = campus.activities.flatMap((a) => a.sessions).filter((s) => s.building_id === building?.id)
+  /** Rooms elsewhere that are named with a code of this one, which the database keeps from going. */
+  const borrowed = campus.rooms.filter((r) => r.building_id !== building?.id && building?.codes.some((c) => c.id === r.code_id)).length
   const routes = campus.routes.filter((r) => campus.places.some((p) => p.building?.id === building?.id && (p.id === r.from_point_id || p.id === r.to_point_id))).length
 
   return (
@@ -220,32 +232,37 @@ export function BuildingEditor({ tools, building, spot, onMove, placing, onBack,
               </p>
             </>
           ) : (
-            <div className="building-editor__line">
-              <Field
-                label="Code"
-                value={code}
-                onChange={(value) => {
-                  setCode(value.toUpperCase())
-                  setCodeProblem(null)
-                  setMovingId(null)
-                }}
-                problem={codeProblem}
-                fault={codeFault}
-                maxLength={8}
-                autoCapitalize="characters"
-                autoComplete="off"
-                data-testid="building-editor-code-input"
-                onKeyDown={(event) => {
-                  if (event.key !== 'Enter' || !code.trim()) return
-                  event.preventDefault()
-                  addCode()
-                }}
-              />
-              <button type="button" className="building-editor__small" disabled={!code.trim()} data-testid="building-editor-code-add-button" onClick={addCode}>
-                Add
-              </button>
-            </div>
+            <Field
+              label="Building code"
+              placeholder={building ? 'New or existing, such as LB' : 'New code, such as LB'}
+              hint={codeHint()}
+              value={code}
+              onChange={(value) => {
+                setCode(value.toUpperCase())
+                setCodeProblem(null)
+                setMovingId(null)
+              }}
+              problem={codeProblem}
+              fault={codeFault}
+              maxLength={8}
+              autoCapitalize="characters"
+              autoComplete="off"
+              data-testid="building-editor-code-input"
+              onKeyDown={(event) => {
+                if (event.key !== 'Enter' || !code.trim()) return
+                event.preventDefault()
+                addCode()
+              }}
+              beside={
+                <button type="button" className="building-editor__small" disabled={!code.trim()} data-testid="building-editor-code-add-button" onClick={addCode}>
+                  {building && typedOwner ? 'Move' : 'Add'}
+                </button>
+              }
+            />
           )}
+          <button type="button" className="building-editor__link" data-testid="building-editor-all-codes-button" onClick={seeCodes}>
+            See all codes
+          </button>
           {building && moving && owner && (
             <PairSheet key={moving.id} tools={tools} building={building} other={owner} code={moving} onCancel={() => setMovingId(null)} onDone={onOpen} testId="building-editor-code-move" />
           )}
@@ -335,15 +352,13 @@ export function BuildingEditor({ tools, building, spot, onMove, placing, onBack,
             ]
               .filter(Boolean)
               .map((part, i) => (i === 0 ? ` with its ${part}` : ` and ${part}`))
-              .join('')}? This cannot be undone. To only hide it, turn off “Show it to students”.`}
+              .join('')}? To only hide it, turn off “Show it to students”.`}
+            blocked={borrowed > 0 ? `${some(borrowed, 'room')} in other buildings ${borrowed === 1 ? 'uses' : 'use'} its code. Give ${borrowed === 1 ? 'it' : 'them'} another one first.` : null}
             testId="building-editor-remove"
-            onRemove={async () => {
-              const others = campus.rooms.filter((r) => r.building_id !== building.id && building.codes.some((c) => c.id === r.code_id)).length
-              if (others > 0) throw new Error(`${some(others, 'room')} in other buildings ${others === 1 ? 'uses' : 'use'} its code. Give ${others === 1 ? 'it' : 'them'} another one first.`)
-              await deleteBuilding(building.id)
+            onRemove={() => {
+              onDirty(false)
               onBack()
-              await reload()
-              say(`${building.name} is deleted.`)
+              remove({ ids: [building.id], name: building.name, commit: () => deleteBuilding(building.id) })
             }}
           />
         </>

@@ -16,8 +16,8 @@
   display: flex;
   align-items: center;
   border-radius: 1.125rem;
-  transition: background-color 0.2s;
-  animation: building-list-rise 0.4s calc(var(--turn) * 26ms) var(--settle) backwards;
+  transition: background-color var(--quick);
+  animation: building-list-rise var(--steady) calc(var(--turn) * var(--stagger)) var(--settle) backwards;
 }
 
 @keyframes building-list-rise {
@@ -108,7 +108,7 @@
   width: 1.125rem;
   height: 1.125rem;
   color: var(--ink-soft);
-  transition: translate 0.35s var(--spring);
+  transition: translate var(--steady) var(--spring);
 }
 
 .building-list__button:hover .building-list__arrow {

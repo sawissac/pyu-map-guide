@@ -5,11 +5,11 @@
   border-radius: 1.25rem;
   background: color-mix(in srgb, var(--amber) 14%, var(--paper));
   color: var(--ink);
-  animation: pair-sheet-open 0.4s var(--settle);
+  animation: pair-sheet-open var(--steady) var(--settle);
 }
 
 .pair-sheet--shaking {
-  animation: pair-sheet-shake 0.42s;
+  animation: pair-sheet-shake var(--steady);
 }
 
 @keyframes pair-sheet-open {
@@ -65,7 +65,7 @@
   font-size: 0.9375rem;
   font-weight: 600;
   cursor: pointer;
-  transition: background-color 0.25s;
+  transition: background-color var(--quick);
 }
 
 .pair-sheet__choice:hover {

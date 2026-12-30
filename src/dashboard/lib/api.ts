@@ -116,6 +116,18 @@ export async function saveRoom({ id, ...room }: RoomDraft) {
 }
 export const deleteRoom = (id: string) => remove('rooms', id)
 
+/** How many ids fit in one request, as they go in its address. */
+const BATCH = 100
+
+/** Several rooms at once. Those that somebody else deleted meanwhile are no problem. */
+export async function deleteRooms(ids: string[]) {
+  let count = 0
+  for (let i = 0; i < ids.length; i += BATCH) {
+    count += check(await database().from('rooms').delete().in('id', ids.slice(i, i + BATCH)).select('id'))?.length ?? 0
+  }
+  if (count === 0) throw new Error('Your account may not delete these, or they are already gone.')
+}
+
 export type RouteDraft = { id: string | null; from: string | null; to: string | null; stops: string[]; both_ways: boolean; note: string; is_active: boolean }
 
 export async function saveRoute(draft: RouteDraft): Promise<string> {
