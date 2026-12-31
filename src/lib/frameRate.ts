@@ -1,11 +1,13 @@
-/** Most frames drawn in a second. Nothing on the set moves more smoothly than this. */
+/** Most frames drawn in a second on a computer, and on a tablet or phone that does not keep up with SWIFT_FPS. */
 export const MAX_FPS = 30
 
-/** The same while the camera of a handheld moves, for as long as the device keeps up. */
+/** Most on a tablet or phone, also where the screen could show more. */
 export const SWIFT_FPS = 60
 
 /** A tablet or phone. These have no fan, so what they can draw at first they cannot keep up once warm. */
 export const HANDHELD = window.matchMedia('(hover: none) and (pointer: coarse)').matches
+/** The same, and also a tablet with a trackpad or a mouse, which passes for a computer. No computer by these names has a touch screen. */
+export const PORTABLE = HANDHELD || (navigator.maxTouchPoints > 1 && /iPad|Macintosh|Android/.test(navigator.userAgent))
 
 /** Most pixels a handheld draws. A phone's small screen stays under it, a tablet's is drawn a little coarser. */
 const HANDHELD_PIXELS = 1_300_000

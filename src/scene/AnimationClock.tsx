@@ -4,7 +4,7 @@ import { Matrix4 } from 'three'
 import { character } from '../lib/character'
 import { clayUniforms } from '../lib/clayMaterial'
 import { frameCount } from '../lib/frameCount'
-import { HANDHELD, MAX_FPS, SWIFT_FPS } from '../lib/frameRate'
+import { MAX_FPS, PORTABLE, SWIFT_FPS } from '../lib/frameRate'
 import { isAsleep } from '../lib/idle'
 import { Pace, type Sight } from '../lib/pace'
 import type { View } from './view'
@@ -47,9 +47,9 @@ function hasMoved({ elements: from }: Matrix4, { elements: to }: Matrix4, distan
 }
 
 /**
- * Draws every frame, never more than MAX_FPS a second, or SWIFT_FPS while a finger moves the map. In a window that is not in use the set stands still, so a second
- * copy of the map costs nothing. The same goes for behind the idle screen. With `still` nothing moves by itself, so the
- * canvas draws on demand instead.
+ * Draws every frame, never more than MAX_FPS a second, or SWIFT_FPS on a tablet or phone that keeps up. In a window that
+ * is not in use the set stands still, so a second copy of the map costs nothing. The same goes for behind the idle
+ * screen. With `still` nothing moves by itself, so the canvas draws on demand instead.
  */
 export function AnimationClock({ view, still, routed }: { view: View; still: boolean; /** Whether a route shows. */ routed: boolean }) {
   const advance = useThree((state) => state.advance)
@@ -100,12 +100,16 @@ export function AnimationClock({ view, still, routed }: { view: View; still: boo
       else if (drawn > SETTLED && now > awakeUntil) return
       const quiet = now - touched
       const laid = view.flatness === 1 && !view.photo && !isRouted() && Math.min(quiet, now - moved) > LAID_AFTER
-      view.idle = drawn > SETTLED && (laid || (HANDHELD && quiet > IDLE_AFTER) || (character.resting && quiet > REST_IDLE_AFTER))
-      // Under a finger, a map that keeps up with the screen is what feels smooth.
+      // A thumb that holds the joystick still gives no sign, but is no reason to slow down.
+      const left = quiet > IDLE_AFTER && (character.rider === null || character.paused)
+      view.idle = drawn > SETTLED && (laid || (PORTABLE && left) || (character.resting && quiet > REST_IDLE_AFTER))
       const afar = frameCount.span > AFAR
-      const sight: Sight = view.flatness > 0 ? 'flat' : afar ? 'far' : 'near'
+      const over: Sight = view.flatness > 0 ? 'flat' : afar ? 'far' : 'near'
       view.moving = !view.photo && character.rider === null && now - moved < MOVING
-      const swift = HANDHELD && view.moving && !view.polygons && pace.keepsUp(sight)
+      const sight: Sight = view.photo ? 'photo' : character.rider !== null ? 'explore' : view.moving ? over : 'still'
+      // A map that keeps up with the screen is what feels smooth. The first seconds go to loading, and say nothing about
+      // how fast the device is.
+      const swift = PORTABLE && !view.idle && !view.polygons && (view.moving || drawn > SETTLED) && pace.keepsUp(sight)
       if (swift) pace.drew(now, sight)
       due = Math.max(due + (view.idle ? (laid ? LAID_STEP : IDLE_STEP) : swift ? SWIFT_STEP : STEP), now)
       const passed = Math.min(Math.max(0, now - last) / 1000, LONGEST)
@@ -115,7 +119,7 @@ export function AnimationClock({ view, still, routed }: { view: View; still: boo
       // On the flat map there is next to nothing that casts one.
       if (now >= shadeFrom && !view.dragging && (view.flatness < 1 || view.idle)) {
         view.shadowDue = true
-        shadeFrom = now + (HANDHELD && afar ? SHADOW_STEP_AFAR : SHADOW_STEP)
+        shadeFrom = now + (PORTABLE && afar ? SHADOW_STEP_AFAR : SHADOW_STEP)
       }
       drawn += 1
       advance(clock.elapsedTime + passed)

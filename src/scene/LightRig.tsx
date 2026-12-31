@@ -1,7 +1,7 @@
 import { useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useLayoutEffect, useRef } from 'react'
 import * as THREE from 'three'
-import { HANDHELD } from '../lib/frameRate'
+import { HANDHELD, MAX_FPS, PORTABLE } from '../lib/frameRate'
 import type { Theme } from '../lib/theme'
 import { buildingLightsOut } from '../lib/buildingLights'
 import { clayUniforms } from '../lib/clayMaterial'
@@ -31,6 +31,8 @@ const SHADOW_MAP = HANDHELD ? 2048 : 4096
  * with every frame then, and a shadow that is a little late is not seen, but a late frame is.
  */
 const SHADOW_REST = 180
+/** The same while it does not. Shadows gain nothing from the extra frames a handheld draws. A little under a frame, as those are not quite even. */
+const SHADOW_LEAST = 900 / MAX_FPS
 
 /** The sun swings to one side, back, then to the other, in this many seconds. */
 const SUN_LAP = 260
@@ -139,7 +141,7 @@ export function LightRig({ view, theme, still }: LightRigProps) {
     const s = shade.current
     if (gl.shadowMap.needsUpdate) s.owed = lights.length
     const now = performance.now()
-    const wait = HANDHELD && view.moving && now - s.at < SHADOW_REST
+    const wait = PORTABLE && !still && now - s.at < (view.moving ? SHADOW_REST : SHADOW_LEAST)
     gl.shadowMap.needsUpdate = !wait && (s.owed > 0 || view.shadowDue)
     if (!gl.shadowMap.needsUpdate) return
     const both = still || lights.some((light) => !light?.shadow.map)
