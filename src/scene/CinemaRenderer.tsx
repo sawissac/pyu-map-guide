@@ -67,6 +67,8 @@ export function CinemaRenderer({ view, polygons }: { view: View; /** Whether to 
     // A photo of the flat map can still have a blur and colours of its own.
     pipeline.setBare(isBare(view))
     pipeline.render(scene, camera, settings)
+    // Where frames are only drawn on demand, the ones that make it sharp again have to be asked for.
+    if (pipeline.sharpening) invalidate()
     if (!photo) return
 
     const { aim, order } = photo

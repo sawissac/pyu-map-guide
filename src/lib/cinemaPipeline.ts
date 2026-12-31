@@ -70,11 +70,20 @@ float blurRadius(vec3 world) {
 }
 `
 
+/** Where the model is in its picture, which it does not fill while a handheld's camera moves. */
+const PART_GLSL = /* glsl */ `
+uniform float uPart;
+// The last place in it, half a pixel from the edge, so that nothing from beyond comes in.
+uniform vec2 uPartEnd;
+vec2 inPart(vec2 uv) { return min(uv * uPart, uPartEnd); }
+`
+
 const WORLD_GLSL = /* glsl */ `
+${PART_GLSL}
 uniform sampler2D tDepth;
 uniform mat4 uInvViewProj;
 vec3 worldAt(vec2 uv) {
-  float d = texture(tDepth, uv).r;
+  float d = texture(tDepth, inPart(uv)).r;
   vec4 p = uInvViewProj * vec4(uv * 2.0 - 1.0, d * 2.0 - 1.0, 1.0);
   return p.xyz / p.w;
 }
@@ -158,7 +167,7 @@ void main() {
   for (int i = 0; i < 4; i++) {
     vec2 o = (vec2(float(i & 1), float(i >> 1)) - 0.5) * uTexel;
     // One broken pixel would spread over a whole disc.
-    vec3 s = clamp(texture(tColor, vUv + o).rgb, 0.0, 24.0);
+    vec3 s = clamp(texture(tColor, inPart(vUv + o)).rgb, 0.0, 24.0);
     float k = 1.0 / (1.0 + max(s.r, max(s.g, s.b)));
     c += s * k;
     w += k;
@@ -216,7 +225,7 @@ ${WORLD_GLSL}
 ${FOCUS_GLSL}
 vec3 frame(vec2 uv, float blur) {
   vec4 soft = texture(tBokeh, uv);
-  vec3 sharp = texture(tColor, uv).rgb;
+  vec3 sharp = texture(tColor, inPart(uv)).rgb;
   return mix(sharp, soft.rgb, smoothstep(0.7 * uFiner, 2.6 * uFiner, max(blur, soft.a)));
 }
 void main() {
@@ -412,6 +421,7 @@ void main() {
 `
 
 const DUST_FRAGMENT = /* glsl */ `
+${PART_GLSL}
 uniform sampler2D tDepth;
 uniform vec2 uResolution;
 uniform float uShown;
@@ -419,7 +429,7 @@ uniform float uCold;
 varying float vAlpha;
 varying float vDepth;
 void main() {
-  if (texture(tDepth, gl_FragCoord.xy / uResolution).r < vDepth) discard;
+  if (texture(tDepth, inPart(gl_FragCoord.xy / uResolution)).r < vDepth) discard;
   float r = length(gl_PointCoord - 0.5) * 2.0;
   float disc = 1.0 - smoothstep(0.72, 1.0, r);
   gl_FragColor = vec4(mix(vec3(1.0, 0.62, 0.28), vec3(0.62, 0.76, 0.92), uCold) * 1.5 * disc * vAlpha * uShown, 1.0);
@@ -453,7 +463,7 @@ export type FrameSettings = {
   zoneStrength: number
   /** Scales the blur of the lens, from 0 to 1. */
   lensBlur: number
-  /** Leaves out the motion blur and most of the lens blur's samples, for a handheld whose camera moves. */
+  /** Leaves out the motion blur, most of the lens blur's samples and the finest detail, for a handheld whose camera moves. */
   light: boolean
   /** Seconds since the last rendered frame. */
   delta: number
@@ -487,6 +497,17 @@ const ALL = new THREE.Vector4(0, 0, 1, 1)
 const FINE = 1.5
 /** The haze is worked out at the picture's size halved this many times. It has no detail to lose, and each pixel of it is a lot of work. */
 const HAZE_HALVED = HANDHELD ? 2 : 1
+/** Smoothing of the model's edges on the screen. A picture that is kept always gets the most. */
+const EDGE_SAMPLES = HANDHELD ? 2 : 4
+/**
+ * How much of its width and height the model is drawn at while the camera of a handheld moves. Its pixels are most of the
+ * work of a frame, and nobody sees the finest detail of something that moves.
+ */
+const MOVING_PART = 0.75
+/** The step that takes with each frame, so that the picture does not jump when it gets sharp again. */
+const PART_STEP = 0.0625
+/** For how many frames the haze of a handheld is kept while the camera stands still. */
+const HAZE_KEPT = HANDHELD ? 2 : 0
 /** Samples of the blur: for each frame, for one while the camera of a handheld moves, for one that is aimed with, and for a picture that is kept. */
 const BLUR_SAMPLES = { frame: HANDHELD ? 48 : 78, light: 30, aimed: HANDHELD ? 78 : 180, kept: 260 }
 
@@ -520,6 +541,11 @@ export class CinemaPipeline {
   private risen = 0
   private driftedAt = 0
   private hasPrevious = false
+  /** How much of its width and height the model is drawn at. */
+  private part = 1
+  /** What the camera saw when the haze was last worked out, and for how many frames it has been kept since. */
+  private readonly hazedFrom = new THREE.Matrix4()
+  private hazeAge = Infinity
   private width = 1
   private height = 1
   private pixelRatio = 1
@@ -531,6 +557,8 @@ export class CinemaPipeline {
   private taking: { width: number; height: number; finer: number } | null = null
 
   private readonly shared = {
+    uPart: { value: 1 },
+    uPartEnd: { value: new THREE.Vector2(1, 1) },
     tDepth: { value: null as THREE.Texture | null },
     uInvViewProj: { value: this.invViewProj },
     uCamPos: { value: new THREE.Vector3() },
@@ -568,7 +596,7 @@ export class CinemaPipeline {
     const hdr = { type: THREE.HalfFloatType, depthBuffer: false } as const
     this.scene = new THREE.WebGLRenderTarget(1, 1, {
       type: THREE.HalfFloatType,
-      samples: 4,
+      samples: EDGE_SAMPLES,
       depthTexture: new THREE.DepthTexture(1, 1, THREE.UnsignedIntType),
     })
     // Nobody asks how far off things were once these are drawn.
@@ -583,7 +611,8 @@ export class CinemaPipeline {
 
     const s = this.shared
     s.tDepth.value = this.scene.depthTexture
-    const world = { tDepth: s.tDepth, uInvViewProj: s.uInvViewProj }
+    const part = { uPart: s.uPart, uPartEnd: s.uPartEnd }
+    const world = { ...part, tDepth: s.tDepth, uInvViewProj: s.uInvViewProj }
     const focus = {
       uCamPos: s.uCamPos,
       uFocusPoint: s.uFocusPoint,
@@ -685,6 +714,7 @@ export class CinemaPipeline {
         fragmentShader: DUST_FRAGMENT,
         uniforms: {
           ...focus,
+          ...part,
           tDepth: s.tDepth,
           uShaftDir: clayUniforms.uShaftDir,
           uNight: clayUniforms.uNight,
@@ -727,6 +757,11 @@ export class CinemaPipeline {
       this.sheet.samples = samples
       this.sheet.dispose()
     }
+    const edges = this.taking ? 4 : EDGE_SAMPLES
+    if (edges !== this.scene.samples) {
+      this.scene.samples = edges
+      this.scene.dispose()
+    }
     this.scene.setSize(this.bare ? 1 : this.width, this.bare ? 1 : this.height)
     this.sheet.setSize(this.bare ? this.width : 1, this.bare ? this.height : 1)
     const apart = this.bare && PORTABLE
@@ -748,6 +783,25 @@ export class CinemaPipeline {
     this.shared.uHalfTexel.value.set(1 / halfW, 1 / halfH)
     this.shared.uResolution.value.set(this.width, this.height)
     this.hasPrevious = false
+    this.hazeAge = Infinity
+    this.drawPart(this.part)
+  }
+
+  /** Draws the model in a corner of its picture from now on, `part` of its width and height. That takes no new memory, so it can change with every frame. */
+  private drawPart(part: number) {
+    this.part = part
+    const { viewport, scissor, width, height } = this.scene
+    const [wide, high] = [Math.max(1, Math.round(width * part)), Math.max(1, Math.round(height * part))]
+    viewport.set(0, 0, wide, high)
+    scissor.copy(viewport)
+    this.scene.scissorTest = part < 1
+    this.shared.uPart.value = part
+    this.shared.uPartEnd.value.set((wide - 0.5) / width, (high - 0.5) / height)
+  }
+
+  /** Whether the picture has yet to get as sharp as it can be. */
+  get sharpening() {
+    return this.part < 1
   }
 
   /** Draws a frame on the canvas, or on `sheet`. */
@@ -756,6 +810,11 @@ export class CinemaPipeline {
     const { renderer, shared, taking } = this
     /** Size of the whole view. A picture that is taken may be a part of it, and must look the same. */
     const whole = taking ?? { width: this.width, height: this.height }
+
+    const goal = light && !taking && !polygons && !this.bare ? MOVING_PART : 1
+    // A picture that is kept, and one that shows how the model is built, are sharp at once.
+    const step = taking || polygons || this.bare ? 1 : PART_STEP
+    if (this.part !== goal) this.drawPart(THREE.MathUtils.clamp(goal, this.part - step, this.part + step))
 
     camera.updateMatrixWorld()
     this.viewProj.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
@@ -840,7 +899,12 @@ export class CinemaPipeline {
 
     this.composePass.uniforms.uAir.value = 1 - plain
     this.gradePass.uniforms.uPlain.value = plain
-    if (plain < 1) this.draw(this.hazePass, this.haze)
+    const keepHaze = !taking && this.hazeAge < HAZE_KEPT && this.hazedFrom.equals(this.viewProj)
+    if (plain < 1 && !keepHaze) {
+      this.draw(this.hazePass, this.haze)
+      this.hazedFrom.copy(this.viewProj)
+      this.hazeAge = 0
+    } else this.hazeAge += 1
     this.draw(this.preparePass, this.prepared)
     this.draw(this.bokehPass, this.bokeh)
     this.draw(this.composePass, this.composed)
@@ -933,7 +997,7 @@ export class CinemaPipeline {
 
   /** The spot in the world that shows at a point of the frame drawn last, in shares of it from the bottom left. */
   worldAt(across: number, up: number): THREE.Vector3 {
-    this.depthPass.uniforms.uAt.value.set(across, up)
+    this.depthPass.uniforms.uAt.value.set(across, up).multiplyScalar(this.part)
     this.draw(this.depthPass, this.probe)
     const bytes = new Uint8Array(4)
     this.renderer.readRenderTargetPixels(this.probe, 0, 0, 1, 1, bytes)
@@ -954,16 +1018,19 @@ export class CinemaPipeline {
     const pen = paper.getContext('2d', { willReadFrequently: true })
     if (!pen) return null
     const before = this.sized
+    const { part } = this
     const sheet = new THREE.WebGLRenderTarget(width, height, { depthBuffer: false })
     const pixels = new Uint8ClampedArray(width * height * 4)
     try {
       this.taking = { width: view.width * scale, height: view.height * scale, finer: scale / before[2] }
+      this.part = 1
       this.setSize(width, height, 1)
       camera.setViewOffset(view.width, view.height, frame.x, frame.y, frame.width, frame.height)
       this.render(scene, camera, { ...settings, light: false, delta: 0, kept: ALL }, sheet)
       this.renderer.readRenderTargetPixels(sheet, 0, 0, width, height, pixels)
     } finally {
       this.taking = null
+      this.part = part
       camera.clearViewOffset()
       this.renderer.setRenderTarget(null)
       this.setSize(...before)
