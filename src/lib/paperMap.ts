@@ -3,16 +3,18 @@ import { CAR_PARKS, COURTS, PONDS, TRACK, type Landmark } from '../data/campus'
 import { ROADS, WATERWAYS } from '../data/roads'
 import type { MapPoint, Road } from '../data/types'
 import { frameCount } from './frameCount'
+import { PORTABLE } from './frameRate'
 import { BUILDINGS } from './plainBuildings'
 import { MAP_W, MAP_H, MAP_X, MAP_Y, mapOutline, smoothLoop } from './space'
 import type { Theme } from './theme'
 
-/** Pixels across the drawing. Every handheld can hold a picture this wide. */
-const WIDTH = 4096
+/**
+ * Pixels across the drawing. A fine one takes about 100 MB, so a tablet or phone gets a rough one with a seventh of that,
+ * which is about as sharp as its screen while the map is far away. Squares (`mapSquares.ts`) do the rest.
+ */
+const WIDTH = PORTABLE ? 1536 : 4096
 /** How sharp the whole drawing is, in its pixels per reference pixel. */
 export const SHEET_DENSITY = WIDTH / MAP_W
-/** Most pixels a part of it may take. */
-const PATCH_PIXELS = 5_000_000
 
 /** A part of the map, in reference pixels from its top left corner. */
 export type Patch = { x: number; y: number; width: number; height: number }
@@ -223,33 +225,32 @@ function draw(ctx: CanvasRenderingContext2D, { theme, landmarks, named, polygons
   if (named) writeNames(ctx, landmarks, colour.label, colour.halo)
 }
 
-/** A sheet with a part of the map on it. */
-function sheetOf({ x, y, width, height }: Patch, density: number, drawn: Drawn): THREE.CanvasTexture {
-  const canvas = document.createElement('canvas')
-  canvas.width = Math.round(width * density)
-  canvas.height = Math.round(height * density)
+/** Draws a part of the map on a canvas, as large as that is. */
+export function paintMap(canvas: HTMLCanvasElement, { x, y, width, height }: Patch, drawn: Drawn) {
   const ctx = canvas.getContext('2d')
   if (!ctx) throw new Error('2D canvas is unavailable')
   ctx.scale(canvas.width / width, canvas.height / height)
   ctx.translate(-x, -y)
   draw(ctx, drawn, width / canvas.width)
-  const texture = new THREE.CanvasTexture(canvas)
-  texture.colorSpace = THREE.SRGBColorSpace
-  return texture
 }
 
-/** The whole map. */
+/** The whole map on one sheet. */
 export function createPaperMap(drawn: Drawn): THREE.CanvasTexture {
-  const texture = sheetOf({ x: MAP_X, y: MAP_Y, width: MAP_W, height: MAP_H }, SHEET_DENSITY, drawn)
+  const canvas = document.createElement('canvas')
+  canvas.width = WIDTH
+  canvas.height = Math.round((WIDTH * MAP_H) / MAP_W)
+  paintMap(canvas, { x: MAP_X, y: MAP_Y, width: MAP_W, height: MAP_H }, drawn)
+  const texture = new THREE.CanvasTexture(canvas)
+  texture.colorSpace = THREE.SRGBColorSpace
   texture.anisotropy = 8
   return texture
 }
 
-/** A part of the map, as sharp as the screen shows it, for when it is nearer than the whole drawing is made for. */
-export function createPatch(drawn: Drawn, patch: Patch, density: number): THREE.CanvasTexture {
-  const texture = sheetOf(patch, Math.min(density, Math.sqrt(PATCH_PIXELS / (patch.width * patch.height))), drawn)
-  // Shown at its own size, so it needs no smaller copies of itself.
-  texture.generateMipmaps = false
-  texture.minFilter = THREE.LinearFilter
-  return texture
+/**
+ * Gives back the memory of a drawing that has been replaced. Its canvas holds as much as its texture does, and some
+ * phones only let go of one long after it is out of use, unless it is made empty.
+ */
+export function discard(texture: THREE.CanvasTexture) {
+  texture.dispose()
+  texture.image.width = texture.image.height = 0
 }

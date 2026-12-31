@@ -137,17 +137,19 @@ type Gable = {
   up: number
   /** How far the eaves below it stand out from the wall. */
   overhang: number
+  /** How much its own roof climbs over a distance of one. It must stay below the ridge behind it, or it comes out on the far side. */
+  pitch?: number
   color?: THREE.Color
 }
 
 /** A small gable on the slope of a roof above one side, with a dark opening. */
-export function gable(side: Side, u: number, { eaves, slope }: Roof, tiles: THREE.Color, { half, d, up, overhang, color = PAINT.dormer }: Gable) {
+export function gable(side: Side, u: number, { eaves, slope }: Roof, tiles: THREE.Color, { half, d, up, overhang, pitch = 0.7, color = PAINT.dormer }: Gable) {
   const { model } = side
   const roofAt = (at: number) => eaves + (overhang - at) * slope
   /** Where the roof reaches a height. */
   const meets = (y: number) => overhang - (y - eaves) / slope
   const [foot, head] = [roofAt(d) - 0.06, roofAt(d) + up]
-  const [pitch, rise, front] = [0.7, 0.05, d + 0.14]
+  const [rise, front] = [0.05, d + 0.14]
   const tip = head + half * pitch
   const outwards = side.at(0, 0, 1).sub(side.at(0, 0, 0))
   const along = side.at(1, 0, 0).sub(side.at(0, 0, 0))

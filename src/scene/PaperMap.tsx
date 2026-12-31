@@ -3,9 +3,9 @@ import { useEffect, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { cornersOnBoard } from '../lib/boardView'
 import { useCampusData } from '../lib/campusData'
-import { PORTABLE } from '../lib/frameRate'
-import { createPaperMap, createPatch, SHEET_DENSITY, type Drawn, type Patch } from '../lib/paperMap'
-import { MAP_H, MAP_W, MAP_X, MAP_Y, SCALE, toMap, toWorld, WORLD_D, WORLD_W } from '../lib/space'
+import { MapSquares, sameMap } from '../lib/mapSquares'
+import { createPaperMap, discard, SHEET_DENSITY, type Drawn, type Patch } from '../lib/paperMap'
+import { MAP_H, MAP_W, MAP_X, MAP_Y, SCALE, toMap, WORLD_D, WORLD_W } from '../lib/space'
 import type { Theme } from '../lib/theme'
 import { isBare, type View } from './view'
 
@@ -15,29 +15,24 @@ const LIFT = 0.02
 const FONT = '600 16px "Anuphan Variable"'
 /** How long a drawing that nobody looks at waits before it is made again, in milliseconds. The light changes meanwhile. */
 const LATER = 2500
-/** Drawn after all that stands on the board, and before the route. The sharper part lies on the whole. */
+/** Drawn after all that stands on the board, and before the route. The sharper squares lie on the whole. */
 const ORDER = 1
-const PATCH_ORDER = 1.5
+const SQUARES_ORDER = 1.5
 /** Before everything, for when nothing under it is to be seen. */
 const FIRST = -1
 /** As good as nothing, yet drawn, so that everything it needs is loaded. */
 const FAINT = 0.002
 
-/**
- * The sharper part is made once the camera has stood still this long, in milliseconds. It holds a tablet or phone up for
- * a moment, so there it waits until the next swipe would have come.
- */
-const SETTLED = PORTABLE ? 350 : 160
-/** Room around the picture that it covers too, as a share of the picture, so that small moves need no new one. */
-const SPARE = 0.12
-/** How much sharper than the drawing the screen has to be for it to be worth it, and how much it may lack before it is made again. */
+/** The sharper squares are drawn once the camera has stood still this long, in milliseconds, and until it moves again. */
+const SETTLED = 120
+/** Room around the picture that they cover too, as a share of the picture, so that small moves need no new ones. */
+const SPARE = 0.08
+/** How much sharper than the drawing the screen has to be for them to be worth it. */
 const WORTH = 1.15
-const LACK = 0.8
+/** How sharp a picture taken of the map is at least, in pixels per reference pixel. It may be larger than the screen. */
+const PHOTO_DENSITY = 4096 / MAP_W
 
 type Drawing = Drawn & { map: THREE.CanvasTexture }
-type Detail = Drawing & { patch: Patch; density: number }
-
-const same = (a: Drawn | null, b: Drawn) => a !== null && a.theme === b.theme && a.landmarks === b.landmarks && a.named === b.named && a.polygons === b.polygons
 
 /** The part of the map in the picture, with some room around it. Null while none of it is. */
 function patchInView(camera: THREE.Camera): Patch | null {
@@ -53,18 +48,6 @@ function patchInView(camera: THREE.Camera): Patch | null {
   const width = Math.min(MAP_X + MAP_W, east + spareX) - left
   const height = Math.min(MAP_Y + MAP_H, south + spareY) - top
   return width > 1 && height > 1 ? { x: left, y: top, width, height } : null
-}
-
-/** Whether a part covers what another one needs, but for the room around it. */
-function covers(a: Patch, b: Patch) {
-  const spareX = (b.width * SPARE) / (1 + 2 * SPARE)
-  const spareY = (b.height * SPARE) / (1 + 2 * SPARE)
-  // Where the map ends, there is no more to cover.
-  const west = Math.max(MAP_X, a.x) <= Math.max(MAP_X, b.x + (b.x > MAP_X ? spareX : 0)) + 0.5
-  const north = Math.max(MAP_Y, a.y) <= Math.max(MAP_Y, b.y + (b.y > MAP_Y ? spareY : 0)) + 0.5
-  const east = a.x + a.width >= b.x + b.width - (b.x + b.width < MAP_X + MAP_W ? spareX : 0) - 0.5
-  const south = a.y + a.height >= b.y + b.height - (b.y + b.height < MAP_Y + MAP_H ? spareY : 0) - 0.5
-  return west && north && east && south
 }
 
 type PaperMapProps = {
@@ -83,19 +66,18 @@ type PaperMapProps = {
 /**
  * The flat map, laid over the model on the board. No light or shadow falls on it. It is drawn behind the loading screen
  * and kept, since drawing it at the press of the button would hold up the camera. Up close, the part in the picture is
- * drawn once more as sharp as the screen is, whenever the camera comes to rest.
+ * drawn once more in squares as sharp as the screen is, whenever the camera comes to rest.
  */
 export function PaperMap({ view, theme, flat, named, polygons, revealed }: PaperMapProps) {
   const gl = useThree((state) => state.gl)
   const invalidate = useThree((state) => state.invalidate)
   const { landmarks } = useCampusData()
   const [drawing, setDrawing] = useState<Drawing | null>(null)
-  const [detail, setDetail] = useState<Detail | null>(null)
+  const [squares] = useState(() => new MapSquares(SQUARES_ORDER))
   const mesh = useRef<THREE.Mesh>(null)
   const material = useRef<THREE.MeshBasicMaterial>(null)
-  const close = useRef<THREE.Mesh>(null)
   const rest = useRef({ matrix: new THREE.Matrix4(), since: 0 })
-  const current = same(drawing, { theme, landmarks, named, polygons })
+  const current = sameMap(drawing, { theme, landmarks, named, polygons })
 
   useEffect(() => {
     if (current) return
@@ -115,8 +97,24 @@ export function PaperMap({ view, theme, flat, named, polygons, revealed }: Paper
     }
   }, [current, flat, gl, invalidate, landmarks, named, polygons, revealed, theme])
 
-  useEffect(() => () => drawing?.map.dispose(), [drawing])
-  useEffect(() => () => detail?.map.dispose(), [detail])
+  // Lets go of a drawing once another one has taken its place.
+  const last = useRef(drawing?.map)
+  useEffect(() => {
+    if (last.current && last.current !== drawing?.map) discard(last.current)
+    last.current = drawing?.map
+  }, [drawing])
+  useEffect(() => () => last.current?.dispose(), [])
+
+  // A graphics card that was taken away forgets the squares, and nothing else has them.
+  useEffect(() => {
+    const canvas = gl.domElement
+    const forget = () => squares.clear()
+    canvas.addEventListener('webglcontextrestored', forget)
+    return () => {
+      canvas.removeEventListener('webglcontextrestored', forget)
+      squares.clear()
+    }
+  }, [gl, squares])
 
   useFrame(() => {
     if (!mesh.current || !material.current) return
@@ -135,11 +133,12 @@ export function PaperMap({ view, theme, flat, named, polygons, revealed }: Paper
 
   // Once the camera has moved.
   useFrame(({ camera, size, viewport }) => {
-    const laid = view.flatness === 1 && current
-    if (close.current) close.current.visible = laid && same(detail, { theme, landmarks, named, polygons })
-    if (!laid) {
-      // The room it takes is needed for the model.
-      if (detail && view.flatness === 0) setDetail(null)
+    const drawn = { theme, landmarks, named, polygons }
+    const shown = view.flatness === 1 && current
+    squares.group.visible = shown && squares.shows(drawn)
+    if (!shown) {
+      // The room they take is needed for the model.
+      if (view.flatness === 0) squares.clear()
       return
     }
     const now = performance.now()
@@ -151,39 +150,25 @@ export function PaperMap({ view, theme, flat, named, polygons, revealed }: Paper
     const patch = patchInView(camera)
     if (!patch) return
     const span = 2 * camera.position.y * Math.tan(THREE.MathUtils.degToRad((camera as THREE.PerspectiveCamera).fov) / 2)
-    const density = (size.height * viewport.dpr * SCALE) / span
-    if (density < SHEET_DENSITY * WORTH) return
-    if (detail && same(detail, { theme, landmarks, named, polygons }) && detail.density >= density * LACK && covers(detail.patch, patch)) return
-    if (view.dragging || now - rest.current.since < SETTLED) {
-      invalidate()
+    const onScreen = (size.height * viewport.dpr * SCALE) / span
+    const density = view.photo ? Math.max(onScreen, PHOTO_DENSITY) : onScreen
+    if (density < SHEET_DENSITY * WORTH) {
+      squares.clear()
       return
     }
-    const map = createPatch({ theme, landmarks, named, polygons }, patch, density)
-    gl.initTexture(map)
-    setDetail({ theme, landmarks, named, polygons, map, patch, density })
-    invalidate()
+    const resting = !view.dragging && now - rest.current.since >= SETTLED
+    if (!resting || squares.fill(gl, drawn, patch, density)) invalidate()
+    squares.group.visible = squares.shows(drawn)
   }, 0.5)
 
   if (!drawing) return null
-  const [x, z] = detail ? toWorld([detail.patch.x + detail.patch.width / 2, detail.patch.y + detail.patch.height / 2]) : [0, 0]
   return (
     <>
       <mesh ref={mesh} rotation-x={-Math.PI / 2} position-y={LIFT} renderOrder={ORDER}>
         <planeGeometry args={[WORLD_W, WORLD_D]} />
         <meshBasicMaterial ref={material} map={drawing.map} transparent opacity={FAINT} alphaTest={FAINT / 2} depthTest={false} depthWrite={false} />
       </mesh>
-      {detail && (
-        <mesh
-          ref={close}
-          rotation-x={-Math.PI / 2}
-          position={[x, LIFT, z]}
-          scale={[detail.patch.width * SCALE, detail.patch.height * SCALE, 1]}
-          renderOrder={PATCH_ORDER}
-        >
-          <planeGeometry args={[1, 1]} />
-          <meshBasicMaterial map={detail.map} transparent depthTest={false} depthWrite={false} />
-        </mesh>
-      )}
+      <primitive object={squares.group} position-y={LIFT} />
     </>
   )
 }

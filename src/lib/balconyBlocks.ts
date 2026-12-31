@@ -97,7 +97,7 @@ function create(block: Block, tiles: THREE.Color, id: number): THREE.BufferGeome
   }
   const [x, z] = [front[0] * PX, front[1] * PX]
   const middle = new Side(model, [x + 2, z], [x - 2, z], [0, -1], 960)
-  gable(middle, 0, roof, tiles, { half: 1.8, d: 0.3, up: 0.25, overhang: OVER })
+  gable(middle, 0, roof, tiles, { half: 1.8, d: 0.3, up: 0.12, overhang: OVER, pitch: 0.42 })
   // The doorway, and the white board that the name stands on.
   middle.panel(-0.7, 0.7, 0, 0.75, 0.03, DARK)
   model.slab(outlineOf([front[0] - 14, front[1] - 5.2, front[0] + 14, front[1] - 4]), STOREY - 0.1, STOREY + 0.36, PAINT.white)
