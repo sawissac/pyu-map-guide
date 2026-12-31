@@ -96,17 +96,17 @@ export function createCoverGeometry(): THREE.BufferGeometry {
 
 /** A closed hardback lying flat, with its underside at y = 0: two boards, a spine, the pages and perhaps a ribbon. */
 export function createBookGeometry({ width, depth, thick, cloth, ribbon }: Book): THREE.BufferGeometry {
-  const board = (y: number) => tinted(new RoundedBoxGeometry(width, BOARD, depth, 2, 0.5).translate(0, y, 0), cloth)
+  const board = (y: number) => tinted(new RoundedBoxGeometry(width, BOARD, depth, 1, 0.5).translate(0, y, 0), cloth)
   const parts = [
     board(BOARD / 2),
     board(thick - BOARD / 2),
-    tinted(new RoundedBoxGeometry(2.4, thick, depth, 2, 0.9).translate(-width / 2 + 1.2, thick / 2, 0), cloth),
+    tinted(new RoundedBoxGeometry(2.4, thick, depth, 1, 0.9).translate(-width / 2 + 1.2, thick / 2, 0), cloth),
     tinted(
-      new RoundedBoxGeometry(width - LIP - 2, thick - 2 * BOARD, depth - 2 * LIP, 1, 0.2).translate((2 - LIP) / 2, thick / 2, 0),
+      new THREE.BoxGeometry(width - LIP - 2, thick - 2 * BOARD, depth - 2 * LIP).translate((2 - LIP) / 2, thick / 2, 0),
       '#f1e8d2',
     ),
   ]
   // Hangs out at the foot of the pages.
-  if (ribbon) parts.push(tinted(new RoundedBoxGeometry(2.2, 0.3, 9, 1, 0.1).translate(14, thick / 2, depth / 2 + 1), ribbon))
+  if (ribbon) parts.push(tinted(new THREE.BoxGeometry(2.2, 0.3, 9).translate(14, thick / 2, depth / 2 + 1), ribbon))
   return merged(parts)
 }

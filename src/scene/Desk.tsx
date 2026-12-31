@@ -37,7 +37,7 @@ const BOOKS = { at: [90, -152], lowerTurn: 0.1, topTurn: -0.2 }
 
 /** A sheet lying flat, with one corner lifting off the desk. */
 function createSheet(curl: number) {
-  const geometry = new THREE.PlaneGeometry(PAPER_W, PAPER_H, 14, 20).rotateX(-Math.PI / 2)
+  const geometry = new THREE.PlaneGeometry(PAPER_W, PAPER_H, 6, 8).rotateX(-Math.PI / 2)
   const position = geometry.getAttribute('position')
   for (let i = 0; i < position.count; i++) {
     const u = position.getX(i) / PAPER_W + 0.5
@@ -87,7 +87,7 @@ export function Desk() {
     cover.map = createCoverTexture(invalidate)
     return { cover, face: createCoverGeometry(), top: createBookGeometry(TOP_BOOK), lower: createBookGeometry(LOWER_BOOK) }
   }, [invalidate])
-  const rubber = useMemo(() => tinted(new RoundedBoxGeometry(17, 5, 9, 2, 1.2), '#e9ede9'), [])
+  const rubber = useMemo(() => tinted(new RoundedBoxGeometry(17, 5, 9, 1, 1.2), '#e9ede9'), [])
 
   useEffect(
     () => () => {

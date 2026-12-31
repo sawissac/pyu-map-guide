@@ -140,7 +140,7 @@ function createPageTexture(left: boolean): THREE.CanvasTexture {
 
 /** An open leaf: it dips into the binding, rises, and lies down towards its outer edge. */
 function createLeaf(left: boolean): THREE.BufferGeometry {
-  const geometry = new THREE.PlaneGeometry(PAGE.wide - 1.2, PAGE.deep, 32, 32).rotateX(-Math.PI / 2)
+  const geometry = new THREE.PlaneGeometry(PAGE.wide - 1.2, PAGE.deep, 12, 10).rotateX(-Math.PI / 2)
   const position = geometry.getAttribute('position')
   for (let i = 0; i < position.count; i++) {
     const across = position.getX(i) / (PAGE.wide - 1.2) + 0.5
@@ -159,7 +159,7 @@ function createLeaf(left: boolean): THREE.BufferGeometry {
 /** The card cover, the pages under the open ones, and the wire that binds them. */
 function createBinding(): THREE.BufferGeometry {
   const { wide, deep } = PAGE
-  const cover = tinted(new RoundedBoxGeometry(wide * 2 + 3, 0.7, deep + 2, 2, 0.3).translate(0, 0.35, 0), '#31465a')
+  const cover = tinted(new RoundedBoxGeometry(wide * 2 + 3, 0.7, deep + 2, 1, 0.3).translate(0, 0.35, 0), '#31465a')
   const stacks = [-1, 1].flatMap((s) =>
     // Three thin blocks, a little out of line, so the edges read as many leaves.
     [0, 1, 2].map((i) =>
@@ -169,8 +169,9 @@ function createBinding(): THREE.BufferGeometry {
       ),
     ),
   )
+  // Only the upper half of each ring: the pages hide the rest.
   const rings = Array.from({ length: RINGS }, (_, i) =>
-    tinted(new THREE.TorusGeometry(1.9, 0.2, 6, 20).translate(0, STACK, ringAt(i)), '#9aa1a6'),
+    tinted(new THREE.TorusGeometry(1.9, 0.2, 4, 8, Math.PI).translate(0, STACK, ringAt(i)), '#9aa1a6'),
   )
   return merged([cover, ...stacks, ...rings])
 }

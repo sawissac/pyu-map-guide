@@ -34,7 +34,7 @@ export function createCloudGeometry(seed: number): THREE.BufferGeometry {
     const t = i / (count - 1) - 0.5
     const radius = 3.1 * (1 - Math.abs(t) * 1.05) + 0.9 + random() * 0.7
     puffs.push(
-      lump(radius, 3, random() * 10, 0.09)
+      lump(radius, 2, random() * 10, 0.09)
         .scale(1, 0.74, 0.9)
         .translate(t * 14, random() * 1.1, (random() - 0.5) * 2.6),
     )
