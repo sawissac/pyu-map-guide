@@ -1,10 +1,21 @@
-import { IconBallFootball, IconCamera, IconHelp, IconMoon, IconStackFront, IconTag, type TablerIcon } from '@tabler/icons-react'
+import { IconBallFootball, IconCamera, IconCopyright, IconHelp, IconMaximize, IconMoon, IconStackFront, IconTag, type TablerIcon } from '@tabler/icons-react'
+import { CAN_FILL_SCREEN, setFullScreen, useFullScreen } from '../lib/fullScreen'
 import type { DragMode } from '../lib/shots'
+import { setSeason, useSeason, type Season } from '../lib/weather'
+import type { CSSProperties } from 'react'
 import './MoreMenu.css'
 
 const DRAG_MODES: { id: DragMode; label: string }[] = [
   { id: 'move', label: 'Move' },
   { id: 'rotate', label: 'Rotate' },
+]
+
+/** By default the map has the weather there is at the campus. */
+const SEASONS: { id: Season; label: string }[] = [
+  { id: 'live', label: 'Default' },
+  { id: 'winter', label: 'Winter' },
+  { id: 'summer', label: 'Summer' },
+  { id: 'rainy', label: 'Rainy' },
 ]
 
 type MoreMenuProps = {
@@ -14,8 +25,9 @@ type MoreMenuProps = {
   flat: boolean
   onExplore: () => void
   onAbove: () => void
-  onScreenshot: () => void
+  onPhoto: () => void
   onHelp: () => void
+  onCredits: () => void
   showCodes: boolean
   onShowCodes: (show: boolean) => void
   dark: boolean
@@ -26,14 +38,15 @@ type MoreMenuProps = {
   onClose: () => void
 }
 
-/** What is needed now and then: things to do first, then settings, then help. */
+/** What is needed now and then: things to do first, then settings, then help and credits. */
 export function MoreMenu({
   roaming,
   flat,
   onExplore,
   onAbove,
-  onScreenshot,
+  onPhoto,
   onHelp,
+  onCredits,
   showCodes,
   onShowCodes,
   dark,
@@ -42,10 +55,13 @@ export function MoreMenu({
   onDragMode,
   onClose,
 }: MoreMenuProps) {
-  const action = (label: string, Icon: TablerIcon, testId: string, act: () => void) => (
+  const fullScreen = useFullScreen()
+  const season = useSeason()
+  /** Two of these make a row, or a wide one alone. */
+  const action = (label: string, Icon: TablerIcon, testId: string, act: () => void, wide = false) => (
     <button
       type="button"
-      className="more-menu__row"
+      className={wide ? 'more-menu__tile more-menu__tile--wide' : 'more-menu__tile'}
       data-testid={testId}
       onClick={() => {
         onClose()
@@ -66,37 +82,68 @@ export function MoreMenu({
 
   return (
     <div className="more-menu">
-      <div className="more-menu__group">
-        {!roaming && action('Explore as a ball or bird', IconBallFootball, 'app-character-button', onExplore)}
+      <div className="more-menu__group more-menu__group--tiles">
+        {!roaming && action('Explore as a ball or bird', IconBallFootball, 'app-character-button', onExplore, true)}
         {!roaming && !flat && action('Look from above', IconStackFront, 'shot-picker-above-button', onAbove)}
-        {action('Take a screenshot', IconCamera, 'app-screenshot-button', onScreenshot)}
+        {action('Take a photo', IconCamera, 'app-photo-button', onPhoto, roaming || flat)}
       </div>
       <div className="more-menu__group">
         {!roaming && setting('Building codes', IconTag, 'map-labels-codes-button', showCodes, onShowCodes)}
         {setting('Dark mode', IconMoon, 'app-theme-button', dark, onDark)}
-        {!roaming && !flat && (
-          <div className="more-menu__choice" role="group" aria-labelledby="more-menu-drag">
-            <span id="more-menu-drag" className="more-menu__label">
-              Drag to
+        {CAN_FILL_SCREEN && setting('Full screen', IconMaximize, 'more-menu-full-screen-button', fullScreen, setFullScreen)}
+      </div>
+      {/* The flat map has no weather, and only slides. */}
+      {!flat && (
+        <div className="more-menu__group more-menu__group--joined">
+          <div className="more-menu__choice" role="group" aria-labelledby="more-menu-weather">
+            <span id="more-menu-weather" className="more-menu__label">
+              Weather
             </span>
-            <span className={dragMode === 'rotate' ? 'more-menu__options more-menu__options--rotating' : 'more-menu__options'}>
-              {DRAG_MODES.map(({ id, label }) => (
+            <span
+              className="more-menu__options more-menu__options--seasons"
+              style={{ '--at': SEASONS.findIndex(({ id }) => id === season) } as CSSProperties}
+            >
+              {SEASONS.map(({ id, label }) => (
                 <button
                   key={id}
                   type="button"
-                  className={id === dragMode ? 'more-menu__option more-menu__option--selected' : 'more-menu__option'}
-                  aria-pressed={id === dragMode}
-                  data-testid={`drag-picker-${id}-button`}
-                  onClick={() => onDragMode(id)}
+                  className={['more-menu__option more-menu__option--compact', id === season && 'more-menu__option--selected'].filter(Boolean).join(' ')}
+                  aria-pressed={id === season}
+                  data-testid={`more-menu-weather-${id}-button`}
+                  onClick={() => setSeason(id)}
                 >
                   {label}
                 </button>
               ))}
             </span>
           </div>
-        )}
+          {!roaming && (
+            <div className="more-menu__choice" role="group" aria-labelledby="more-menu-drag">
+              <span id="more-menu-drag" className="more-menu__label">
+                Drag to
+              </span>
+              <span className={dragMode === 'rotate' ? 'more-menu__options more-menu__options--rotating' : 'more-menu__options'}>
+                {DRAG_MODES.map(({ id, label }) => (
+                  <button
+                    key={id}
+                    type="button"
+                    className={id === dragMode ? 'more-menu__option more-menu__option--selected' : 'more-menu__option'}
+                    aria-pressed={id === dragMode}
+                    data-testid={`drag-picker-${id}-button`}
+                    onClick={() => onDragMode(id)}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </span>
+            </div>
+          )}
+        </div>
+      )}
+      <div className="more-menu__group more-menu__group--tiles">
+        {action('Help', IconHelp, 'app-help-button', onHelp)}
+        {action('Credits', IconCopyright, 'more-menu-credits-button', onCredits)}
       </div>
-      <div className="more-menu__group">{action('Help', IconHelp, 'app-help-button', onHelp)}</div>
     </div>
   )
 }

@@ -1,19 +1,20 @@
 .fps-counter {
-  display: flex;
-  gap: 0.375rem;
-  width: fit-content;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
 }
 
 .fps-counter__reading {
   box-sizing: border-box;
   margin: 0;
-  padding: 0.1875rem 0.75rem;
+  padding: 0.1875rem 0;
   border-radius: 1rem;
   background: var(--paper);
   color: var(--ink-soft);
   font-size: 0.8125rem;
   font-weight: 500;
   line-height: 1.5;
+  text-align: center;
   white-space: nowrap;
   box-shadow: var(--float);
 }

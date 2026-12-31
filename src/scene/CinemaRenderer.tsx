@@ -1,11 +1,31 @@
 import { useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useMemo } from 'react'
 import * as THREE from 'three'
-import { CinemaPipeline } from '../lib/cinemaPipeline'
+import { CinemaPipeline, type FrameSettings } from '../lib/cinemaPipeline'
 import { clayUniforms } from '../lib/clayMaterial'
 import { HANDHELD } from '../lib/frameRate'
+import { printOf } from '../lib/photo'
 import { PHONE_WIDTH } from '../lib/space'
-import type { View } from './view'
+import type { PhotoView, View } from './view'
+
+/** What photo mode changes about a frame. The focus, the blur and the colours are all set by hand there. */
+function photoSettings({ settings, focus, frame }: PhotoView, view: View, size: { width: number; height: number }): Partial<FrameSettings> {
+  const spot = settings.blurMode === 'spot'
+  return {
+    // No shutter, so that aiming smears nothing.
+    lens: { ...view.lens, shutter: 0, diffusion: settings.glow, tilt: settings.blurMode === 'miniature' ? 1 : 0 },
+    focus,
+    zone: spot ? { centre: new THREE.Vector2(focus.x, focus.z), axis: new THREE.Vector2(1, 0), half: new THREE.Vector2(settings.spot, settings.spot) } : null,
+    zoneStrength: spot ? 1 : 0,
+    print: printOf(settings),
+    kept: new THREE.Vector4(
+      frame.x / size.width,
+      1 - (frame.y + frame.height) / size.height,
+      Math.max(1, frame.width) / size.width,
+      Math.max(1, frame.height) / size.height,
+    ),
+  }
+}
 
 /** Takes over drawing from the Canvas and puts every frame through the lens and grade. */
 export function CinemaRenderer({ view }: { view: View }) {
@@ -22,8 +42,11 @@ export function CinemaRenderer({ view }: { view: View }) {
 
   useEffect(() => () => pipeline.dispose(), [pipeline])
 
-  useFrame(({ scene, camera }, delta) => {
-    pipeline.render(scene, camera as THREE.PerspectiveCamera, {
+  useFrame((state, delta) => {
+    const { scene } = state
+    const camera = state.camera as THREE.PerspectiveCamera
+    const { photo } = view
+    const settings: FrameSettings = {
       lens: view.lens,
       focus: view.focus,
       zone: view.zone,
@@ -33,7 +56,26 @@ export function CinemaRenderer({ view }: { view: View }) {
       time: clayUniforms.uStepTime.value,
       plain: view.flatness,
       light: view.dragging && (HANDHELD || size.width <= PHONE_WIDTH),
-    })
+      ...(photo && photoSettings(photo, view, size)),
+    }
+    pipeline.render(scene, camera, settings)
+    if (!photo) return
+
+    const { aim, order } = photo
+    if (aim) {
+      photo.aim = null
+      aim.found(pipeline.worldAt(aim.at.x / size.width, 1 - aim.at.y / size.height))
+    }
+    if (order) {
+      photo.order = null
+      let picture: HTMLCanvasElement | null = null
+      try {
+        picture = pipeline.take(scene, camera, settings, { view: size, frame: photo.frame, longSide: order.longSide })
+      } catch {
+        // Out of memory, most likely. Whoever asked says so.
+      }
+      order.done(picture)
+    }
   }, 1)
 
   return null

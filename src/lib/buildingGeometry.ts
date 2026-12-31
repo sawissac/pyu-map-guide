@@ -219,7 +219,7 @@ function buildOne(building: PlainBuilding, order: number): Built {
   const { outline, eaves: roof, height, tiled } = shell
   const landmark = LANDMARKS[id]
   const model = PHOTO_MODELS.get(building.id)
-  if (model) return { soft: [], crisp: [model.create(new THREE.Color(landmark.roofColor), id)] }
+  if (model) return { soft: [], crisp: [model.create(landmark ? new THREE.Color(landmark.roofColor) : SLATE, id)] }
   const tone = TONES[building.tone].clone().multiplyScalar(0.9 + random() * 0.16)
   const soft = [
     paint(slab(outline, -0.05, 0.42, 0.16, 0.1), tone.clone().multiplyScalar(0.6), seed, id),

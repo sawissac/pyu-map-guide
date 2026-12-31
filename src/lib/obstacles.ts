@@ -191,11 +191,16 @@ const LEDGE = 0.5
 
 const EAVES_REACH = 2.5
 
-let tops: { points: [number, number][]; top: number }[] | null = null
+type Top = { points: [number, number][]; top: number; west: number; east: number; north: number; south: number }
 
-/** Height of whatever building stands over a point, or right beside it, or zero in the open. */
-export function wallTop(x: number, z: number) {
-  const added = addedPlots().find((plot) => onAddedPlot(plot, toMap(x, z), (EAVES + LEDGE) / SCALE, false))
+let tops: Top[] | null = null
+
+/**
+ * Height of whatever building stands over a point, or within `ledge` of it, or zero in the open. With a `ledge` below
+ * zero, the point has to be that far in from the edge of the roof.
+ */
+export function wallTop(x: number, z: number, ledge = LEDGE) {
+  const added = addedPlots().find((plot) => onAddedPlot(plot, toMap(x, z), (EAVES + ledge) / SCALE, false))
   // The roof is never steeper than half its depth.
   if (added) return (added.height + added.half[1]) * SCALE
   // Eaves stand out well past the walls the ground is measured from.
@@ -208,16 +213,19 @@ export function wallTop(x: number, z: number) {
     // The middle of a bent building may be out in the open, so it is asked halfway to each corner too.
     const spots = [middle, ...building.points.map((p): MapPoint => [(p[0] + middle[0]) / 2, (p[1] + middle[1]) / 2])]
     const top = Math.max(building.height * SCALE, ...spots.map((at) => roofTop(building, at)))
-    return { points: building.roofPoints.map((p) => toWorld(p)), top }
+    const points = building.roofPoints.map((p) => toWorld(p))
+    const [xs, zs] = [points.map((p) => p[0]), points.map((p) => p[1])]
+    return { points, top, west: Math.min(...xs), east: Math.max(...xs), north: Math.min(...zs), south: Math.max(...zs) }
   })
   let highest = 0
-  for (const { points, top } of tops) {
-    if (top <= highest) continue
+  for (const { points, top, west, east, north, south } of tops) {
+    if (top <= highest || x < west - ledge || x > east + ledge || z < north - ledge || z > south + ledge) continue
     const near = points.some(([ax, az], i) => {
       const [bx, bz] = points[(i + 1) % points.length]
-      return segmentDistance(x, z, { ax, az, bx, bz, radius: 0 }) < LEDGE
+      return segmentDistance(x, z, { ax, az, bx, bz, radius: 0 }) < Math.abs(ledge)
     })
-    if (near || pointInPolygon(x, z, points)) highest = top
+    // Near the edge is in, with a ledge outside it, and out with one inside it.
+    if (ledge > 0 ? near || pointInPolygon(x, z, points) : !near && pointInPolygon(x, z, points)) highest = top
   }
   return highest
 }

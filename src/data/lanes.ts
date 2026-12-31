@@ -15,6 +15,10 @@ function onRing(degrees: number): MapPoint {
  * the roads in roads.ts. Centrelines from OpenStreetMap, © OpenStreetMap contributors, in reference pixels.
  */
 const TRACED: Road[] = [
+  // The cobbled path through the garden of V Community, from its yard to the lake.
+  { id: 'v-garden', kind: 'path', width: 6, points: [[1128, -104], [1133, -80], [1150, -58], [1176, -34], [1190, 0], [1190, 36], [1172, 70], [1146, 92]] },
+  { id: 'v-garden-lake', kind: 'path', width: 5, points: [[1190, 6], [1212, 2], [1230, 2]] },
+
   // Around Saithantham Arena.
   { id: 'arena-ring', kind: 'service', width: 8, points: Array.from({ length: 145 }, (_, i) => onRing((i % 144) * 2.5)) },
   { id: 'arena-ring-north', kind: 'service', width: 8, points: [onRing(-45), [780, 208]] },

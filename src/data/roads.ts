@@ -55,8 +55,8 @@ const TRACED: Road[] = [
   { id: 's-lane', kind: 'main', width: 12, points: [[1135, 1509], [1200, 1480], [1265, 1458], [1325, 1446], [1350, 1455], [1370, 1475], [1392, 1509]] },
   { id: 'north-gate', kind: 'service', width: 10, points: [[997, 158], [1011, 97]] },
   { id: 'north-road', kind: 'main', width: 12, points: [[1011, 97], [1020, 50], [1035, 0], [1062, -83], [1073, -113], [1095, -178], [1086, -223], [1069, -259], [1052, -286]] },
-  { id: 'north-lane', kind: 'main', width: 10, points: [[1020, 52], [962, 45], [950, 5], [936, -96]] },
-  { id: 'north-lane-2', kind: 'main', width: 12, points: [[835, 17], [898, 17], [882, -95]] },
+  { id: 'north-lane', kind: 'main', width: 10, points: [[1020, 52], [962, 45], [946, 20], [942, -82]] },
+  { id: 'north-lane-2', kind: 'main', width: 12, points: [[835, 6], [897, 8], [882, -95]] },
   { id: 'union-drive', kind: 'service', width: 10, points: [[757, 790], [765, 812], [750, 828], [622, 900], [610, 902], [598, 882]] },
   { id: 'arts-drive', kind: 'service', width: 10, points: [[1190, 648], [1190, 690], [1295, 722], [1392, 757]] },
   { id: 'arts-drive-2', kind: 'service', width: 10, points: [[1302, 685], [1293, 720]] },
@@ -71,9 +71,10 @@ const TRACED: Road[] = [
   // Over the pond to Pantasanya and Trinity, on a wooden bridge.
   { id: 'walk-pond', kind: 'path', width: 7, late: true, points: [[924, 1322], [912, 1180], [912, 1128]] },
 
-  // North of the reference map, from OpenStreetMap.
-  { id: 'north-cross', kind: 'main', width: 10, points: [[846, -94], [882, -95], [936, -96], [997, -99], [1069, -102]] },
-  { id: 'north-mid', kind: 'main', width: 10, points: [[997, -99], [973, 28], [958, 34]] },
+  // North of the reference map, from OpenStreetMap. The lanes of V Community are moved to where the view from above on
+  // Google Maps has them: the street map draws them through its buildings.
+  { id: 'north-cross', kind: 'main', width: 10, points: [[846, -94], [882, -95], [924, -90], [942, -82], [997, -82], [1062, -82]] },
+  { id: 'north-mid', kind: 'main', width: 10, points: [[997, -82], [973, 28], [958, 34]] },
   { id: 'north-slip', kind: 'main', width: 10, points: [[1250, -186], [1211, -177], [1164, -170], [1107, -145], [1073, -113]] },
   { id: 'north-exit', kind: 'main', width: 10, points: [[1500, -345], [1491, -306], [1485, -278], [1490, -235], [1506, -200], [1536, -161], [1530, -120]] },
   { id: 'ne-street', kind: 'main', width: 10, points: [[1959, -194], [2022, -206], [2134, -233], [2234, -237], [2307, -224], [2555, -246], [2571, -113], [2322, -87], [2062, -60]] },

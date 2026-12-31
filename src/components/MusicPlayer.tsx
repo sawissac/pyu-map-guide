@@ -11,7 +11,6 @@ import {
 import { useCallback, useRef, type CSSProperties } from 'react'
 import { TRACKS } from '../data/music'
 import { useDismiss } from '../lib/dismiss'
-import { useMorph } from '../lib/motion'
 import { canSetVolume, nextTrack, pauseMusic, playMusic, previousTrack, seekMusic, setVolume, useMusic } from '../lib/music'
 import './MusicPlayer.css'
 
@@ -37,13 +36,11 @@ export function MusicPlayer({ open, onOpen }: MusicPlayerProps) {
   const { track, playing, loading, failed, time, volume } = useMusic()
   const { title, artist, seconds } = TRACKS[track]
   const sounding = playing && !loading
-  const name = playing ? title : 'Music'
   // The last bit of a second counts to the end.
   const at = Math.min(time, seconds)
 
   const close = useCallback(() => onOpen(false), [onOpen])
   useDismiss(open, close, { root, button, box })
-  useMorph(button, name)
 
   return (
     <div ref={root} className="music-player">
@@ -69,7 +66,7 @@ export function MusicPlayer({ open, onOpen }: MusicPlayerProps) {
           <IconX className={open ? 'music-player__sign' : 'music-player__sign music-player__sign--away'} stroke={1.75} />
         </span>
         <span className="music-player__name" aria-hidden="true">
-          {name}
+          Music
         </span>
       </button>
 

@@ -64,7 +64,8 @@ export function AnimationClock({ view, still }: { view: View; still: boolean }) 
       // The screen's own ticks are not quite even, so one may come a little early.
       // A touch ends an idle pause at once.
       if (now < due - 1 && !(view.idle && now - touched < STEP)) return
-      if (document.hasFocus()) wake()
+      // A picture on a timer is taken even if the window was left meanwhile.
+      if (document.hasFocus() || view.photo?.order) wake()
       else if (drawn > SETTLED && now > awakeUntil) return
       const quiet = now - touched
       view.idle = drawn > SETTLED && ((HANDHELD && quiet > IDLE_AFTER) || (character.resting && quiet > REST_IDLE_AFTER))

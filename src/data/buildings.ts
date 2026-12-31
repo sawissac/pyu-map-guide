@@ -1,5 +1,5 @@
 import { onPlot, fourArms, square } from '../lib/outlines'
-import { ARENA, MAIN_GATE, WEST_GATE, STOP_MAIN, STOP_BOONNAK, ATM_BOONNAK, ATM_PTT, V_RESIDENCE_NORTH, V_RESIDENCE_SOUTH, CANTEEN, CHALOEM_PRAKIAT, CHUMPON, PETE_CAFE, PRAGASOKE, BENJABAN, PANTASANYA, TRINITY, ARENA_OUTLINE, CHAPEL, EC, GRADUATE, LAW, LIBRARY, LIBRARY_EAST, NEHEMIAH, PANYAJARN, PANYAJARN_OUTLINE, PRESIDENT, STUDENTS, VIVORN, VIVORN_HALL, VIVORN_SHED } from './campus'
+import { ARENA, MAIN_GATE, WEST_GATE, STOP_MAIN, STOP_BOONNAK, ATM_BOONNAK, ATM_PTT, V_RESIDENCE_NORTH, V_RESIDENCE_SOUTH, CANTEEN, CHALOEM_PRAKIAT, CHUMPON, PETE_CAFE, PRAGASOKE, BENJABAN, PANTASANYA, TRINITY, ARENA_OUTLINE, CHAPEL, EC, GRADUATE, LAW, LIBRARY, LIBRARY_EAST, NEHEMIAH, PANYAJARN, PANYAJARN_OUTLINE, PRESIDENT, STUDENTS, V_COMMUNITY, VIVORN, VIVORN_HALL, VIVORN_SHED } from './campus'
 import { VIVORN_HALL_OUTLINE, VIVORN_OUTLINE } from './outlinesVivorn'
 import type { Building, Plot } from './types'
 
@@ -83,10 +83,7 @@ export const BUILDINGS: Building[] = [
   { id: 'b96', tone: 'stone', height: 15, roof: 'hip', points: [[182.8, 119.9], [141, 115.7], [142.8, 97.5], [184.6, 101.7]] },
   { id: 'b97', tone: 'stone', height: 15, roof: 'hip', points: [[1835, 88], [1898, 74], [1901, 91], [1838, 104]] },
   { id: 'b98', tone: 'stone', height: 15, roof: 'flat', drawn: true, points: square([1755, 87], -28.5, [-25, -22, 30, 11]) },
-  { id: 'b99', tone: 'stone', height: 26, roof: 'flat', points: [[1124.7, 111.9], [1025.9, 99], [1032.3, 49.8], [1131.2, 62.7]] },
-  { id: 'b100', tone: 'stone', height: 22, roof: 'flat', drawn: true, points: square([944, 78], 4.5, [3, -27, 44, 13, -52, -4]) },
   { id: 'b101', tone: 'stone', height: 11, roof: 'hip', points: [[1824, 34], [1850, 29], [1852, 40], [1827, 46]] },
-  { id: 'b102', tone: 'stone', height: 20, roof: 'hip', points: [[926.7, 71.2], [885.2, 66.7], [890.1, 21.2], [931.7, 25.7]] },
   { id: MAIN_GATE.footprint, tone: 'cream', height: 9, roof: 'flat', drawn: true, points: wallsOf(MAIN_GATE) },
   { id: WEST_GATE.footprint, tone: 'cream', height: 9, roof: 'flat', drawn: true, points: wallsOf(WEST_GATE) },
   { id: STOP_MAIN.footprint, tone: 'cream', height: 9, roof: 'flat', drawn: true, points: wallsOf(STOP_MAIN) },
@@ -117,8 +114,10 @@ export const BUILDINGS: Building[] = [
   { id: 'b124', tone: 'cream', height: 20, roof: 'hip', points: [[1851, 445], [1897, 433], [1915, 493], [1863, 498]] },
   { id: 'b125', tone: 'cream', height: 15, roof: 'hip', points: [[1839.7, 412.7], [1837.5, 394.8], [1897.3, 387.3], [1899.5, 405.2]] },
   { id: 'b126', tone: 'cream', height: 26, roof: 'flat', drawn: true, points: square([1842, 150], -13.5, [-16, -19, 72, 30, -70, 6]) },
-  { id: 'b128', tone: 'cream', height: 20, roof: 'hip', drawn: true, points: square([1102, 18], 14.5, [-30, -26, 27, 18]) },
-  { id: 'b129', tone: 'cream', height: 11, roof: 'hip', points: [[1013.5, 22.1], [986.8, 16], [992.1, 0], [1018.8, 0]] },
+
+  // V Community. The warehouse north of it runs on past the edge of the model.
+  ...V_COMMUNITY.map((plot): Building => ({ id: plot.footprint, tone: 'cream', height: 20, roof: 'flat', drawn: true, points: wallsOf(plot) })),
+  { id: 'vc-warehouse', tone: 'stone', height: 24, roof: 'flat', drawn: true, points: square([905, -262], -17, [-80, -80, 78, 26]) },
 
   // East of the highway, from OpenStreetMap.
   { id: LAW.footprint, tone: 'cream', height: 44, roof: 'hip', drawn: true, points: wallsOf(LAW) },

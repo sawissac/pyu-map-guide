@@ -13,6 +13,9 @@
 
 /* Every neutral is the same blue-green hue, from the page to the shadows. */
 :root {
+  /* A sideways swipe on a trackpad must not leave the page, nor pull it about. */
+  overscroll-behavior: none;
+
   /* Off-white, so large areas do not dazzle. */
   --page: #dfe8ea;
   --paper: #f6f9fa;

@@ -1,0 +1,144 @@
+.photo-review {
+  box-sizing: border-box;
+  width: min(44rem, calc(100vw - 1.5rem));
+  max-height: calc(100dvh - 1.5rem);
+  overflow: auto;
+  padding: 0.875rem 1rem 1rem;
+  border: 0;
+  border-radius: 1.625rem;
+  background: var(--paper);
+  box-shadow: var(--raise);
+  color: var(--ink);
+  /* It holds the focus itself as it opens. */
+  outline: none;
+  pointer-events: auto;
+  transition:
+    opacity var(--quick),
+    translate var(--steady) var(--settle),
+    scale var(--steady) var(--spring);
+
+  @starting-style {
+    opacity: 0;
+    translate: 0 1.5rem;
+    scale: 0.94;
+  }
+}
+
+.photo-review::backdrop {
+  background: rgb(8 18 22 / 0.6);
+  transition: opacity var(--steady);
+
+  @starting-style {
+    opacity: 0;
+  }
+}
+
+.photo-review__header {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  margin-bottom: 0.625rem;
+}
+
+.photo-review__title {
+  margin: 0;
+  font-size: 1.125rem;
+}
+
+.photo-review__size {
+  flex: 1;
+  color: var(--ink-soft);
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.photo-review__table {
+  height: 56dvh;
+  margin-bottom: 0.875rem;
+  overflow: hidden;
+  border-radius: 0.875rem;
+  /* Sets off a white border from the panel. */
+  background: var(--mist-deep);
+}
+
+.photo-review__image {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  opacity: 0;
+  transition: opacity var(--steady);
+}
+
+.photo-review__image--developed {
+  opacity: 1;
+}
+
+.photo-review__caption {
+  box-sizing: border-box;
+  width: 100%;
+  margin-top: 0.625rem;
+  padding: 0.625rem 0.875rem;
+  border: 2px solid var(--mist-deep);
+  border-radius: 1.25rem;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+}
+
+.photo-review__caption:focus-visible {
+  border-color: var(--amber);
+  outline: none;
+}
+
+.photo-review__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.875rem;
+}
+
+.photo-review__button {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
+  min-height: 2.75rem;
+  margin: 0;
+  padding: 0 0.75rem;
+  border: 0;
+  border-radius: 1.375rem;
+  background: var(--mist);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+  transition: scale var(--steady) var(--spring);
+}
+
+.photo-review__button--primary {
+  background: var(--amber);
+  color: var(--on-amber);
+}
+
+.photo-review__button:active {
+  scale: 0.97;
+}
+
+.photo-review__button:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+.photo-review__icon {
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+.photo-review__problem {
+  margin: 0.625rem 0 0;
+  color: var(--alert);
+  font-size: 0.875rem;
+}

@@ -3,13 +3,13 @@ import { clayUniforms } from './clayMaterial'
 import { NOISE_GLSL } from './glsl'
 
 /*
- * What is behind the model: a painted sky with drifting clouds, mountains in the mist and round-topped woods, in
+ * What is outside the windows of the room: a painted sky with drifting clouds, mountains in the mist and round-topped woods, in
  * the same flat shapes as the grass. It is drawn by direction, so it stays put as the camera turns, and it sinks as the
- * camera climbs, so that it always stands just behind the desk. By night the same country lies in moonlight, under stars.
+ * camera climbs. By night the same country lies in moonlight, under stars.
  */
 
-/** Mist at the foot of the hills. What is far off while exploring fades into it. Linear light, before the film grade. */
-export const MIST = {
+/** Mist at the foot of the hills. Linear light, before the film grade. */
+const MIST = {
   day: new THREE.Color().setRGB(0.155, 0.285, 0.225),
   night: new THREE.Color().setRGB(0.016, 0.034, 0.048),
 }
@@ -29,15 +29,19 @@ varying vec3 vDir;
 uniform float uNight;
 uniform float uStepTime;
 uniform float uBrightness;
-// How much of the view the picture takes in, against that of exploring.
+// How much of the view the picture takes in, against that it is painted for.
 uniform float uWide;
 uniform vec3 uSunDir;
 uniform vec3 uMistDay;
 uniform vec3 uMistNight;
+uniform float uGloom;
+uniform float uRain;
+uniform float uMist;
+uniform float uCold;
 ${NOISE_GLSL}
 const float TURN = 6.2831853;
-// How far off all of it stands, in world units: about where the desk ends.
-const float AWAY = 540.0;
+// How far off all of it stands, in world units: well outside the windows.
+const float AWAY = 6000.0;
 
 // The same paint by moonlight: far darker, bluer, and with less colour in it.
 vec3 lit(vec3 paint) {
@@ -151,6 +155,10 @@ vec3 nature() {
   color = heaped(color, blownAround, up, scale, 15.0, 0.165, 0.5, 21.0);
   color = heaped(color, blownAround, up, scale, 10.0, 0.085, 0.95, 37.0);
 
+  // One grey blanket on a gloomy day, a little uneven.
+  float cover = clayNoise(vec3(blown * 3.1, up * 7.0 + 11.0)).x;
+  color = mix(color, lit(mix(vec3(0.46, 0.49, 0.50), vec3(0.28, 0.31, 0.33), uRain) * mix(0.82, 1.18, cover)), uGloom * 0.96);
+
   float patches = clayNoise(vec3(way * 26.0, up * 60.0)).x;
   hills(color, up, 0.045 + 0.105 * ridge(way, 2.6, 31.0), vec3(0.110, 0.275, 0.360), vec3(0.150, 0.330, 0.400), 0.5, 0.8);
   hills(color, up, 0.030 + 0.075 * ridge(way, 3.4, 47.0), vec3(0.075, 0.215, 0.210), vec3(0.115, 0.285, 0.235), patches, 0.7);
@@ -159,6 +167,15 @@ vec3 nature() {
   float trees = 0.008 + 0.040 * ridge(way, 5.6, 71.0);
   hills(color, up, trees + 0.012 + crowns(around, 113.0, 5.0) * 0.016, vec3(0.035, 0.125, 0.045), vec3(0.075, 0.205, 0.055), patches, 0.3);
   hills(color, up, trees - 0.004 + crowns(around, 83.0, 9.0) * 0.020, vec3(0.055, 0.165, 0.045), vec3(0.125, 0.285, 0.065), patches, 0.2);
+  // Duller hills under clouds, lost in the mist, and rain in front of them.
+  vec3 veil = lit(mix(vec3(0.46, 0.50, 0.51), vec3(0.31, 0.34, 0.36), uRain));
+  color = mix(color, veil, clamp(uGloom * 0.34 + uMist * 0.55 + uCold * 0.12, 0.0, 0.85) * (1.0 - smoothstep(0.10, 0.45, up)));
+  if (uRain > 0.0) {
+    vec2 sheet = vec2(around * 95.0 + up * 5.0, up * 3.2 + uStepTime * 2.6);
+    float strand = clayHash(vec3(floor(sheet.x), 5.0, 1.0));
+    float drop = smoothstep(0.72, 1.0, fract(sheet.y + strand * 9.0)) * step(0.45, strand) * smoothstep(0.5, 0.2, abs(fract(sheet.x) - 0.5));
+    color += veil * drop * uRain * 0.35;
+  }
   return color;
 }
 
@@ -178,6 +195,10 @@ export function createNatureSky() {
       uBrightness: { value: 1 },
       uWide: { value: 1 },
       uSunDir: clayUniforms.uSunDir,
+      uGloom: clayUniforms.uGloom,
+      uRain: clayUniforms.uRain,
+      uMist: clayUniforms.uMist,
+      uCold: clayUniforms.uCold,
       uMistDay: { value: MIST.day },
       uMistNight: { value: MIST.night },
     },

@@ -31,6 +31,7 @@ insert into public.buildings (slug, name, detail, local_name, about, use, floors
   ('sport-field', 'Sport field', 'Track, football pitch and courts', null, null, 'sport', null),
   ('v-residence-a', 'V Residence, Building A', 'Condominium, north of the campus', null, null, 'hall', null),
   ('v-residence-b', 'V Residence, Building B', 'Condominium, north of the campus', null, null, 'hall', null),
+  ('v-community', 'V Community', 'Restaurants, shops and offices, north of the campus', null, null, 'shop', null),
   ('main-gate', 'Main Gate', 'By the highway', null, null, 'gate', null),
   ('west-gate-house', 'West Gate', 'By the river', null, null, 'gate', null),
   ('stop-main', 'Songthaew Stop', 'Inside the Main Gate', null, null, 'stop', null),
@@ -95,11 +96,11 @@ join public.buildings b using (slug)
 left join public.building_codes c on c.code = v.code;
 
 insert into public.map_points (kind, label, x, y) values
-  ('junction', 'A1', 882.00, -95.00),
-  ('junction', 'A2', 936.00, -96.00),
-  ('junction', 'A3', 997.00, -99.00),
-  ('junction', 'A4', 1070.99, -107.51),
-  ('junction', 'A5', 959.45, 33.10),
+  ('junction', 'A1', 881.96, -94.23),
+  ('junction', 'A2', 942.21, -83.00),
+  ('junction', 'A3', 997.00, -82.00),
+  ('junction', 'A4', 1067.35, -97.55),
+  ('junction', 'A5', 956.18, 35.51),
   ('junction', 'A6', 1020.15, 52.04),
   ('junction', 'A7', 664.99, 119.91),
   ('junction', 'A8', 994.82, 162.98),

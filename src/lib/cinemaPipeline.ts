@@ -4,7 +4,9 @@ import { clayUniforms } from './clayMaterial'
 import type { Zone } from './focusZone'
 import { HANDHELD } from './frameRate'
 import { NOISE_GLSL, SHAFT_GLSL } from './glsl'
+import { ROOM_GLSL } from './roomLight'
 import { blurScale, blurWidth, type Lens } from './lens'
+import { PLAIN_PRINT, type Print } from './photo'
 import { mulberry32 } from './space'
 
 const QUAD_VERTEX = /* glsl */ `
@@ -26,8 +28,8 @@ const ZONE_BLUR = 0.016
 const TILT_BLUR = 0.04
 /** Most blur anything gets, as a share of the same width. */
 const MAX_BLUR = 0.02
-/** Distance past which there is only the painted country behind the desk, and its share of that blur, or its shapes would be lost. */
-const BACKDROP = { from: 1550, blur: 0.22 }
+/** Distance past which there is only the painted country outside the windows, and its share of that blur, or its shapes would be lost. */
+const BACKDROP = { from: 2650, blur: 0.4 }
 
 /**
  * Tilted-lens focus. The sharp surface is a plane through the subject that can
@@ -78,10 +80,17 @@ varying vec2 vUv;
 uniform vec3 uCamPos;
 uniform vec3 uSunDir;
 uniform float uNight;
+uniform float uGloom;
+uniform float uMist;
+uniform float uCold;
 ${WORLD_GLSL}
 ${NOISE_GLSL}
 ${SHAFT_GLSL}
+${ROOM_GLSL}
 const int STEPS = ${HANDHELD ? 14 : 22};
+const int BEAM_STEPS = ${HANDHELD ? 7 : 12};
+// Past this far from the middle of the map there is no haze.
+const float HAZY = 470.0;
 void main() {
   vec3 world = worldAt(vUv);
   vec3 ray = world - uCamPos;
@@ -92,6 +101,11 @@ void main() {
   float t0 = 0.0;
   float t1 = hit;
   if (uCamPos.y > top) t0 = dir.y < -0.001 ? (top - uCamPos.y) / dir.y : hit;
+  // No steps are spent on where there is none.
+  float middle = -dot(uCamPos, dir);
+  float reach = sqrt(max(0.0, HAZY * HAZY - dot(uCamPos, uCamPos) + middle * middle));
+  t0 = max(t0, middle - reach);
+  t1 = min(t1, middle + reach);
   t0 = min(t0, t1);
 
   float jitter = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
@@ -110,9 +124,18 @@ void main() {
   float g = 0.22;
   float phase = (1.0 - g * g) / pow(1.0 + g * g - 2.0 * g * toSun, 1.5);
   vec3 rays = mix(vec3(3.00, 1.75, 0.74), vec3(1.15, 1.55, 2.15), uNight) * lit * 0.00034 * phase;
+  // Sunbeams in the air of the room, from the windows down to the floor.
+  float beam = 0.0;
+  float stride = min(hit, 2300.0) / float(BEAM_STEPS);
+  for (int i = 0; i < BEAM_STEPS; i++) beam += windowLight(uCamPos + dir * (float(i) + jitter) * stride, uSunDir) * stride;
+  rays += mix(vec3(1.0, 0.66, 0.34), vec3(0.16, 0.24, 0.38), uNight) * beam * 0.000060 * phase;
+  // The low sun of a cold morning is pale.
+  rays *= mix(vec3(1.0), vec3(0.42, 0.72, 1.35), uCold * (1.0 - uNight));
+  // No sun, no rays.
+  rays *= 1.0 - 0.94 * uGloom;
   // What the haze takes from the set it gives back as the light of the sky.
-  float clear = exp(-veil * 0.00026);
-  vec3 daylight = mix(vec3(0.24, 0.27, 0.27), vec3(0.030, 0.052, 0.080), uNight) * (1.0 - clear);
+  float clear = exp(-veil * 0.00026 * (1.0 + 7.0 * uMist));
+  vec3 daylight = mix(mix(vec3(0.24, 0.27, 0.27), vec3(0.33, 0.38, 0.41), uMist), vec3(0.030, 0.052, 0.080), uNight) * (1.0 - clear);
   gl_FragColor = vec4(rays + daylight, clear);
 }
 `
@@ -129,7 +152,8 @@ void main() {
   float w = 0.0;
   for (int i = 0; i < 4; i++) {
     vec2 o = (vec2(float(i & 1), float(i >> 1)) - 0.5) * uTexel;
-    vec3 s = min(texture(tColor, vUv + o).rgb, vec3(24.0));
+    // One broken pixel would spread over a whole disc.
+    vec3 s = clamp(texture(tColor, vUv + o).rgb, 0.0, 24.0);
     float k = 1.0 / (1.0 + max(s.r, max(s.g, s.b)));
     c += s * k;
     w += k;
@@ -155,7 +179,7 @@ void main() {
   float radius = uRing;
   float limit = uMaxBlur * 0.5;
   float angle = 0.0;
-  for (int i = 0; i < 90; i++) {
+  for (int i = 0; i < 280; i++) {
     if (radius >= limit) break;
     vec2 at = vUv + vec2(cos(angle), sin(angle)) * uTexel * radius;
     vec4 s = texture(tPrepared, at);
@@ -257,10 +281,58 @@ uniform float uExposure;
 uniform float uGrain;
 uniform float uNight;
 uniform float uPlain;
+uniform float uGloom;
+uniform float uCold;
+uniform float uRain;
+uniform float uMist;
+// What photo mode sets.
+uniform float uLight;
+uniform float uSaturation;
+uniform float uContrast;
+uniform float uWarmth;
+uniform float uFade;
+uniform vec3 uTone;
+uniform vec3 uShadows;
+uniform vec3 uLights;
+uniform float uVignette;
+// The part of the picture that is kept: its corner, and its size.
+uniform vec4 uKept;
+uniform float uGrainSize;
 float hash(vec2 p) {
   vec3 p3 = fract(vec3(p.xyx) * 0.1031);
   p3 += dot(p3, p3.yzx + 33.33);
   return fract((p3.x + p3.y) * p3.z);
+}
+// One film look: how much colour is left, a tint for the shadows and one for the lights, how much the darks are lifted
+// to a haze of their own colour, and how strong the contrast is. Lamps and red roofs keep more of their colour.
+vec3 look(vec3 color, float colour, vec3 shadows, vec3 lights, vec3 lift, float contrast) {
+  float grey = dot(color, vec3(0.2126, 0.7152, 0.0722));
+  float warm = smoothstep(0.02, 0.25, color.r - color.b);
+  color = mix(vec3(grey), color, mix(colour, min(1.0, colour + 0.22), warm));
+  color *= mix(shadows, lights, smoothstep(0.02, 0.50, grey));
+  // Around the middle grey, so the picture gets no brighter or darker by it.
+  color = 0.18 * pow(max(color, 0.0) / 0.18, vec3(contrast));
+  return color + lift * (1.0 - smoothstep(0.0, 0.6, grey));
+}
+// Each weather has a look of its own. A sunny day is left as it is.
+vec3 weathered(vec3 color) {
+  // Nights are dark enough, and blue already.
+  float day = 1.0 - 0.6 * uNight;
+  // Clouds: silver, soft and quiet.
+  if (uGloom > 0.0) color = mix(color, look(color, 0.74, vec3(0.96, 1.00, 1.08), vec3(1.05, 1.06, 1.07), vec3(0.006, 0.008, 0.011), 0.94), uGloom * day);
+  // Rain: teal shadows under pewter light. In a storm they turn to deep indigo, and the light goes.
+  if (uRain > 0.0) {
+    float storm = smoothstep(0.8, 1.0, uRain);
+    vec3 shadows = mix(vec3(0.74, 0.98, 1.12), vec3(0.70, 0.82, 1.06), storm);
+    vec3 lights = mix(vec3(0.90, 0.99, 1.04), vec3(0.80, 0.89, 0.96), storm);
+    color = mix(color, look(color, mix(0.88, 0.78, storm), shadows, lights, vec3(0.000, 0.004, 0.007), mix(1.08, 1.16, storm)), min(1.0, uRain * 1.25) * day);
+  }
+  // Winter: pale and blue, with clear light.
+  if (uCold > 0.0) color = mix(color, look(color, 0.70, vec3(0.86, 0.99, 1.22), vec3(0.97, 1.03, 1.12), vec3(0.004, 0.009, 0.018), 1.0), uCold * day);
+  // Fog, without the rain or the cold that bring a little of it along: bright pearl, with soft blacks.
+  float fog = max(0.0, uMist - 0.4) / 0.6;
+  if (fog > 0.0) color = mix(color, look(color, 0.76, vec3(1.04, 1.08, 1.12), vec3(1.14, 1.15, 1.15), vec3(0.010, 0.012, 0.014), 0.97), fog * day);
+  return color;
 }
 vec3 filmic(vec3 x) {
   return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0);
@@ -273,22 +345,58 @@ void main() {
   // Halation: bright edges bleed warm into the film base.
   color += max(glow - 2.8, 0.0) * vec3(0.30, 0.10, 0.03) * (0.4 + uDiffusion);
 
-  color = filmic(color * uExposure);
+  color = filmic(color * uExposure * uLight);
+
+  // The middle tones are opened up, so what lies in the shade keeps its colour.
+  color = pow(color, vec3(mix(0.88, 0.92, uNight)));
 
   float luma = dot(color, vec3(0.2126, 0.7152, 0.0722));
-  // The colours are held back, with teal in the shadows against amber in the light: the sun by day, windows by night.
-  color = mix(vec3(luma), color, mix(0.84, 0.88, uNight));
-  vec3 cool = mix(vec3(0.80, 1.00, 1.06), vec3(0.84, 1.00, 1.07), uNight);
-  vec3 warm = vec3(1.07, 1.00, 0.86);
+  // Muted colours gain the most, and strong ones, such as the roofs, are left as they are.
+  float most = max(color.r, max(color.g, color.b));
+  float strong = (most - min(color.r, min(color.g, color.b))) / max(most, 0.001);
+  float gain = mix(mix(1.22, 1.16, uNight), 0.95, strong);
+  // Pale walls in the shade would turn orange, so they are calmed instead.
+  float dingy = smoothstep(0.0, 0.03, color.r - color.g) * (1.0 - smoothstep(0.12, 0.45, luma)) * (1.0 - smoothstep(0.55, 0.8, strong));
+  color = max(mix(vec3(luma), color, mix(gain, 0.62, dingy)), 0.0);
+  // Sunlit lawns and trees lose the yellow that turns them olive.
+  float leafy = smoothstep(-0.03, 0.07, color.g - color.r) * smoothstep(0.0, 0.06, color.g - color.b) * (1.0 - uNight);
+  color *= mix(vec3(1.0), vec3(0.84, 0.97, 1.0), leafy);
+  color.b += 0.09 * leafy * color.g;
+  // Blue in the shadows against gold in the light: the sun by day, lamps by night. White stays nearly white by day.
+  vec3 cool = mix(vec3(0.90, 0.98, 1.10), vec3(0.80, 0.94, 1.18), uNight);
+  vec3 warm = mix(vec3(1.03, 1.00, 0.97), vec3(1.10, 1.00, 0.85), uNight);
   color *= mix(cool, warm, smoothstep(0.03, 0.62, luma));
-  color = mix(color, color * color * (3.0 - 2.0 * color), 0.34);
-  color = mix(color, clamp(texture(tFrame, vUv).rgb, 0.0, 1.0), uPlain);
+  color = mix(color, color * color * (3.0 - 2.0 * color), 0.46);
+  color = weathered(color);
+  color = mix(color, clamp(texture(tFrame, vUv).rgb * uLight, 0.0, 1.0), uPlain);
 
   vec3 srgb = mix(1.055 * pow(max(color, 0.0), vec3(1.0 / 2.4)) - 0.055, color * 12.92, step(color, vec3(0.0031308)));
+
+  float grey = dot(srgb, vec3(0.299, 0.587, 0.114));
+  srgb = mix(grey * uTone, srgb, uSaturation);
+  srgb = (srgb - 0.5) * uContrast + 0.5;
+  srgb *= 1.0 + vec3(0.13, 0.015, -0.17) * uWarmth;
+  srgb += mix(uShadows, uLights, smoothstep(0.1, 0.8, grey));
+  srgb = mix(srgb, vec3(0.78, 0.75, 0.72), uFade);
+  vec2 off = (vUv - uKept.xy) / uKept.zw * 2.0 - 1.0;
+  srgb *= 1.0 - uVignette * 0.85 * smoothstep(0.25, 1.9, dot(off, off));
+
   // Held still, so surfaces do not seem to crawl.
-  float n = hash(gl_FragCoord.xy + 57.0) + hash(gl_FragCoord.yx + 131.0) - 1.0;
+  vec2 speck = floor(gl_FragCoord.xy / uGrainSize);
+  float n = hash(speck + 57.0) + hash(speck.yx + 131.0) - 1.0;
   srgb += n * uGrain * (1.0 - 0.6 * luma);
   gl_FragColor = vec4(srgb, 1.0);
+}
+`
+
+/** How deep the picture is at one spot, spread over three bytes. */
+const DEPTH_FRAGMENT = /* glsl */ `
+uniform sampler2D tDepth;
+uniform vec2 uAt;
+void main() {
+  vec3 bytes = fract(min(texture(tDepth, uAt).r, 0.9999999) * vec3(1.0, 255.0, 65025.0));
+  bytes.xy -= bytes.yz / 255.0;
+  gl_FragColor = vec4(bytes, 1.0);
 }
 `
 
@@ -296,6 +404,7 @@ const DUST_VERTEX = /* glsl */ `
 attribute vec4 aSeed;
 uniform float uPixels;
 uniform float uNight;
+uniform float uCold;
 varying float vAlpha;
 varying float vDepth;
 ${FOCUS_GLSL}
@@ -310,7 +419,7 @@ void main() {
   float size = max(core + blur * 1.1, 1.4);
   gl_PointSize = size;
   float edge = smoothstep(0.0, 6.0, p.y) * (1.0 - smoothstep(34.0, 46.0, p.y));
-  vAlpha = min(1.0, (core * core + 0.7) / (size * size) * 2.4) * shaftMask(p, 0.0) * edge * (1.0 - 0.65 * uNight);
+  vAlpha = min(1.0, (core * core + 0.7) / (size * size) * 2.4) * mix(shaftMask(p, 0.0), 1.0, uCold) * edge * (1.0 - 0.65 * uNight);
   vDepth = gl_Position.z / gl_Position.w * 0.5 + 0.5;
 }
 `
@@ -319,13 +428,14 @@ const DUST_FRAGMENT = /* glsl */ `
 uniform sampler2D tDepth;
 uniform vec2 uResolution;
 uniform float uShown;
+uniform float uCold;
 varying float vAlpha;
 varying float vDepth;
 void main() {
   if (texture(tDepth, gl_FragCoord.xy / uResolution).r < vDepth) discard;
   float r = length(gl_PointCoord - 0.5) * 2.0;
   float disc = 1.0 - smoothstep(0.72, 1.0, r);
-  gl_FragColor = vec4(vec3(1.0, 0.62, 0.28) * 1.5 * disc * vAlpha * uShown, 1.0);
+  gl_FragColor = vec4(mix(vec3(1.0, 0.62, 0.28), vec3(0.62, 0.76, 0.92), uCold) * 1.5 * disc * vAlpha * uShown, 1.0);
 }
 `
 
@@ -367,7 +477,23 @@ export type FrameSettings = {
    * film grade, so that the colours of a drawing come through true.
    */
   plain: number
+  /** What photo mode makes of it. Left out, the lens alone counts. */
+  print?: Print
+  /** The part of the view that photo mode keeps, in shares of it from the bottom left: a corner, then the size. */
+  kept?: THREE.Vector4
 }
+
+/** A picture to be taken: a part of the view, in CSS pixels from the top left, and its longer side in pixels. */
+type Exposure = {
+  view: { width: number; height: number }
+  frame: { x: number; y: number; width: number; height: number }
+  longSide: number
+}
+
+/** The whole picture. */
+const ALL = new THREE.Vector4(0, 0, 1, 1)
+/** Samples of the blur: for each frame, for one while a handheld is dragged, and for a picture that is kept. */
+const BLUR_SAMPLES = { frame: 78, light: 30, kept: 260 }
 
 /** Renders the set through a simulated tilt lens, haze and film grade. */
 export class CinemaPipeline {
@@ -391,10 +517,17 @@ export class CinemaPipeline {
   private readonly invViewProj = new THREE.Matrix4()
   private readonly viewProj = new THREE.Matrix4()
   private readonly prevViewProj = new THREE.Matrix4()
+  /** How far the dust has risen, in seconds of rising. In the cold it sinks instead, like the first few flakes of snow. */
+  private risen = 0
+  private driftedAt = 0
   private hasPrevious = false
   private width = 1
   private height = 1
   private pixelRatio = 1
+  /** What setSize was last given. */
+  private sized: [number, number, number] = [1, 1, 1]
+  /** While a picture is taken: the size the whole view would have beside it, and how much finer than the screen it is. */
+  private taking: { width: number; height: number; finer: number } | null = null
 
   private readonly shared = {
     tDepth: { value: null as THREE.Texture | null },
@@ -421,6 +554,8 @@ export class CinemaPipeline {
   private readonly downPass: THREE.ShaderMaterial
   private readonly upPass: THREE.ShaderMaterial
   private readonly gradePass: THREE.ShaderMaterial
+  private readonly depthPass: THREE.ShaderMaterial
+  private readonly probe = new THREE.WebGLRenderTarget(1, 1, { depthBuffer: false })
 
   constructor(renderer: THREE.WebGLRenderer) {
     this.renderer = renderer
@@ -457,6 +592,9 @@ export class CinemaPipeline {
       uSunDir: s.uSunDir,
       uShaftDir: clayUniforms.uShaftDir,
       uNight: clayUniforms.uNight,
+      uGloom: clayUniforms.uGloom,
+      uMist: clayUniforms.uMist,
+      uCold: clayUniforms.uCold,
     })
     this.preparePass = pass(PREPARE_FRAGMENT, {
       ...world,
@@ -497,9 +635,25 @@ export class CinemaPipeline {
       uDiffusion: { value: 0 },
       uExposure: { value: 1 },
       uNight: clayUniforms.uNight,
+      uGloom: clayUniforms.uGloom,
+      uCold: clayUniforms.uCold,
+      uRain: clayUniforms.uRain,
+      uMist: clayUniforms.uMist,
       uGrain: { value: 0 },
       uPlain: { value: 0 },
+      uLight: { value: 1 },
+      uSaturation: { value: 1 },
+      uContrast: { value: 1 },
+      uWarmth: { value: 0 },
+      uFade: { value: 0 },
+      uTone: { value: new THREE.Vector3(1, 1, 1) },
+      uShadows: { value: new THREE.Vector3() },
+      uLights: { value: new THREE.Vector3() },
+      uVignette: { value: 0 },
+      uKept: { value: new THREE.Vector4(0, 0, 1, 1) },
+      uGrainSize: { value: 1 },
     })
+    this.depthPass = pass(DEPTH_FRAGMENT, { tDepth: s.tDepth, uAt: { value: new THREE.Vector2() } })
 
     const random = mulberry32(4242)
     const seed = new Float32Array(DUST_COUNT * 4)
@@ -523,6 +677,7 @@ export class CinemaPipeline {
           tDepth: s.tDepth,
           uShaftDir: clayUniforms.uShaftDir,
           uNight: clayUniforms.uNight,
+          uCold: clayUniforms.uCold,
           uResolution: s.uResolution,
           uPixels: { value: 1 },
           uShown: { value: 1 },
@@ -538,6 +693,7 @@ export class CinemaPipeline {
   }
 
   setSize(cssWidth: number, cssHeight: number, pixelRatio: number) {
+    this.sized = [cssWidth, cssHeight, pixelRatio]
     this.pixelRatio = pixelRatio
     this.width = Math.max(2, Math.floor(cssWidth * pixelRatio))
     this.height = Math.max(2, Math.floor(cssHeight * pixelRatio))
@@ -557,9 +713,12 @@ export class CinemaPipeline {
     this.hasPrevious = false
   }
 
-  render(scene: THREE.Scene, camera: THREE.PerspectiveCamera, settings: FrameSettings) {
-    const { lens, focus, zone, zoneStrength, lensBlur, delta, time, light, plain } = settings
-    const { renderer, shared } = this
+  /** Draws a frame on the canvas, or on `sheet`. */
+  render(scene: THREE.Scene, camera: THREE.PerspectiveCamera, settings: FrameSettings, sheet: THREE.WebGLRenderTarget | null = null) {
+    const { lens, focus, zone, zoneStrength, lensBlur, delta, time, light, plain, print = PLAIN_PRINT, kept = ALL } = settings
+    const { renderer, shared, taking } = this
+    /** Size of the whole view. A picture that is taken may be a part of it, and must look the same. */
+    const whole = taking ?? { width: this.width, height: this.height }
 
     camera.updateMatrixWorld()
     this.viewProj.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
@@ -576,7 +735,7 @@ export class CinemaPipeline {
     shared.uFocusNormal.value.copy(forward).lerp(upright.normalize(), lens.tilt).normalize()
 
     const distance = shared.uCamPos.value.distanceTo(sharp)
-    const across = blurWidth(this.width, this.height)
+    const across = blurWidth(whole.width, whole.height)
     const tiltBlur = across * TILT_BLUR * lens.tilt * (1 - zoneStrength)
     shared.uBlurScale.value = Math.max(blurScale(lens, distance, across) * lensBlur, tiltBlur)
     shared.uMaxBlur.value = Math.min(17 * this.pixelRatio, across * MAX_BLUR)
@@ -586,17 +745,35 @@ export class CinemaPipeline {
       shared.uZoneAxis.value.copy(zone.axis)
       shared.uZoneHalf.value.copy(zone.half)
     }
+    if (print.blur) {
+      shared.uBlurScale.value = across * print.blur.lens
+      shared.uMaxBlur.value = across * print.blur.most
+      shared.uZoneBlur.value = zone ? across * print.blur.zone : 0
+    }
     // Ring spacing that spends the whole sample budget on the current disc size.
     const reach = shared.uMaxBlur.value * 0.5
-    this.bokehPass.uniforms.uRing.value = Math.max(0.6, (reach * reach) / (2 * (light ? 30 : 78)))
+    this.bokehPass.uniforms.uRing.value = Math.max(0.6, (reach * reach) / (2 * BLUR_SAMPLES[taking ? 'kept' : light ? 'light' : 'frame']))
 
     this.composePass.uniforms.uShutter.value =
       !light && this.hasPrevious && delta > 0 && delta < 0.06 ? Math.min(1, lens.shutter / delta) : 0
     this.gradePass.uniforms.uDiffusion.value = lens.diffusion
     this.gradePass.uniforms.uExposure.value = lens.exposure
-    this.gradePass.uniforms.uGrain.value = 0.017 * Math.sqrt(lens.iso / 100)
+    const { look } = print
+    const grade = this.gradePass.uniforms
+    grade.uGrain.value = 0.017 * Math.sqrt(lens.iso / 100) + print.grain * 0.13
+    grade.uGrainSize.value = Math.max(1, Math.round(taking?.finer ?? 1))
+    grade.uLight.value = print.light
+    grade.uSaturation.value = look.saturation
+    grade.uContrast.value = look.contrast
+    grade.uWarmth.value = look.warmth
+    grade.uFade.value = look.fade
+    grade.uTone.value.fromArray(look.tone)
+    grade.uShadows.value.fromArray(look.shadows)
+    grade.uLights.value.fromArray(look.lights)
+    grade.uVignette.value = print.vignette
+    grade.uKept.value.copy(kept)
     this.dust.material.uniforms.uPixels.value =
-      this.height / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2))
+      whole.height / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2))
 
     // The backdrop is painted for a neutral print, so cancel out each lens's brightness.
     scene.backgroundIntensity = 1 / lens.exposure
@@ -615,7 +792,8 @@ export class CinemaPipeline {
     renderer.autoClear = false
     if (plain < 1) {
       this.drift(time)
-      this.dust.material.uniforms.uShown.value = 1 - plain
+      // Rain washes it out of the air.
+      this.dust.material.uniforms.uShown.value = (1 - plain) * (1 - clayUniforms.uRain.value)
       renderer.setRenderTarget(this.composed)
       renderer.render(this.dustScene, camera)
     }
@@ -634,11 +812,57 @@ export class CinemaPipeline {
       this.upPass.uniforms.uGain.value = 1
       this.draw(this.upPass, this.glow[i - 1])
     }
-    this.draw(this.gradePass, null)
+    this.draw(this.gradePass, sheet)
     renderer.autoClear = autoClear
 
     this.prevViewProj.copy(this.viewProj)
     this.hasPrevious = true
+  }
+
+  /** The spot in the world that shows at a point of the frame drawn last, in shares of it from the bottom left. */
+  worldAt(across: number, up: number): THREE.Vector3 {
+    this.depthPass.uniforms.uAt.value.set(across, up)
+    this.draw(this.depthPass, this.probe)
+    const bytes = new Uint8Array(4)
+    this.renderer.readRenderTargetPixels(this.probe, 0, 0, 1, 1, bytes)
+    this.renderer.setRenderTarget(null)
+    const depth = bytes[0] / 255 + bytes[1] / 255 ** 2 + bytes[2] / 255 ** 3
+    return new THREE.Vector3(across * 2 - 1, up * 2 - 1, depth * 2 - 1).applyMatrix4(this.invViewProj)
+  }
+
+  /** Draws a part of the view again at a size of its own, off the screen. Null if it cannot be made. */
+  take(scene: THREE.Scene, camera: THREE.PerspectiveCamera, settings: FrameSettings, { view, frame, longSide }: Exposure): HTMLCanvasElement | null {
+    const scale = longSide / Math.max(frame.width, frame.height)
+    const width = Math.max(2, Math.round(frame.width * scale))
+    const height = Math.max(2, Math.round(frame.height * scale))
+    const paper = document.createElement('canvas')
+    paper.width = width
+    paper.height = height
+    // Kept out of the graphics card, which is busy with the map and slow to give a picture back.
+    const pen = paper.getContext('2d', { willReadFrequently: true })
+    if (!pen) return null
+    const before = this.sized
+    const sheet = new THREE.WebGLRenderTarget(width, height, { depthBuffer: false })
+    const pixels = new Uint8ClampedArray(width * height * 4)
+    try {
+      this.taking = { width: view.width * scale, height: view.height * scale, finer: scale / before[2] }
+      this.setSize(width, height, 1)
+      camera.setViewOffset(view.width, view.height, frame.x, frame.y, frame.width, frame.height)
+      this.render(scene, camera, { ...settings, light: false, delta: 0, kept: ALL }, sheet)
+      this.renderer.readRenderTargetPixels(sheet, 0, 0, width, height, pixels)
+    } finally {
+      this.taking = null
+      camera.clearViewOffset()
+      this.renderer.setRenderTarget(null)
+      this.setSize(...before)
+      sheet.dispose()
+    }
+    // The graphics card counts its rows from the bottom.
+    const picture = pen.createImageData(width, height)
+    const row = width * 4
+    for (let y = 0; y < height; y++) picture.data.set(pixels.subarray((height - 1 - y) * row, (height - y) * row), y * row)
+    pen.putImageData(picture, 0, 0)
+    return paper
   }
 
   /** Moves the dust, and leaves out every speck outside the picture. */
@@ -648,13 +872,15 @@ export class CinemaPipeline {
     const index = geometry.index as THREE.BufferAttribute
     const { speck, dustStart: start } = this
     this.frustum.setFromProjectionMatrix(this.viewProj)
+    this.risen += (time - this.driftedAt) * (1 - 2.6 * clayUniforms.uCold.value)
+    this.driftedAt = time
     let shown = 0
     for (let i = 0; i < DUST_COUNT; i++) {
       const a = aSeed.getX(i)
       const b = aSeed.getY(i)
       speck.set(
         start[i * 3] + Math.sin(time * 0.11 * (0.5 + a) + b * 6.28) * 6,
-        2 + ((start[i * 3 + 1] + time * (0.25 + a * 0.5)) % DUST_RISE),
+        2 + THREE.MathUtils.euclideanModulo(start[i * 3 + 1] + this.risen * (0.25 + a * 0.5), DUST_RISE),
         start[i * 3 + 2] + Math.cos(time * 0.09 * (0.5 + b) + aSeed.getZ(i) * 6.28) * 6,
       )
       if (this.frustum.planes.some((plane) => plane.distanceToPoint(speck) < -DUST_MARGIN)) continue
@@ -676,7 +902,7 @@ export class CinemaPipeline {
 
   dispose() {
     this.scene.depthTexture?.dispose()
-    for (const t of [this.scene, this.haze, this.prepared, this.bokeh, this.composed, ...this.glow]) t.dispose()
+    for (const t of [this.scene, this.haze, this.prepared, this.bokeh, this.composed, this.probe, ...this.glow]) t.dispose()
     for (const m of [
       this.hazePass,
       this.preparePass,
@@ -685,6 +911,7 @@ export class CinemaPipeline {
       this.downPass,
       this.upPass,
       this.gradePass,
+      this.depthPass,
       this.dust.material,
     ]) m.dispose()
     this.dust.geometry.dispose()

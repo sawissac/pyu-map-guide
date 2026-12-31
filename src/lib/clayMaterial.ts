@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { LAWN_GLSL, NOISE_GLSL, SHAFT_GLSL } from './glsl'
 import { groundFieldTexture } from './groundField'
 import { TILE_COURSE, TILE_PITCH } from './roofGeometry'
+import { FOOTPRINT_GLSL, ROOM, ROOM_GLSL } from './roomLight'
 import { WORLD_D, WORLD_W } from './space'
 
 /** Uniforms every clay surface shares, so one write per frame drives the whole set. */
@@ -17,15 +18,28 @@ export const clayUniforms = {
   /** 1 once the campus has switched the building lights off for the evening, see buildingLights.ts. */
   uLightsOut: { value: 0 },
   uSelected: { value: -1 },
-  /** How far the grass is out, from 0 to 1. Only close to the ground. Written by Grass. */
+  /** The weather, written by Weather. All 0 on a clear, warm day: how much cloud hides the sun, from 0 to 1. */
+  uGloom: { value: 0 },
+  /** How hard it rains, and how far that is blown aside. */
+  uRain: { value: 0 },
+  uSlant: { value: 0 },
+  /** How wet the ground and the roofs are. They dry long after the rain. */
+  uWet: { value: 0 },
+  uCold: { value: 0 },
+  uMist: { value: 0 },
+  /** How much the lawn has turned as smooth as the grass, from 0 to 1. Only close to the ground. Written by Grass. */
   uGrass: { value: 0 },
+  /** How far the tufts themselves have come up, from 0 to 1. */
+  uGrassUp: { value: 0 },
   /** Where the grass grows around, as world x and z, and how far from there. */
   uGrassAround: { value: new THREE.Vector3() },
   /** Where the ball sits in the grass, as world x and z, and how much the grass makes room for it, from 0 to 1. */
   uGrassPress: { value: new THREE.Vector3() },
+  /** Where the character is, and the radius of the opening in the buildings that hide it, or 0. Written by CameraRig. */
+  uOpening: { value: new THREE.Vector4() },
 }
 
-export type ClayVariant = 'plain' | 'ground' | 'building' | 'wood' | 'grass'
+export type ClayVariant = 'plain' | 'ground' | 'building' | 'wood' | 'grass' | 'room'
 
 type ClayOptions = {
   variant?: ClayVariant
@@ -41,6 +55,8 @@ type ClayOptions = {
    * and a glowing rim. For the one thing that should stand out.
    */
   hero?: boolean
+  /** Whether it opens up where it comes between the camera and the character. */
+  opens?: boolean
 }
 
 /** How grainy cast shadows are. 0 is smooth. */
@@ -58,7 +74,7 @@ attribute vec4 aSpot;
 // How much light reaches it beside a wall.
 attribute float aOpen;
 uniform float uStepTime;
-uniform float uGrass;
+uniform float uGrassUp;
 uniform vec3 uGrassAround;
 uniform vec3 uGrassPress;
 varying vec2 vRoot;
@@ -76,7 +92,9 @@ const VERTEX_GRASS = /* glsl */ `
   vOpen = aOpen;
   // Smaller towards the edge of where it grows, so it has no border.
   float away = distance(aSpot.xy, uGrassAround.xy);
-  float size = aSpot.w * uGrass * (1.0 - smoothstep(uGrassAround.z * 0.7, uGrassAround.z, away));
+  // They do not all come up at the same time.
+  float late = fract(sin(dot(aSpot.xy, vec2(12.99, 78.23))) * 437.58) * 0.45;
+  float size = aSpot.w * smoothstep(late, late + 0.55, uGrassUp) * (1.0 - smoothstep(uGrassAround.z * 0.7, uGrassAround.z, away));
   float c = cos(aSpot.z);
   float s = sin(aSpot.z);
   vec3 tuft = vec3(position.x * c - position.z * s, position.y, position.x * s + position.z * c) * size;
@@ -106,6 +124,9 @@ const VERTEX_BODY = /* glsl */ `
 `
 
 const FRAGMENT_HEAD = /* glsl */ `
+#ifdef CLAY_OPENS
+uniform vec4 uOpening;
+#endif
 const float SHADOW_GRAIN = ${SHADOW_GRAIN.toFixed(3)};
 varying vec3 vClayPos;
 uniform float uStepTime;
@@ -117,6 +138,10 @@ uniform vec3 uSunDir;
 uniform vec2 uWorldSize;
 ${NOISE_GLSL}
 ${SHAFT_GLSL}
+uniform float uGloom;
+uniform float uRain;
+uniform float uWet;
+uniform float uCold;
 float clayOcclusion = 1.0;
 vec3 clayGlow = vec3(0.0);
 float clayGloss = 0.0;
@@ -152,7 +177,13 @@ float tileRelief(vec2 t) {
   return roll * 0.17 + row * 0.085;
 }
 #endif
-#ifdef CLAY_WOOD
+#if defined(CLAY_WOOD) || defined(CLAY_ROOM)
+${ROOM_GLSL}
+#endif
+#ifdef CLAY_ROOM
+${FOOTPRINT_GLSL}
+#endif
+#if defined(CLAY_WOOD) || defined(CLAY_ROOM)
 // Grain of the desk: long rings that swirl around the odd knot.
 float woodGrain(vec2 p) {
   float plank = floor(p.y / 62.0);
@@ -172,6 +203,18 @@ varying float vAlong;
 varying float vOpen;
 #endif
 #ifdef CLAY_GROUND
+// Rings where drops hit the ground, as a slope. One drop at a time in each square, each at its own time.
+vec2 rainRings(vec2 p, float time) {
+  vec2 square = floor(p);
+  float seed = clayHash(vec3(square, 3.0));
+  float beat = time * 1.5 + seed * 7.0;
+  float age = fract(beat);
+  vec2 spot = vec2(clayHash(vec3(square, floor(beat))), clayHash(vec3(square.yx, floor(beat) + 5.0))) * 0.5 + 0.25;
+  vec2 off = p - square - spot;
+  float away = length(off);
+  float ring = away - age * 0.24;
+  return off / max(away, 0.001) * sin(clamp(ring * 42.0, -3.14159, 3.14159)) * (1.0 - age) * (1.0 - smoothstep(0.2, 0.25, away));
+}
 uniform float uGrass;
 uniform sampler2D uField;
 vec4 readField(vec2 p) { return texture(uField, p / uWorldSize + 0.5); }
@@ -189,6 +232,19 @@ float groundRelief(vec2 p) {
 `
 
 const FRAGMENT_COLOR = /* glsl */ `
+#ifdef CLAY_OPENS
+if (uOpening.w > 0.0) {
+  // A round hole in the picture, through everything nearer than the character. Its rim is a fine grain.
+  vec3 openWay = uOpening.xyz - cameraPosition;
+  float openFar = length(openWay);
+  openWay /= openFar;
+  vec3 openAt = vClayPos - cameraPosition;
+  float openAlong = dot(openAt, openWay);
+  float openRadius = uOpening.w * openAlong / openFar;
+  float openOff = length(openAt - openWay * openAlong);
+  if (openAlong < openFar - 0.2 && openOff < openRadius * (0.93 + 0.07 * clayHash(vec3(floor(gl_FragCoord.xy), 1.0)))) discard;
+}
+#endif
 {
   float grainy = clayNoise(vClayPos * 0.55 + 11.0).x * 0.6 + clayNoise(vClayPos * 2.3).x * 0.4;
 
@@ -198,14 +254,10 @@ const FRAGMENT_COLOR = /* glsl */ `
   vec4 fd = readField(gp);
   if (isTop) {
     float aa = max(fwidth(gp.x), fwidth(gp.y)) * 0.75 + 0.02;
-    float lawn = clayNoise(vec3(gp * 0.045, 2.0)).x;
-    // Lawn: mown green drifting into sunnier, drier patches.
-    vec3 base = mix(vec3(0.150, 0.300, 0.080), vec3(0.290, 0.400, 0.110), smoothstep(0.25, 0.8, lawn));
-    // Close to the ground it is painted like the grass that grows on it, and as smooth.
-    if (uGrass > 0.0) {
-      base = mix(base, lawnPaint(gp), uGrass);
-      clayUneven = mix(1.0, 0.25, uGrass * smoothstep(0.0, 0.3, min(fd.x, min(fd.y, fd.z))));
-    }
+    // Painted like the grass that grows on it, from any height, so that no colour changes as the grass comes and goes.
+    vec3 base = lawnPaint(gp);
+    // Close to the ground the lawn is as smooth as that grass too.
+    clayUneven = mix(1.0, 0.25, uGrass * smoothstep(0.0, 0.3, min(fd.x, min(fd.y, fd.z))));
     vec3 road = vec3(0.440, 0.500, 0.560);
     vec3 lane = vec3(0.560, 0.590, 0.620);
     // Pale at the bank, deeper blue towards the middle.
@@ -222,6 +274,19 @@ const FRAGMENT_COLOR = /* glsl */ `
     base = mix(base, water, wet);
     clayGloss = wet * 0.8;
     clayWater = wet;
+    if (uWet > 0.0) {
+      // Darker, and roads shine where water stands on them.
+      float paved = (1.0 - wet) * (1.0 - smoothstep(-aa, aa, min(fd.x, fd.y)));
+      float puddle = smoothstep(0.42, 0.62, clayNoise(vec3(gp * 0.7, 13.0)).x);
+      base *= mix(1.0, mix(0.80, mix(0.66, 0.46, puddle), paved), uWet * (1.0 - wet));
+      clayGloss = max(clayGloss, uWet * paved * mix(0.35, 0.8, puddle));
+      // Too small to see from far off.
+      float seen = uRain * (1.0 - smoothstep(0.10, 0.35, fwidth(gp.x) + fwidth(gp.y)));
+      if (seen > 0.0) {
+        vec2 rings = (rainRings(gp * 0.9, uStepTime) + rainRings(gp * 1.3 + 7.0, uStepTime + 3.0)) * seen * max(wet, paved * puddle);
+        clayRelief += vec3(rings.x, 0.0, rings.y) * 0.45;
+      }
+    }
     diffuseColor.rgb = base;
 
     // Contact shade where buildings and banks meet the ground.
@@ -262,26 +327,58 @@ const FRAGMENT_COLOR = /* glsl */ `
 
   #ifdef CLAY_GRASS
   // One green for the whole tuft, that of the ground it stands on, with a little light on the tips.
-  diffuseColor.rgb = lawnPaint(vRoot) * mix(0.94, 1.12, vAlong * vAlong);
-  clayOcclusion *= vOpen;
+  // At the rim of a thin leaf the value between its corners can shoot far past theirs, and colours turn negative by it.
+  float tip = clamp(vAlong, 0.0, 1.0);
+  tip *= tip;
+  diffuseColor.rgb = lawnPaint(vRoot) * mix(0.94, 1.12, tip);
+  // Frost sits on the tips.
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.75, 0.74, 0.68), uCold * mix(0.05, 0.26, tip));
+  diffuseColor.rgb *= 1.0 - 0.20 * uWet;
+  clayOcclusion *= clamp(vOpen, 0.0, 1.0);
   #endif
 
   #ifdef CLAY_WOOD
   {
-    vec2 wp = vClayPos.xz;
+    vec3 face = abs(normalize(cross(dFdx(vClayPos), dFdy(vClayPos))));
+    bool onTop = face.y > 0.5;
+    // On the desk's sides and drawers the grain runs along as well.
+    vec2 wp = onTop ? vClayPos.xz : vec2(face.z > face.x ? vClayPos.x : vClayPos.z, vClayPos.y * 1.7 + 400.0);
+    vec3 stain = diffuseColor.rgb;
     float grain = woodGrain(wp);
     float plank = floor(wp.y / 62.0);
     vec3 dark = vec3(0.235, 0.112, 0.048);
     vec3 pale = vec3(0.520, 0.300, 0.145);
-    diffuseColor.rgb = mix(dark, pale, 0.18 + grain * 0.72) * mix(0.86, 1.1, clayHash(vec3(plank, 3.0, 8.0)));
+    diffuseColor.rgb = stain * mix(dark, pale, 0.18 + grain * 0.72) * mix(0.86, 1.1, clayHash(vec3(plank, 3.0, 8.0)));
     // Joint between two boards.
     float gap = abs(fract(wp.y / 62.0 + 0.5) - 0.5) * 62.0;
-    clayOcclusion *= mix(0.42, 1.0, smoothstep(0.1, 0.55 + fwidth(wp.y), gap));
+    if (onTop) clayOcclusion *= mix(0.42, 1.0, smoothstep(0.1, 0.55 + fwidth(wp.y), gap));
     // The model's own weight on the desk: a soft shade all around its foot.
     vec2 rim = abs(wp) - uWorldSize * 0.5 + 12.0;
     float away = length(max(rim, 0.0)) + min(max(rim.x, rim.y), 0.0) - 12.0;
-    clayOcclusion *= mix(0.45, 1.0, smoothstep(-1.0, 15.0, away));
+    if (onTop) clayOcclusion *= mix(0.45, 1.0, smoothstep(-1.0, 15.0, away));
+    // Under the top's edge.
+    else clayOcclusion *= mix(1.0, 0.5, smoothstep(-70.0, -24.0, vClayPos.y) * step(vClayPos.y, -23.5));
     clayGloss = 0.24;
+  }
+  #endif
+
+  #ifdef CLAY_ROOM
+  {
+    float up = vClayPos.y - ${ROOM.floor.toFixed(1)};
+    if (up < 1.5) {
+      vec2 at = vClayPos.zx + vec2(0.0, 31.0);
+      float board = floor(at.y / 62.0);
+      float grain = woodGrain(at);
+      diffuseColor.rgb = mix(vec3(0.270, 0.140, 0.066), vec3(0.490, 0.300, 0.160), 0.25 + grain * 0.6) * mix(0.82, 1.1, clayHash(vec3(board, 5.0, 2.0)));
+      float gap = abs(fract(at.y / 62.0 + 0.5) - 0.5) * 62.0;
+      clayOcclusion *= mix(0.55, 1.0, smoothstep(0.2, 1.2 + fwidth(at.y), gap));
+      clayGloss = 0.2;
+    }
+    if (up < 9.0) clayOcclusion *= standingShade(vClayPos.xz);
+    // Corners get less light. The nearest surface is most likely the one this is on, so the next one counts.
+    vec3 wall = vec3(${ROOM.x.toFixed(1)} - abs(vClayPos.x), min(up, ${(ROOM.ceiling - ROOM.floor).toFixed(1)} - up), ${ROOM.z.toFixed(1)} - abs(vClayPos.z));
+    float next = wall.x + wall.y + wall.z - min(wall.x, min(wall.y, wall.z)) - max(wall.x, max(wall.y, wall.z));
+    clayOcclusion *= mix(0.62, 1.0, smoothstep(-20.0, 210.0, next));
   }
   #endif
 
@@ -304,6 +401,9 @@ const FRAGMENT_COLOR = /* glsl */ `
     // Weathering: darker towards each row's foot, with the odd stained patch.
     float stain = clayNoise(vClayPos * vec3(0.42, 0.42, 0.42) + 60.0).x;
     diffuseColor.rgb *= mix(1.03, 0.94, smoothstep(0.45, 0.85, stain));
+    // Wet tiles are deeper in colour, and shine.
+    diffuseColor.rgb *= 1.0 - 0.24 * uWet;
+    clayGloss = 0.42 * uWet;
     // Shade under each overlap and in the gutter beside each roll.
     float lap = smoothstep(0.0, 0.2, fract(row));
     float gutter = smoothstep(0.94, 1.22, x) + (1.0 - smoothstep(0.80, 0.94, x));
@@ -351,7 +451,9 @@ const FRAGMENT_COLOR = /* glsl */ `
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.64, 0.63, 0.58), isOther * mix(0.68, 0.45, uNight));
   #endif
 
+  #ifndef CLAY_ROOM
   diffuseColor.rgb *= mix(0.86, 1.12, grainy);
+  #endif
   #ifdef CLAY_HERO
   // Richer than the paint as mixed, or so small a thing washes out against the ground.
   diffuseColor.rgb *= 0.72;
@@ -364,7 +466,7 @@ const FRAGMENT_NORMAL = /* glsl */ `
   #ifdef CLAY_GRASS
   // Lit as the ground is, from either side, so that leaves are flat shapes of colour. Dents would not show on them.
   normal = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
-  #else
+  #elif !defined(CLAY_ROOM)
   vec3 worldNormal = inverseTransformDirection(normal, viewMatrix);
   float footprint = length(fwidth(vClayPos));
   float dry = 1.0 - clayGloss;
@@ -388,6 +490,14 @@ const FRAGMENT_NORMAL = /* glsl */ `
 
   g = g * uDent * dry * clayUneven + clayRelief;
   vec3 tangentPart = g - dot(g, worldNormal) * worldNormal;
+  // A thin frost on whatever faces the sky, in patches. The model is out in the cold, the desk is not.
+  if (uCold > 0.0 && vClayPos.y > -0.6 && all(lessThan(abs(vClayPos.xz), uWorldSize * 0.5))) {
+    #if !defined(CLAY_WOOD) && !defined(CLAY_HERO)
+    float rime = smoothstep(0.25, 0.75, clayNoise(vClayPos * 0.32 + 80.0).x * 0.6 + clayNoise(vClayPos * 1.9 + 9.0).x * 0.4);
+    float frost = uCold * smoothstep(0.35, 0.85, worldNormal.y) * mix(0.05, 0.30, rime) * (1.0 - clayWater);
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.75, 0.74, 0.68), frost);
+    #endif
+  }
   worldNormal = normalize(worldNormal - tangentPart);
   normal = normalize((viewMatrix * vec4(worldNormal, 0.0)).xyz);
   #endif
@@ -408,6 +518,21 @@ clayGrain = mix(clayGrain, 0.5, uGrass);
 /** What a surface gives off by itself. */
 const FRAGMENT_GLOW = /* glsl */ `
 totalEmissiveRadiance += clayGlow;
+#if defined(CLAY_WOOD) || defined(CLAY_ROOM)
+{
+  vec3 way = inverseTransformDirection(normal, viewMatrix);
+  #ifdef CLAY_ROOM
+  // Daylight that walls and floor throw back at each other, or moonlight, which is hardly any.
+  totalEmissiveRadiance += diffuseColor.rgb * clayOcclusion * mix(mix(vec3(0.150, 0.132, 0.108), vec3(0.092, 0.102, 0.110), uGloom), vec3(0.010, 0.014, 0.022), uNight);
+  float share = 1.0;
+  #else
+  // Little of it on the desk, whose light is set for the model. Its sides and drawers get the daylight of the room.
+  float share = 0.35;
+  totalEmissiveRadiance += diffuseColor.rgb * clayOcclusion * (1.0 - smoothstep(0.3, 0.6, way.y)) * mix(mix(vec3(0.230, 0.200, 0.165), vec3(0.150, 0.160, 0.165), uGloom), vec3(0.012, 0.016, 0.024), uNight);
+  #endif
+  totalEmissiveRadiance += diffuseColor.rgb * clayOcclusion * lampLight(vClayPos, way) * 1.05 * share * max(uNight, uGloom * 0.22);
+}
+#endif
 #ifdef CLAY_HERO
 {
   vec3 toEye = normalize(vViewPosition);
@@ -444,6 +569,9 @@ const LIGHTS_WITH_SHAFTS = THREE.ShaderChunk.lights_fragment_begin.replace(
   if (dot(directLight.direction, normalize((viewMatrix * vec4(uSunDir, 0.0)).xyz)) > 0.98) {
     #ifdef CLAY_WOOD
     directLight.color *= mix(mix(0.30, 0.86, shaftMask(vClayPos, 0.0)), 0.42, uNight * 0.5);
+    directLight.color *= mix(mix(0.35, 1.1, windowLight(vClayPos, uSunDir)), 1.0, uNight * 0.7);
+    #elif defined(CLAY_ROOM)
+    directLight.color *= windowLight(vClayPos, uSunDir) * pastDesk(vClayPos + normalize(uSunDir) * 2.0, uSunDir) * mix(1.5, 0.8, uNight);
     #else
     // The moon reaches everywhere, so the rays are only a hint on the model at night.
     directLight.color *= mix(mix(0.16, 1.25, shaftMask(vClayPos, 0.0)), 0.9, uNight * 0.75);
@@ -464,13 +592,16 @@ export function createClayMaterial({
   dent = 1,
   glow = 0,
   hero = false,
+  opens = false,
 }: ClayOptions = {}): THREE.MeshStandardMaterial {
   const material = new THREE.MeshStandardMaterial({ color, roughness, metalness: 0, vertexColors })
   material.emissive.set(color).multiplyScalar(glow)
   if (hero) material.defines = { ...material.defines, CLAY_HERO: '' }
 
+  if (opens) material.defines = { ...material.defines, CLAY_OPENS: '' }
   if (variant === 'ground') material.defines = { ...material.defines, CLAY_GROUND: '' }
   if (variant === 'wood') material.defines = { ...material.defines, CLAY_WOOD: '' }
+  if (variant === 'room') material.defines = { ...material.defines, CLAY_ROOM: '' }
   if (variant === 'grass') material.defines = { ...material.defines, CLAY_GRASS: '' }
   if (variant === 'building') material.defines = { ...material.defines, CLAY_BUILDING: '' }
 
@@ -482,16 +613,21 @@ export function createClayMaterial({
       uShaftDir: clayUniforms.uShaftDir,
       uNight: clayUniforms.uNight,
       uLightsOut: clayUniforms.uLightsOut,
+      uGloom: clayUniforms.uGloom,
+      uRain: clayUniforms.uRain,
+      uWet: clayUniforms.uWet,
+      uCold: clayUniforms.uCold,
       uWorldSize: { value: new THREE.Vector2(WORLD_W, WORLD_D) },
       uDent: { value: dent },
     })
+    if (opens) shader.uniforms.uOpening = clayUniforms.uOpening
     if (variant === 'ground') {
       shader.uniforms.uField = { value: groundFieldTexture }
       shader.uniforms.uGrass = clayUniforms.uGrass
     }
     if (variant === 'grass') {
-      const { uGrass, uGrassAround, uGrassPress } = clayUniforms
-      Object.assign(shader.uniforms, { uGrass, uGrassAround, uGrassPress })
+      const { uGrassUp, uGrassAround, uGrassPress } = clayUniforms
+      Object.assign(shader.uniforms, { uGrassUp, uGrassAround, uGrassPress })
     }
 
     shader.vertexShader = shader.vertexShader
@@ -517,6 +653,6 @@ export function createClayMaterial({
       .replace('#include <lights_fragment_begin>', `${FRAGMENT_GRAIN}\n${LIGHTS_WITH_SHAFTS}`)
       .replace('#include <aomap_fragment>', `#include <aomap_fragment>\n${FRAGMENT_OCCLUSION}`)
   }
-  material.customProgramCacheKey = () => `clay-${variant}${hero ? '-hero' : ''}`
+  material.customProgramCacheKey = () => `clay-${variant}${hero ? '-hero' : ''}${opens ? '-opens' : ''}`
   return material
 }

@@ -1,0 +1,43 @@
+.weather-card {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  /* As high as the music button beside it. */
+  height: 3.25rem;
+  padding: 0 0.25rem;
+  border-radius: 1.625rem;
+  background: color-mix(in srgb, currentColor 12%, var(--paper));
+  box-shadow: var(--float);
+  transition:
+    color var(--grand),
+    opacity var(--steady) var(--settle);
+
+  @starting-style {
+    opacity: 0;
+  }
+}
+
+.weather-card--cold {
+  color: light-dark(#1259a8, #86c1ff);
+}
+
+.weather-card--cool {
+  color: light-dark(#07666b, #62d2cd);
+}
+
+.weather-card--warm {
+  color: light-dark(#875200, #ffc561);
+}
+
+.weather-card--hot {
+  color: light-dark(#b3142f, #ff8b8b);
+}
+
+.weather-card__temperature {
+  margin: 0;
+  font-size: 1.0625rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}

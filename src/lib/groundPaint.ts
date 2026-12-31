@@ -49,7 +49,7 @@ function baysOf(lot: CarPark): Bay[] {
   const bays: Bay[] = []
   for (const v of lot.rows ?? Array.from({ length: 9 }, (_, row) => (row - 4) * ROW_PITCH)) {
     for (let i = -24; i <= 24; i++) {
-      for (const side of [-1, 1]) {
+      for (const side of lot.oneSided ? [lot.oneSided] : [-1, 1]) {
         const u = i * BAY_WIDTH
         const middle = at(u, v + (side * BAY_DEPTH) / 2)
         const fits = [-1, 1].every((e) => pointInPolygon(...at(u + e * 8, v + side * (BAY_DEPTH + 5)), lot.points) && pointInPolygon(...at(u + e * 8, v), lot.points))
@@ -68,7 +68,7 @@ export type ParkedCar = { at: MapPoint; /** Degrees clockwise from east. */ head
 /** Fills a good share of the bays, nose in or nose out. */
 export function parkedCars(): ParkedCar[] {
   const random = mulberry32(911)
-  return BAYS.flatMap(({ lot, bays }) =>
+  const parked = BAYS.flatMap(({ lot, bays }) =>
     bays.flatMap(({ at }) => {
       const taken = random() < 0.58
       const heading = lot.rowAngle + (random() < 0.8 ? 90 : -90) + (random() - 0.5) * 5
@@ -76,6 +76,7 @@ export function parkedCars(): ParkedCar[] {
       return taken ? [{ at, heading, paint }] : []
     }),
   )
+  return [...parked, ...CAR_PARKS.flatMap(({ cars = [] }) => cars.map((car) => ({ ...car, paint: random() })))]
 }
 
 function trace(ctx: CanvasRenderingContext2D, points: MapPoint[]) {
@@ -86,8 +87,8 @@ function trace(ctx: CanvasRenderingContext2D, points: MapPoint[]) {
 function drawCarPark(ctx: CanvasRenderingContext2D, { lot, bays }: (typeof BAYS)[number]) {
   trace(ctx, lot.points)
   ctx.closePath()
-  ctx.fillStyle = ctx.strokeStyle = '#a3abb0'
-  ctx.lineWidth = 8
+  ctx.fillStyle = ctx.strokeStyle = lot.color ?? '#a3abb0'
+  ctx.lineWidth = lot.color ? 2 : 8
   ctx.lineJoin = 'round'
   ctx.fill()
   ctx.stroke()
@@ -104,8 +105,13 @@ function drawCarPark(ctx: CanvasRenderingContext2D, { lot, bays }: (typeof BAYS)
     ctx.stroke()
   }
 
-  // The modelled roads lie over the paint, up to their kerbs.
+  // The modelled roads lie over the paint, up to their kerbs. The beds show the grass.
   ctx.globalCompositeOperation = 'destination-out'
+  for (const bed of lot.beds ?? []) {
+    trace(ctx, bed)
+    ctx.closePath()
+    ctx.fill()
+  }
   ctx.lineCap = 'round'
   ctx.lineJoin = 'round'
   for (const road of [...ROADS, ...LANES_3D]) {

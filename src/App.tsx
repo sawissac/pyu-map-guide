@@ -1,5 +1,4 @@
 import { IconBuildings, IconCalendarEvent, IconDoorExit, IconMap2, IconMinus, IconPlus, IconRoute } from '@tabler/icons-react'
-import { invalidate } from '@react-three/fiber'
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import type { Rider } from './lib/character'
 import './App.css'
@@ -11,19 +10,21 @@ import { BuildingMarker } from './components/BuildingMarker'
 import { BuildingPanel } from './components/BuildingPanel'
 import { FpsCounter } from './components/FpsCounter'
 import { MainMenu, type MainMenuItem } from './components/MainMenu'
+import { Credits } from './components/Credits'
 import { MoreMenu } from './components/MoreMenu'
 import { MusicPlayer } from './components/MusicPlayer'
 import { PointMarker } from './components/PointMarker'
 import { RoamControls } from './components/RoamControls'
 import { RoamHelp } from './components/RoamHelp'
-import { ScreenshotPreview } from './components/ScreenshotPreview'
-import { askForPicture } from './lib/screenshot'
+import { PhotoMode } from './components/PhotoMode'
+import { PHOTO_DEFAULTS, type PhotoHandle, type PhotoNodes } from './lib/photo'
 import { isTower, TOWER_SPOTS } from './lib/towers'
 import { MapSwitch, type MapType } from './components/MapSwitch'
 import { RoutePanel, type RouteEnd } from './components/RoutePanel'
 import { StageBoundary } from './components/StageFallback'
 import { StageLoading, type LoadingStep } from './components/StageLoading'
 import { StopMarker } from './components/StopMarker'
+import { WeatherCard } from './components/WeatherCard'
 import { Toast, type ToastMessage } from './components/Toast'
 import { ToolButton } from './components/ToolButton'
 import type { Activity } from './data/activities'
@@ -36,6 +37,7 @@ import { mapUnder, useDragThrough } from './lib/dragThrough'
 import type { DragMode, ShotId } from './lib/shots'
 import type { CameraHandle } from './scene/view'
 import { setTheme, useTheme } from './lib/theme'
+import { useWeather } from './lib/weather'
 
 const loadStage = () => import('./scene/CampusStage')
 const CampusStage = lazy(loadStage)
@@ -78,8 +80,18 @@ export default function App() {
   const [rider, setRider] = useState<Rider>('ball')
   /** Whether the instructions are open. They open by themselves each time someone sets out. */
   const [helping, setHelping] = useState(false)
-  /** The screenshot just taken, while it is being looked at. */
-  const [picture, setPicture] = useState<Blob | null>(null)
+  const weather = useWeather()
+  const [crediting, setCrediting] = useState(false)
+  /** Whether the map is seen through the camera of photo mode, which takes the place of every other control. */
+  const [photographing, setPhotographing] = useState(false)
+  /** Kept when photo mode is left, for the next time. */
+  const [photoSettings, setPhotoSettings] = useState(PHOTO_DEFAULTS)
+  /** Whether the focus stays on a spot that was tapped. */
+  const [focusLocked, setFocusLocked] = useState(false)
+  const photographer = useRef<PhotoHandle>(null)
+  const photoFrame = useRef<HTMLDivElement>(null)
+  const photoFocus = useRef<HTMLDivElement>(null)
+  const photoNodes: PhotoNodes = { frame: photoFrame, focus: photoFocus }
   /** Bumped on every request, so asking for the current shot again re-frames it. */
   const [take, setTake] = useState(0)
   const [showCodes, setShowCodes] = useState(true)
@@ -334,14 +346,12 @@ export default function App() {
     if (shotId === 'route' || (shotId === 'above' && narrowQuery.matches)) frame('campus')
   }
 
-  /** Takes what is on the canvas as a picture. The buttons and labels over it are not in it. */
-  const takeScreenshot = async () => {
-    const asked = askForPicture()
-    // A still map draws no frame unless asked.
-    invalidate()
-    const taken = await asked
-    if (taken) setPicture(taken)
-    else say('Could not take a screenshot.')
+  /** Opens photo mode on the view as it is now. */
+  const startPhoto = () => {
+    setHoveredId(null)
+    setFocusLocked(false)
+    setPhotoSettings((last) => ({ ...last, zoom: 1, roll: 0 }))
+    setPhotographing(true)
   }
 
   /** Puts the ball on the map and follows it, or goes back to the view from before. */
@@ -384,8 +394,8 @@ export default function App() {
 
   /** On the map, a press picks an end of the route while one is being chosen, and a building otherwise. */
   const press = (id: string) => {
-    // A tap while rolling would throw the camera off the ball.
-    if (roaming) return
+    // A tap while rolling would throw the camera off the ball. In photo mode it sets the focus.
+    if (roaming || photographing) return
     // A building that admins have hidden still stands on the model, but answers to nothing.
     if (!isShown(id)) return
     if (isTower(id)) {
@@ -406,6 +416,7 @@ export default function App() {
     (flat || dragMode === 'move') && 'app__stage--drag-move',
     hoveredId && 'app__stage--over-building',
     roaming && 'app__stage--roaming',
+    photographing && 'app__stage--aiming',
   ]
     .filter(Boolean)
     .join(' ')
@@ -435,18 +446,21 @@ export default function App() {
       ]
 
   return (
-    <div className={['app', panel && 'app--sheet-open', moreOpen && 'app--more-open'].filter(Boolean).join(' ')}>
+    <div className={['app', panel && 'app--sheet-open', moreOpen && 'app--more-open', photographing && 'app--photographing'].filter(Boolean).join(' ')}>
       <main className={stageClass} aria-label="3D model of the campus">
         <StageBoundary>
           <Suspense fallback={null}>
             <CampusStage
               camera={camera}
+              photographer={photographer}
+              photo={photographing ? { settings: photoSettings, locked: focusLocked, onLock: () => setFocusLocked(true), nodes: photoNodes } : null}
               shotId={flat ? 'flat' : shotId}
               // The camera stays with the picked building while directions open. Only its colour stops standing out.
               buildingId={buildingId}
               highlighted={!routing}
               flatOn={shotId === 'closeup' && !routing && !isTower(buildingId) ? buildingId : null}
-              dragMode={dragMode}
+              // A camera is turned to aim it. Two fingers or the other button slide it along.
+              dragMode={photographing ? 'rotate' : dragMode}
               take={take}
               still={still}
               roaming={roaming}
@@ -460,7 +474,7 @@ export default function App() {
               route={route}
               theme={theme}
               onPressBuilding={press}
-              onHoverBuilding={(id) => setHoveredId(id && isShown(id) ? id : null)}
+              onHoverBuilding={(id) => setHoveredId(id && !photographing && isShown(id) ? id : null)}
               onReframe={() => setFolded(true)}
               revealed={ready}
               onDrawn={() => setLoadingStep(2)}
@@ -468,8 +482,10 @@ export default function App() {
             />
             <div
               className="app__markers"
+              data-marker-layer
               {...dragThrough}
-              // The map sits beside these in the page, so hand it the wheel for zooming.
+              // The map sits beside these in the page, so hand it a mouse's wheel for zooming. The camera listens here
+              // for a trackpad itself.
               onWheel={(event) => {
                 mapUnder()?.dispatchEvent(new WheelEvent('wheel', event.nativeEvent))
               }}
@@ -547,9 +563,16 @@ export default function App() {
                 <div className={musicOpen ? 'app__heading app__heading--raised' : 'app__heading'}>
                   <div className="app__title">
                     <TitleCard name={CAMPUS_NAME.name} />
+                  </div>
+                  <div className={weather ? 'app__music' : 'app__music app__music--alone'}>
                     <MusicPlayer open={musicOpen} onOpen={setMusicOpen} />
                   </div>
-                  {SHOWS_FPS && <FpsCounter />}
+                  <WeatherCard />
+                  {SHOWS_FPS && (
+                    <div className="app__readings">
+                      <FpsCounter />
+                    </div>
+                  )}
                 </div>
 
                 <div className={roaming ? 'app__views app__views--roaming' : 'app__views'}>
@@ -623,7 +646,21 @@ export default function App() {
                 </div>
 
                 {helping && <RoamHelp roaming={roaming} flat={flat} rider={rider} onRider={setRider} onClose={() => setHelping(false)} />}
-                {picture && <ScreenshotPreview picture={picture} onClose={() => setPicture(null)} />}
+                {crediting && <Credits onClose={() => setCrediting(false)} />}
+                {photographing && (
+                  <PhotoMode
+                    settings={photoSettings}
+                    onSettings={setPhotoSettings}
+                    locked={focusLocked}
+                    onUnlock={() => setFocusLocked(false)}
+                    nodes={photoNodes}
+                    onTake={(size) => photographer.current?.take(size) ?? Promise.resolve(null)}
+                    onProblem={say}
+                    dark={theme === 'dark'}
+                    onDark={(dark) => setTheme(dark ? 'dark' : 'light')}
+                    onClose={() => setPhotographing(false)}
+                  />
+                )}
 
                 <div className={roaming ? 'app__tools app__tools--roaming' : 'app__tools'}>
                   {flat && (
@@ -643,8 +680,9 @@ export default function App() {
                         flat={flat}
                         onExplore={toggleRoaming}
                         onAbove={() => frame('above')}
-                        onScreenshot={takeScreenshot}
+                        onPhoto={startPhoto}
                         onHelp={() => setHelping(true)}
+                        onCredits={() => setCrediting(true)}
                         showCodes={showCodes}
                         onShowCodes={setShowCodes}
                         dark={theme === 'dark'}

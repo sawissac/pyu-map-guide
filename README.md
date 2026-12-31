@@ -19,11 +19,42 @@ The site is static files on Cloudflare Workers. `wrangler.jsonc` holds the name 
 
 To publish on every push instead, connect the repository in the Cloudflare dashboard with build command `npm run build` and deploy command `npx wrangler deploy`.
 
-## Exploring and screenshots
+## Exploring
 
-Explore, under More in the menu, sets out on the map as a football or a macaw: W, A, S, D or the arrows to move, Shift to go faster, Space to jump or fly up, drag to look around. Tablets and phones get a joystick on the left and the buttons on the right. Help, under More, shows the controls. Take a screenshot, there too, takes a square picture of the view with a memo under it, to share or download (`src/lib/screenshot.ts`).
+Explore, under More in the menu, sets out on the map as a football or a macaw: W, A, S, D or the arrows to move, Shift to go faster, Space to jump or fly up, drag to look around. Tablets and phones get a joystick on the left and the buttons on the right. Help, under More, shows the controls. The camera stays behind, and a building that comes between opens up around the ball or bird.
 
 The character is drawn by `src/scene/Character.tsx` and moved by `src/lib/ballPhysics.ts` and `birdPhysics.ts`.
+
+The model stands on a desk in a room at home (`src/lib/room.ts`), lit through its two windows (`src/lib/roomLight.ts`). The windows look out on open country (`src/lib/natureSky.ts`).
+
+Full screen, under More, hides the browser around the map. Escape or the same switch brings it back. Browsers on an iPhone do not allow it, so the switch is left out there.
+
+## Weather
+
+The card beside the music shows the temperature at the campus now, blue below 18 °C, teal below 23, amber below 33 and red from there, and the set follows the sky there: more clouds come down on their strings, rain falls on the model and wets the roads, mist rises, and a cold morning turns pale with a little frost. On a sunny day the map looks as it always does. The 2D map stays clear.
+
+The weather comes from [Open-Meteo](https://open-meteo.com) every quarter of an hour (`src/lib/weather.ts`). It needs no key, but asks for a credit, which is under Credits, and is free for non-commercial use only. Without an answer the last weather stands for two hours. After that the map is sunny and the card is gone. Weather, under More, shows winter, summer or the rainy season instead, while the card still tells the real weather. `atmosphereOf` turns the weather into amounts from 0 to 1, `src/scene/Weather.tsx` eases them into the uniforms, and lights, clouds, rain (`src/scene/Rain.tsx`) and film grade follow those.
+
+Each weather has a film look of its own, in `weathered` in `src/lib/cinemaPipeline.ts`: silver under clouds, teal in rain, darker and bluer in a storm, pearl in fog and pale blue in the cold. A sunny day has none.
+
+While developing, `/?weather=rain` shows a sample instead. The others are `sunny`, `partly`, `cloudy`, `drizzle`, `storm`, `fog` and `cold`.
+
+## Credits
+
+Credits, under More, lists what others made, where it is used and under which license. The list is in `src/data/credits.ts`: add a line there with anything new.
+
+## Photo mode
+
+Take a photo, under More in the menu, looks at the scene through a camera. Drag to aim, tap to focus, and press the shutter or Space. What is in the frame is what is in the picture.
+
+- **Frame:** seven shapes, zoom, tilt, size of the file and a grid of thirds.
+- **Focus:** no blur, the blur of a lens, a miniature or a sharp spot, and how strong it is. The focus follows the middle of the frame until a spot is tapped.
+- **Look:** nine filters, and day or night.
+- **Adjust:** exposure, contrast, saturation, warmth, glow, dark corners and grain.
+
+There is a timer beside the shutter. The picture can get a white border or a card with a caption, and is then downloaded, shared or copied.
+
+What can be set is in `src/lib/photo.ts`. `src/scene/PhotoLens.tsx` handles the focus and the camera, and `CinemaPipeline.take` draws the picture again at full size, off the screen. Borders and captions are in `src/lib/picture.ts`.
 
 ## The 2D map
 
@@ -121,7 +152,7 @@ The files in `src/music` were brought to the same loudness and made smaller, to 
 
 ## OpenStreetMap
 
-Everything east of x = 2000 and north of y = 0, the running track, the fuel station and the 7-Eleven come from OpenStreetMap data, © OpenStreetMap contributors, available under the [Open Database License](https://www.openstreetmap.org/copyright). Keep the credit on the map (`.app__credit` in `src/App.tsx`) for as long as the data is used.
+Everything east of x = 2000 and north of y = 0, the running track, the fuel station and the 7-Eleven come from OpenStreetMap data, © OpenStreetMap contributors, available under the [Open Database License](https://www.openstreetmap.org/copyright). Keep the credit for as long as the data is used. It is in Credits, under More, and in the corner of every photo.
 
 OpenStreetMap has almost no heights here, and gives sports areas as outlines only. These are guesses and worth correcting:
 

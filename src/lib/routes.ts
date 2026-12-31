@@ -196,8 +196,11 @@ const network = buildNetwork()
 
 export const JUNCTIONS: Junction[] = [...network.junctions].sort((a, b) => a.id.localeCompare(b.id, 'en', { numeric: true }))
 
-/** A saved junction is the one at the same spot. Adding a road can give it another name. */
-const SAME_SPOT = 6
+/**
+ * A saved junction is the one at the same spot. Adding a road can give it another name, and correcting one can move it a
+ * little. No two are this close together.
+ */
+const SAME_SPOT = 18
 export const junctionAt = (p: MapPoint): Junction | undefined => JUNCTIONS.find(({ at }) => distance(at, p) < SAME_SPOT)
 
 /** How far beside the middle of a path a press still counts, in reference pixels. */

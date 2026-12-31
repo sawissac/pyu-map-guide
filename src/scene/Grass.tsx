@@ -4,14 +4,23 @@ import * as THREE from 'three'
 import { useAddedPlots } from '../lib/campusData'
 import { character } from '../lib/character'
 import { clayUniforms, createClayMaterial } from '../lib/clayMaterial'
-import { growth, sightOf, type Culler } from '../lib/culling'
-import { createTuft, levelFor, MOST_TUFTS, REACH, sow, SQUARE, type Level, type Sown, type TuftDetail } from '../lib/grass'
+import { sightOf, type Culler } from '../lib/culling'
+import { HANDHELD } from '../lib/frameRate'
+import { createTuft, levelFor, MOST_TUFTS, reachFor, sow, SQUARE, type Level, type Sown, type TuftDetail } from '../lib/grass'
+import { PHONE_WIDTH } from '../lib/space'
 import { clearOf } from './planted'
 import type { View } from './view'
 
-/** Height of the picture, in world units, from which the grass shrinks, and at which it is gone. */
-const SHRINK_FROM = 36
-const GONE_AT = 40
+/**
+ * Height of the picture, in world units, up to which there is grass. A phone's picture is tall and narrow, so it is still
+ * close to the ground at a greater height.
+ */
+const GROWS_UP_TO = { wide: 40, phone: 120 }
+/** Seconds the grass takes to grow or to go, however fast the zoom goes past that height. */
+const GROW_SECONDS = 1.3
+/** Shares of that time: until the ground is as smooth as the grass, and from when on the tufts come up. */
+const SMOOTH = 0.4
+const TUFTS_FROM = 0.3
 /** Ground that it leaves beside a building that was added, in reference pixels. */
 const ROOM = 5
 /** Most squares sown in one frame, so that none takes long. */
@@ -59,13 +68,17 @@ type GrassProps = {
   culler: Culler
   /** Whether someone is out exploring, and so walks through the grass. */
   roaming: boolean
+  /** Nothing moves by itself, so the grass is there or gone at once. */
+  still: boolean
 }
 
 /** Painted grass on the lawn, only while the camera is close to the ground. */
-export function Grass({ view, culler, roaming }: GrassProps) {
+export function Grass({ view, culler, roaming, still }: GrassProps) {
   const invalidate = useThree((state) => state.invalidate)
   const group = useRef<THREE.Group>(null)
   const plots = useAddedPlots()
+  /** How far the grass has come out, from 0 to 1, whether the last frame drew everything, and how far around it grows. */
+  const grown = useRef({ share: 1, all: true, reach: 0 })
   /** Every square sown so far, by its column and row. Sown anew where a building was added. */
   const field = useMemo(() => ({ clear: clearOf(plots, ROOM), squares: new Map<string, Sown>(), drawn: '', seen: new THREE.Matrix4(), whole: false }), [plots])
   const layers = useMemo(() => ({ near: createLayer('near'), far: createLayer('far') }), [])
@@ -76,15 +89,30 @@ export function Grass({ view, culler, roaming }: GrassProps) {
   }, [])
 
   // Once everything else has moved, as the culler has its span by then.
-  useFrame(({ camera }) => {
+  useFrame(({ camera, size: screen }, delta) => {
     if (!group.current) return
-    const size = growth(culler.span, SHRINK_FROM, GONE_AT) * (1 - view.flatness)
-    clayUniforms.uGrass.value = size
+    const now = grown.current
+    const growing = culler.span < GROWS_UP_TO[HANDHELD || screen.width <= PHONE_WIDTH ? 'phone' : 'wide']
+    const goal = growing ? 1 : 0
+    if (now.share !== goal) {
+      // At once when the loading screen lifts, since the view behind it was another.
+      const step = still || now.all ? 1 : Math.min(delta, 1 / 20) / GROW_SECONDS
+      now.share = goal > now.share ? Math.min(goal, now.share + step) : Math.max(goal, now.share - step)
+      invalidate()
+    }
+    now.all = culler.span === 0
+    const size = now.share * (1 - view.flatness)
+    // The ground turns smooth first and rough again last, so tufts come and go without a trace.
+    clayUniforms.uGrass.value = THREE.MathUtils.smoothstep(size, 0, SMOOTH)
+    clayUniforms.uGrassUp.value = THREE.MathUtils.clamp((size - TUFTS_FROM) / (1 - TUFTS_FROM), 0, 1)
     group.current.visible = size > 0
     if (size === 0) return
 
     const { x, z } = view.focus
-    clayUniforms.uGrassAround.value.set(x, z, REACH)
+    // On its way out it spreads no further.
+    const reach = growing ? reachFor(culler.span) : Math.min(now.reach, reachFor(culler.span))
+    now.reach = reach
+    clayUniforms.uGrassAround.value.set(x, z, reach)
     const pressed = roaming ? 1 - THREE.MathUtils.smoothstep(character.eye, ON_GROUND, OFF_GROUND) : 0
     clayUniforms.uGrassPress.value.set(character.x, character.z, pressed)
 
@@ -98,10 +126,10 @@ export function Grass({ view, culler, roaming }: GrassProps) {
     /** Height of the picture for each world unit from the camera. */
     const widening = 2 / camera.projectionMatrix.elements[5]
     const near: { col: number; row: number; key: string; away: number }[] = []
-    for (let col = Math.floor((x - REACH) / SQUARE); col * SQUARE < x + REACH; col++) {
-      for (let row = Math.floor((z - REACH) / SQUARE); row * SQUARE < z + REACH; row++) {
+    for (let col = Math.floor((x - reach) / SQUARE); col * SQUARE < x + reach; col++) {
+      for (let row = Math.floor((z - reach) / SQUARE); row * SQUARE < z + reach; row++) {
         middle.set((col + 0.5) * SQUARE, 0, (row + 0.5) * SQUARE)
-        if (Math.hypot(middle.x - x, middle.z - z) > REACH + SQUARE * 0.71 || !inSight(middle, SQUARE * 0.75)) continue
+        if (Math.hypot(middle.x - x, middle.z - z) > reach + SQUARE * 0.71 || !inSight(middle, SQUARE * 0.75)) continue
         near.push({ col, row, key: `${col},${row}`, away: middle.distanceTo(camera.position) })
       }
     }
@@ -112,7 +140,7 @@ export function Grass({ view, culler, roaming }: GrassProps) {
     const ready = near.flatMap(({ col, row, key, away }) => {
       let square = field.squares.get(key)
       if (!square) {
-        if (sown === SOWN_AT_ONCE) return []
+        if (sown === SOWN_AT_ONCE || !growing) return []
         sown += 1
         square = sow(col, row, field.clear)
         field.squares.set(key, square)
@@ -120,7 +148,7 @@ export function Grass({ view, culler, roaming }: GrassProps) {
       // By its near side, which shows most.
       return [{ key, sown: square, ...levelFor(Math.max(0, away - SQUARE / 2) * widening) }]
     })
-    field.whole = ready.length === near.length
+    field.whole = !growing || ready.length === near.length
     if (!field.whole) invalidate()
 
     const drawn = ready.map(({ key, detail, quarters }) => `${key} ${detail} ${quarters}`).sort().join()
@@ -131,7 +159,7 @@ export function Grass({ view, culler, roaming }: GrassProps) {
 
   useEffect(
     () => () => {
-      clayUniforms.uGrass.value = 0
+      clayUniforms.uGrass.value = clayUniforms.uGrassUp.value = 0
       layers.near.dispose()
       layers.far.dispose()
       material.dispose()

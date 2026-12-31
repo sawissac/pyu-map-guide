@@ -48,6 +48,9 @@ const SKY_DAY = new THREE.Color('#93bfc8')
 const SKY_NIGHT = new THREE.Color('#5f7f96')
 const FLOOR_DAY = new THREE.Color('#7d6f55')
 const FLOOR_NIGHT = new THREE.Color('#2f3a44')
+/** Under clouds the light comes from the whole sky, grey and without a direction. In the cold it is pale. */
+const OVERCAST = new THREE.Color('#c3d0d8')
+const WINTER = new THREE.Color('#dcebff')
 
 /** The shadows' pattern of light and shade stays where it was built, however the sun moves. */
 onDome(SUN_MIDDLE, SUN_LOW, 1, clayUniforms.uShaftDir.value)
@@ -96,6 +99,8 @@ export function LightRig({ theme, still }: LightRigProps) {
       invalidate()
     }
     const n = smooth(night.current)
+    const gloom = clayUniforms.uGloom.value
+    const cold = clayUniforms.uCold.value * (1 - n)
     clayUniforms.uNight.value = n
     // Asked every frame, so a map left open goes dark when the hour comes.
     clayUniforms.uLightsOut.value = buildingLightsOut() ? 1 : 0
@@ -105,17 +110,17 @@ export function LightRig({ theme, still }: LightRigProps) {
     if (sun.current) {
       onDome(SUN_MIDDLE + SUN_SWING * Math.sin(lap), SUN_LOW + SUN_CLIMB * climb + MOON_LIFT * n, DISTANCE, sun.current.position)
       clayUniforms.uSunDir.value.copy(sun.current.position).normalize()
-      sun.current.color.copy(SUN_WARM).lerp(SUN_HIGH, climb).lerp(MOON, n)
-      sun.current.intensity = lerp(2.5, 1.35, n)
+      sun.current.color.copy(SUN_WARM).lerp(SUN_HIGH, climb).lerp(WINTER, cold * 0.55).lerp(MOON, n).lerp(OVERCAST, gloom * (1 - n))
+      sun.current.intensity = lerp(2.5, 1.35, n) * (1 - lerp(0.95, 0.65, n) * gloom)
     }
     if (key.current) {
-      key.current.color.copy(KEY_DAY).lerp(KEY_NIGHT, n)
-      key.current.intensity = lerp(1.25, 0.7, n)
+      key.current.color.copy(KEY_DAY).lerp(WINTER, cold * 0.8).lerp(KEY_NIGHT, n).lerp(OVERCAST, gloom * (1 - n))
+      key.current.intensity = lerp(1.25, 0.7, n) * (1 - 0.3 * gloom)
     }
     if (fill.current) {
-      fill.current.color.copy(SKY_DAY).lerp(SKY_NIGHT, n)
+      fill.current.color.copy(SKY_DAY).lerp(SKY_NIGHT, n).lerp(OVERCAST, gloom * 0.8 * (1 - n))
       fill.current.groundColor.copy(FLOOR_DAY).lerp(FLOOR_NIGHT, n)
-      fill.current.intensity = lerp(0.85, 0.32, n)
+      fill.current.intensity = lerp(0.85, 0.32, n) * (1 + 0.45 * gloom)
     }
   }, -1)
 

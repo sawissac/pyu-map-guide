@@ -6,13 +6,15 @@
 .music-player__button {
   display: flex;
   align-items: center;
+  justify-content: center;
   gap: 0.5rem;
   box-sizing: border-box;
-  height: 3rem;
+  width: 100%;
+  height: 3.25rem;
   margin: 0;
-  padding: 0 1.125rem 0 0.875rem;
+  padding: 0 0.25rem;
   border: 0;
-  border-radius: 1.5rem;
+  border-radius: 1.625rem;
   background: var(--paper);
   color: var(--ink);
   font: inherit;
@@ -139,7 +141,7 @@
   opacity: 0;
   pointer-events: none;
   visibility: hidden;
-  clip-path: inset(0 calc(100% - 4rem) calc(100% - 3rem) 0 round 1.125rem);
+  clip-path: inset(0 calc(100% - 4rem) calc(100% - 3.25rem) 0 round 1.125rem);
   translate: 0 -1.5rem;
   transition:
     opacity var(--quick),
@@ -334,14 +336,8 @@
   display: none;
 }
 
-/* On a phone, or beside an open sidebar on a tablet, there is only room for its sign. */
-@media (max-width: 900px) {
-  .music-player__button {
-    justify-content: center;
-    width: 3rem;
-    padding: 0;
-  }
-
+/* On a phone there is only room for its sign. */
+@media (max-width: 720px) {
   .music-player__name {
     display: none;
   }

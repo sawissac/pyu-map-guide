@@ -172,8 +172,10 @@
   .main-menu__more {
     right: 0;
     bottom: calc(100% + 0.5rem);
-    max-height: calc(100vh - 7rem);
-    max-height: calc(100svh - 7rem);
+    /* As wide as the bar under it. */
+    width: 100%;
+    max-height: calc(100vh - 5.75rem);
+    max-height: calc(100svh - 5.75rem);
     translate: 0 1.5rem;
   }
 
@@ -186,9 +188,37 @@
     width: 4.5rem;
   }
 
+  .main-menu--upright .main-menu__more {
+    width: 17rem;
+    max-height: calc(100vh - 10rem);
+    max-height: calc(100svh - 10rem);
+  }
+
   .main-menu--upright .main-menu__thumb {
     right: 0.25rem;
     width: auto;
     translate: 0 calc(var(--at) * (100% + 0.125rem));
+  }
+}
+
+/* On a phone on its side it is wide instead of high. See MoreMenu.css. */
+@media (max-height: 560px) and (min-width: 640px) {
+  .main-menu__more,
+  .main-menu--upright .main-menu__more {
+    width: 33rem;
+  }
+}
+
+@media (max-height: 560px) and (min-width: 640px) and (max-width: 720px) {
+  .main-menu__more {
+    /* In the middle above the bar. */
+    right: calc(50% - 16.5rem);
+  }
+
+  .main-menu--upright .main-menu__more {
+    right: calc(100% + 0.625rem);
+    bottom: 0;
+    max-height: calc(100vh - 2.5rem);
+    max-height: calc(100svh - 2.5rem);
   }
 }

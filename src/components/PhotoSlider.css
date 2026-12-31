@@ -1,0 +1,72 @@
+.photo-slider {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.photo-slider__value {
+  color: var(--ink-soft);
+  font-variant-numeric: tabular-nums;
+}
+
+.photo-slider__input {
+  grid-column: 1 / -1;
+  width: 100%;
+  /* Tall enough for a finger, though the bar is thin. */
+  height: 1.875rem;
+  margin: 0;
+  background: none;
+  cursor: pointer;
+  appearance: none;
+  /* A finger that slides it must not scroll the tray. */
+  touch-action: pan-y;
+}
+
+.photo-slider__input:focus-visible {
+  border-radius: 0.75rem;
+  outline: 2px solid var(--amber);
+  outline-offset: -2px;
+}
+
+.photo-slider__input::-webkit-slider-runnable-track {
+  height: 0.25rem;
+  border-radius: 0.125rem;
+  background: linear-gradient(
+    to right,
+    var(--mist-deep) calc(var(--start) * 100%),
+    var(--ink) calc(var(--start) * 100%) calc(var(--end) * 100%),
+    var(--mist-deep) calc(var(--end) * 100%)
+  );
+}
+
+.photo-slider__input::-moz-range-track {
+  height: 0.25rem;
+  border-radius: 0.125rem;
+  background: linear-gradient(
+    to right,
+    var(--mist-deep) calc(var(--start) * 100%),
+    var(--ink) calc(var(--start) * 100%) calc(var(--end) * 100%),
+    var(--mist-deep) calc(var(--end) * 100%)
+  );
+}
+
+.photo-slider__input::-webkit-slider-thumb {
+  width: 1.125rem;
+  height: 1.125rem;
+  margin-top: -0.4375rem;
+  border: 0;
+  border-radius: 50%;
+  background: var(--ink);
+  box-shadow: 0 0 0 3px var(--paper);
+  appearance: none;
+}
+
+.photo-slider__input::-moz-range-thumb {
+  width: 1.125rem;
+  height: 1.125rem;
+  border: 0;
+  border-radius: 50%;
+  background: var(--ink);
+  box-shadow: 0 0 0 3px var(--paper);
+}

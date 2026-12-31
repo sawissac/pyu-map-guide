@@ -83,3 +83,10 @@
 .map-switch__option:active {
   scale: 0.96;
 }
+
+/* Half as wide as the block it is in, whatever that is. */
+@media (max-width: 720px) {
+  .map-switch__option {
+    padding: 0;
+  }
+}

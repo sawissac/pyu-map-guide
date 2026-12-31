@@ -14,7 +14,8 @@ const HELP: Record<Rider, { keys: [string[], string][]; touch: [string, string][
       [['A', 'D', '←', '→'], 'Turn'],
       [['Shift'], 'Hold to go faster'],
       [['Space'], 'Jump'],
-      [['Drag'], 'Look around'],
+      [['Drag', 'Two fingers'], 'Look around'],
+      [['Wheel', 'Pinch'], 'Nearer or further'],
       [['Esc'], 'Leave'],
     ],
     touch: [
@@ -31,7 +32,8 @@ const HELP: Record<Rider, { keys: [string[], string][]; touch: [string, string][
       [['A', 'D', '←', '→'], 'Turn'],
       [['Space'], 'Hold to fly up, let go to glide down'],
       [['Shift'], 'Hold to go faster'],
-      [['Drag'], 'Look around'],
+      [['Drag', 'Two fingers'], 'Look around'],
+      [['Wheel', 'Pinch'], 'Nearer or further'],
       [['Esc'], 'Leave'],
     ],
     touch: [
@@ -49,7 +51,9 @@ const MAP_HELP: (typeof HELP)[Rider] = {
   keys: [
     [['Drag'], 'Move or turn the map, as picked under More'],
     [['Right drag'], 'The other of the two'],
-    [['Scroll'], 'Nearer or further'],
+    [['Two fingers'], 'Move the map, on a trackpad'],
+    [['Shift + two fingers'], 'Turn and tip the map'],
+    [['Wheel', 'Pinch'], 'Nearer or further'],
     [['W', 'A', 'S', 'D'], 'Slide the map, as the arrows do'],
     [['Click'], 'Look closer at a building'],
   ],
@@ -65,7 +69,8 @@ const MAP_HELP: (typeof HELP)[Rider] = {
 const FLAT_HELP: (typeof HELP)[Rider] = {
   keys: [
     [['Drag'], 'Move the map'],
-    [['Scroll'], 'Nearer or further'],
+    [['Two fingers'], 'Move the map, on a trackpad'],
+    [['Wheel', 'Pinch'], 'Nearer or further'],
     [['W', 'A', 'S', 'D'], 'Slide the map, as the arrows do'],
     [['Click'], 'Look closer at a building'],
   ],

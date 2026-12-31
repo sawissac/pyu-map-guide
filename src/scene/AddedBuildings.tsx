@@ -5,7 +5,7 @@ import type { Landmark } from '../data/campus'
 import { addedSign, createAddedHouse } from '../lib/addedHouse'
 import type { AddedPlot } from '../lib/addedPlots'
 import { useCampusData } from '../lib/campusData'
-import { createClayMaterial } from '../lib/clayMaterial'
+import { useBuildingMaterial } from './buildingMaterial'
 import { BuildingSigns } from './BuildingSigns'
 
 function AddedBuilding({ landmark, plot, material }: { landmark: Landmark; plot: AddedPlot; material: THREE.Material }) {
@@ -42,9 +42,8 @@ function AddedBuilding({ landmark, plot, material }: { landmark: Landmark; plot:
 }
 
 /** A small building for each that was added in the dashboard. One under construction shows its frame instead. */
-export function AddedBuildings() {
+export function AddedBuildings({ roaming }: { roaming: boolean }) {
   const { landmarks } = useCampusData()
-  const material = useMemo(() => createClayMaterial({ variant: 'building', vertexColors: true, roughness: 0.6 }), [])
-  useEffect(() => () => material.dispose(), [material])
+  const material = useBuildingMaterial(roaming)
   return landmarks.map((l) => l.plot && !l.underConstruction && <AddedBuilding key={l.id} landmark={l} plot={l.plot} material={material} />)
 }

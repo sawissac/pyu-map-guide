@@ -92,6 +92,7 @@ export const PLACES: Landmark[] = [
   { id: 'sport-field', name: 'Sport field', detail: 'Track, football pitch and courts', use: 'sport', footprints: [], roofColor: '#d97c4f' },
   { id: 'v-residence-a', codes: ['A'], name: 'V Residence, Building A', detail: 'Condominium, north of the campus', use: 'hall', footprints: ['vres-north'], roofColor: '#cfc6b4', azimuth: 70 },
   { id: 'v-residence-b', codes: ['B'], name: 'V Residence, Building B', detail: 'Condominium, north of the campus', use: 'hall', footprints: ['b103'], roofColor: '#cfc6b4', azimuth: 70 },
+  { id: 'v-community', name: 'V Community', detail: 'Restaurants, shops and offices, north of the campus', use: 'shop', footprints: ['b128', 'vc-shabu', 'vc-pavilion', 'b99', 'vc-row', 'vc-kuma', 'vc-mindspace', 'vc-kiosk-1', 'vc-kiosk-2', 'b129'], roofColor: '#d8c9ab', azimuth: -70 },
   { id: 'main-gate', name: 'Main Gate', detail: 'By the highway', use: 'gate', footprints: ['gate-main'], roofColor: '#8a8f93' },
   { id: 'west-gate-house', name: 'West Gate', detail: 'By the river', use: 'gate', footprints: ['gate-west'], roofColor: '#6f8794' },
   { id: 'stop-main', name: 'Songthaew Stop', detail: 'Inside the Main Gate', use: 'stop', footprints: ['stop-main'], roofColor: '#c22f28' },
@@ -353,9 +354,9 @@ export const CANTEEN: Plot = {
 /** The south block of V Residence, a condominium north of the campus. */
 export const V_RESIDENCE_SOUTH: Plot = {
   footprint: 'b103',
-  centre: [826, 51],
-  turn: 7.7,
-  walls: [-46, -27, 46, 27],
+  centre: [835, 46],
+  turn: 6,
+  walls: [-40, -21, 40, 21],
   doors: [],
   // Nothing grows around it.
   clear: [[-54, -33, 54, 33]],
@@ -364,9 +365,9 @@ export const V_RESIDENCE_SOUTH: Plot = {
 /** The north block of V Residence, across the yard from the south one. */
 export const V_RESIDENCE_NORTH: Plot = {
   footprint: 'vres-north',
-  centre: [815, -31],
-  turn: 3,
-  walls: [-46, -26, 46, 26],
+  centre: [822, -36],
+  turn: -2,
+  walls: [-40, -21, 40, 21],
   doors: [],
   // Nothing grows around it.
   clear: [[-54, -32, 54, 32]],
@@ -471,8 +472,127 @@ export const VIVORN_SHED: Plot = {
   clear: [[-19, -34, 19, 34]],
 }
 
+/*
+ * V Community: shops, restaurants and offices around a car park, east of V Residence. Positions and sizes are read off the
+ * view from above on Google Maps, laid over this map.
+ */
+
+/** The long row in the north, four storeys high. It ends a little short of the real one, to leave room for the lane. */
+export const V_ROW: Plot = {
+  footprint: 'vc-row',
+  centre: [992, -137],
+  turn: -2.6,
+  walls: [-18, -48, 18, 48],
+  doors: [{ at: [25, 30], out: [1, 0] }],
+  clear: [[-22, -52, 30, 56]],
+}
+
+/** The restaurant with wooden screens at the front and a balcony over the garden. */
+export const V_LUMDEE: Plot = {
+  footprint: 'b128',
+  centre: [1097, -4],
+  turn: 16,
+  walls: [-29, -14, 29, 43],
+  doors: [{ at: [-31, 8], out: [-1, 0] }],
+  clear: [[-36, -20, 44, 50]],
+}
+
+/** The restaurant north of it, with a green ramp between the two. */
+export const V_SHABU: Plot = {
+  footprint: 'vc-shabu',
+  centre: [1108, -40],
+  turn: 2,
+  walls: [-36, -15, 36, 15],
+  doors: [],
+  clear: [[-60, -18, 68, 22]],
+}
+
+/** The round pavilion at the end of the red walkway. */
+export const V_PAVILION: Plot = {
+  footprint: 'vc-pavilion',
+  centre: [1114, 54],
+  turn: 7.4,
+  walls: [-7, -7, 7, 7],
+  doors: [],
+  clear: [[-150, -20, 18, 16]],
+}
+
+/** Shops and a clinic under one flat roof, south of the walkway. */
+export const V_SOUTH: Plot = {
+  footprint: 'b99',
+  centre: [1074, 85],
+  turn: 7.4,
+  walls: [-42, -20, 42, 20],
+  doors: [],
+  clear: [[-46, -34, 46, 24]],
+}
+
+/** Small offices with a roof for cars before them, and two water tanks behind. */
+export const V_KUMA: Plot = {
+  footprint: 'vc-kuma',
+  centre: [1107, -72],
+  turn: 2,
+  walls: [-18, -9, 18, 8],
+  doors: [],
+  clear: [[-24, -36, 22, 14]],
+}
+
+/** The long low building of Mindspace, by the highway. */
+export const V_MINDSPACE: Plot = {
+  footprint: 'vc-mindspace',
+  centre: [1160, -100],
+  turn: 12.5,
+  walls: [-12, -29, 12, 29],
+  doors: [],
+  clear: [[-22, -34, 18, 34]],
+}
+
+/** Two grey sheds side by side, east of that. */
+export const V_SHEDS: Plot = {
+  footprint: 'vc-sheds',
+  centre: [1214, -104],
+  turn: 13,
+  walls: [-25, -18, 25, 18],
+  doors: [],
+  clear: [[-29, -22, 29, 22]],
+}
+
+/** Three small shops in the middle of the car park. */
+export const V_KIOSKS: Plot[] = [
+  { footprint: 'vc-kiosk-1', centre: [977, -54], turn: 0, walls: [-7, -11, 7, 11], doors: [], clear: [[-9, -13, 9, 13]] },
+  { footprint: 'vc-kiosk-2', centre: [1012, -38], turn: 13, walls: [-7, -23, 7, 23], doors: [], clear: [[-12, -27, 12, 27]] },
+  { footprint: 'b129', centre: [1000, 8], turn: 9, walls: [-10, -8, 10, 8], doors: [], clear: [[-13, -11, 13, 11]] },
+]
+
+/** Low buildings beside V Residence: one with a blue roof, and the store south of it. */
+export const V_BLUE: Plot = {
+  footprint: 'b102',
+  centre: [908, 46],
+  turn: 6,
+  walls: [-14, -20, 24, 9],
+  doors: [],
+  clear: [[-18, -24, 46, 13]],
+}
+export const V_STORE: Plot = {
+  footprint: 'b100',
+  centre: [944, 78],
+  turn: 4.5,
+  walls: [3, -27, 44, 13, -52, -4],
+  doors: [],
+  clear: [[-56, -8, 48, 17], [0, -31, 48, 17]],
+}
+
+/** The yard in the north-west: a shed with a blue roof, a grey one, and two shipping containers. */
+export const V_YARD: Plot[] = [
+  { footprint: 'vc-shed-blue', centre: [886, -128], turn: 0, walls: [-8, -26, 8, 26], doors: [], clear: [[-10, -28, 10, 28]] },
+  { footprint: 'vc-shed-grey', centre: [911, -154], turn: -2, walls: [-10, -27, 10, 27], doors: [], clear: [[-12, -29, 12, 29]] },
+  { footprint: 'vc-containers', centre: [961, -115], turn: -2.6, walls: [-8, -14, 8, 14], doors: [], clear: [[-10, -17, 10, 17]] },
+]
+
+export const V_COMMUNITY: Plot[] = [V_ROW, V_LUMDEE, V_SHABU, V_PAVILION, V_SOUTH, V_KUMA, V_MINDSPACE, V_SHEDS, ...V_KIOSKS, V_BLUE, V_STORE, ...V_YARD]
+
 /** Every building with a model of its own, but for the chapel. */
-export const PLOTS: Plot[] = [MAIN_GATE, WEST_GATE, STOP_MAIN, STOP_BOONNAK, ATM_BOONNAK, ATM_PTT, V_RESIDENCE_SOUTH, V_RESIDENCE_NORTH, CANTEEN, PRAGASOKE, GITTIKOON, CHALOEM_PRAKIAT, CHUMPON, PETE_CAFE, ARENA, EC, PANTASANYA, BENJABAN, TRINITY, NEHEMIAH, PANYAJARN, LAW, LIBRARY, LIBRARY_EAST, GRADUATE, PRESIDENT, STUDENTS, VIVORN, VIVORN_HALL, VIVORN_SHED]
+export const PLOTS: Plot[] = [MAIN_GATE, WEST_GATE, STOP_MAIN, STOP_BOONNAK, ATM_BOONNAK, ATM_PTT, V_RESIDENCE_SOUTH, V_RESIDENCE_NORTH, CANTEEN, PRAGASOKE, GITTIKOON, CHALOEM_PRAKIAT, CHUMPON, PETE_CAFE, ARENA, EC, PANTASANYA, BENJABAN, TRINITY, NEHEMIAH, PANYAJARN, LAW, LIBRARY, LIBRARY_EAST, GRADUATE, PRESIDENT, STUDENTS, VIVORN, VIVORN_HALL, VIVORN_SHED, ...V_COMMUNITY]
 
 /** The Thai flag, halfway along the bank between the west pond and the avenue. */
 export const FLAGPOLE: MapPoint = [600, 852]
@@ -482,7 +602,7 @@ export const PONDS: { id: string; points: MapPoint[] }[] = [
   { id: 'north-pond', points: [[694, -30], [764, -30], [768, 60], [756, 98], [704, 96], [692, 60]] },
   { id: 'chapel-pond', points: [[815, 604], [848, 594], [878, 628], [884, 664], [862, 698], [828, 711], [813, 690], [819, 645]] },
   { id: 'west-pond', points: [[608, 704], [640, 748], [667, 800], [600, 846], [530, 886], [500, 842], [473, 783], [540, 744]] },
-  { id: 'great-lake', points: [[1240, 150], [1290, 100], [1268, 30], [1266, -29], [1283, -62], [1384, -62], [1414, -38], [1436, 14], [1452, 56], [1490, 74], [1540, 110], [1592, 180], [1640, 270], [1690, 380], [1728, 480], [1742, 570], [1728, 640], [1690, 678], [1632, 688], [1582, 655], [1556, 590], [1538, 520], [1490, 470], [1420, 442], [1330, 425], [1255, 370], [1215, 290], [1212, 215]] },
+  { id: 'great-lake', points: [[1240, 150], [1272, 104], [1244, 52], [1238, 10], [1258, -30], [1283, -62], [1384, -62], [1414, -38], [1436, 14], [1452, 56], [1490, 74], [1540, 110], [1592, 180], [1640, 270], [1690, 380], [1728, 480], [1742, 570], [1728, 640], [1690, 678], [1632, 688], [1582, 655], [1556, 590], [1538, 520], [1490, 470], [1420, 442], [1330, 425], [1255, 370], [1215, 290], [1212, 215]] },
   { id: 'covenant-pond-north', points: [[650, 1096], [700, 1062], [770, 1022], [814, 1010], [840, 1042], [856, 1084], [846, 1126], [796, 1112], [768, 1076], [716, 1088], [686, 1122], [660, 1124]] },
   { id: 'covenant-pond-south', points: [[704, 1208], [738, 1200], [778, 1188], [850, 1211], [900, 1224], [950, 1232], [1004, 1240], [1056, 1254], [1036, 1270], [985, 1288], [930, 1296], [870, 1291], [800, 1264], [742, 1238]] },
   { id: 'trinity-pond', points: [[1216, 1010], [1262, 970], [1326, 962], [1396, 992], [1460, 1022], [1498, 1052], [1478, 1080], [1400, 1110], [1310, 1140], [1240, 1158], [1206, 1130], [1200, 1075]] },
@@ -517,6 +637,14 @@ export type CarPark = {
   rowAngle: number
   /** Where the rows lie, across from the middle of the lot. Left out, they are spaced evenly from the middle. */
   rows?: number[]
+  /** Bays on one side of each row only: 1 for the side further across, -1 for the other. */
+  oneSided?: 1 | -1
+  /** Of its paving, where that is not tar. */
+  color?: string
+  /** Beds of grass in the paving. */
+  beds?: MapPoint[][]
+  /** Cars outside the rows, with the direction each points in, in degrees clockwise from east. */
+  cars?: { at: MapPoint; heading: number }[]
 }
 
 export const CAR_PARKS: CarPark[] = [
@@ -526,4 +654,36 @@ export const CAR_PARKS: CarPark[] = [
   { id: 'college-car-park', points: [[874, 232], [1040, 230], [1050, 324], [874, 324]], rowAngle: 0, rows: [-23.5, 22.5] },
   { id: 'south-car-park', points: [[1208, 1252], [1310, 1208], [1424, 1161], [1436, 1268], [1400, 1318], [1320, 1352], [1212, 1376]], rowAngle: 66 },
   { id: 'law-car-park', points: [[2524, 672], [2598, 645], [2630, 701], [2616, 710], [2652, 779], [2676, 764], [2719, 851], [2630, 903], [2586, 833], [2604, 824]], rowAngle: 61 },
+  // V Community: the car park in the middle, the one along the long row, the yard before the small offices, and the one
+  // with the containers. Cars and beds stand where the view from above has them.
+  {
+    id: 'v-court',
+    points: [[901, -78], [1076, -78], [1076, 36], [901, 36]],
+    rowAngle: 90,
+    rows: [70, 11.5],
+    beds: [
+      [[949, -66], [959, -66], [962, 26], [954, 26]],
+      [[989, -70], [1002, -70], [1000, -20], [984, -10], [981, -34]],
+      [[1056, -22], [1070, -18], [1056, 26], [1040, 26]],
+      [[990, 21], [1010, 24], [1008, 30], [986, 27]],
+    ],
+    cars: [
+      { at: [1066, -62], heading: 8 },
+      { at: [1064, -50], heading: 4 },
+      { at: [1062, -24], heading: 14 },
+      { at: [1031, -34], heading: 106 },
+    ],
+  },
+  { id: 'v-row-park', points: [[1013, -180], [1083, -180], [1060, -78], [1013, -78]], rowAngle: 90, rows: [22], oneSided: -1, cars: [{ at: [1064, -166], heading: 92 }, { at: [1063, -148], heading: 268 }] },
+  {
+    id: 'v-kuma-yard',
+    points: [[1078, -112], [1140, -112], [1134, -58], [1072, -58]],
+    rowAngle: 0,
+    rows: [],
+    cars: [{ at: [1096, -90], heading: 92 }, { at: [1107, -90], heading: 90 }, { at: [1118, -90], heading: 272 }],
+  },
+  // The path of grey stones under the awning, and the tan paving that leads from the drive to the garden.
+  { id: 'v-path', points: [[1030, 47], [1106, 57], [1104, 67], [1028, 57]], rowAngle: 0, rows: [], color: '#8f948e' },
+  { id: 'v-forecourt', points: [[1033, 31], [1050, 31], [1112, 48], [1111, 54], [1032, 41]], rowAngle: 0, rows: [], color: '#b99a78' },
+  { id: 'v-yard', points: [[898, -124], [924, -124], [924, -182], [972, -182], [976, -88], [926, -90], [898, -97]], rowAngle: 0, rows: [], beds: [[[900, -118], [914, -118], [914, -100], [900, -100]]] },
 ]

@@ -4,6 +4,8 @@
   /* The menu on the right, which stays in view beside an open sidebar. */
   --tools: 4.5rem;
   --sheet: 22rem;
+  /* Width of each block of buttons in a corner, all of them the same. */
+  --block: 12rem;
   /* Width the sidebar and the buttons take together. CameraRig leaves this free when it frames something. */
   --sheet-room: calc(var(--sheet) + var(--tools) + 2 * var(--edge) + 0.25rem);
 
@@ -31,6 +33,10 @@
   cursor: move;
 }
 
+.app__stage--aiming {
+  cursor: crosshair;
+}
+
 .app__stage--over-building {
   cursor: pointer;
 }
@@ -49,6 +55,28 @@
   display: none;
 }
 
+/* Through the camera there is only the scene. What was open is there again afterwards. */
+.app--photographing .app__heading,
+.app--photographing .app__views,
+.app--photographing .app__tools,
+.app--photographing .app__sheet {
+  visibility: hidden;
+  /* An open panel sets its own visibility. This hides it all the same, and keeps how far it was scrolled. */
+  content-visibility: hidden;
+}
+
+/* The markers set their own visibility. */
+.app--photographing .app__markers {
+  display: none;
+}
+
+/* Over the frame, as the shutter is at the bottom. */
+.app--photographing .app__toast {
+  top: calc(var(--edge) + 0.75rem);
+  bottom: auto;
+  z-index: 4;
+}
+
 /* Controls rise in one after another once the model is there. */
 .app__heading,
 .app__views,
@@ -60,11 +88,11 @@
   position: absolute;
   top: var(--edge);
   left: var(--edge);
+  /* Two cells to a row, as wide as each other: the title takes both, the music and the temperature one each. */
   display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0.5rem;
-  justify-items: start;
-  /* Stays clear of the open sidebar. */
-  max-width: calc(100% - var(--sheet-room) - var(--edge));
+  width: var(--block);
   pointer-events: none;
 }
 
@@ -73,11 +101,10 @@
   z-index: 4;
 }
 
-/* The music beside the title. */
-.app__title {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
+.app__title,
+.app__readings,
+.app__music--alone {
+  grid-column: 1 / -1;
 }
 
 .app__markers {
@@ -105,15 +132,11 @@
   position: absolute;
   bottom: var(--edge);
   left: var(--edge);
-  display: flex;
-  flex-wrap: wrap;
+  /* The whole campus takes both cells under the switch, which has one for each map. */
+  display: grid;
   gap: 0.5rem;
+  width: var(--block);
   animation-delay: 0.12s;
-}
-
-/* One above the other where an open sidebar leaves too little room. */
-.app--sheet-open .app__views {
-  max-width: calc(100% - var(--sheet-room) - var(--edge));
 }
 
 /*
@@ -123,6 +146,7 @@
 .app__views--roaming {
   right: calc(var(--edge) + var(--tools) + 0.625rem);
   display: block;
+  width: auto;
   pointer-events: none;
 }
 
@@ -179,6 +203,7 @@
   display: flex;
   flex: none;
   align-items: center;
+  justify-content: center;
   gap: 0.5rem;
   height: 3.25rem;
   margin: 0;
@@ -249,22 +274,14 @@
   .app {
     --edge: 0.625rem;
     --tools: 9.5rem;
+    /* Two of them fit side by side on the narrowest phone. */
+    --block: min(10.25rem, calc((100vw - 1rem - 2 * var(--edge) - 0.5rem) / 2));
 
     padding: 0.5rem;
   }
 
   .app__stage {
     border-radius: 1.5rem;
-  }
-
-  .app__heading {
-    max-width: calc(100% - var(--tools) - 3 * var(--edge));
-  }
-
-  /* Under it, as the switch between the maps is on the other side. */
-  .app__title {
-    flex-direction: column;
-    align-items: flex-start;
   }
 
   /* Comes up from below, across the full width and in the place of the buttons. Two fingers turn the map meanwhile. */
@@ -304,8 +321,6 @@
     right: var(--edge);
     bottom: auto;
     left: auto;
-    flex-direction: column;
-    align-items: flex-end;
   }
 
   .app__views--roaming {
@@ -315,19 +330,11 @@
     left: var(--edge);
   }
 
-  .app--sheet-open .app__views {
-    max-width: none;
-  }
-
-  /* Its icon will do where there is so little room. */
+  /* No wider than the switch above it. */
   .app__campus {
-    justify-content: center;
-    width: 3.25rem;
-    padding: 0;
-  }
-
-  .app__campus-label {
-    display: none;
+    gap: 0.375rem;
+    padding: 0 0.5rem;
+    font-size: 0.8125rem;
   }
 
   /* The menu is a bar along the bottom, in the middle. */
@@ -356,17 +363,9 @@
 
   /* The sheet would cover it at the bottom. */
   .app--sheet-open .app__toast {
-    top: calc(var(--edge) + 6.25rem);
+    top: calc(var(--edge) + 7.75rem);
     right: 0;
     bottom: auto;
-  }
-}
-
-/* On its side, a phone has more room beside the title than under it. */
-@media (max-width: 720px) and (max-height: 420px) {
-  .app__title {
-    flex-direction: row;
-    align-items: center;
   }
 }
 
@@ -374,17 +373,6 @@
 @media (max-height: 420px) {
   .app__zoom {
     display: none;
-  }
-}
-
-/* The narrowest phones have no room for the switch beside the title. */
-@media (max-width: 350px) {
-  .app__views {
-    top: calc(var(--edge) + 3.5rem);
-  }
-
-  .app__views--roaming {
-    top: auto;
   }
 }
 

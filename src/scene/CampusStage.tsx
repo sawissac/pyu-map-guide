@@ -9,6 +9,7 @@ import { markerAnchors } from '../lib/markerLayout'
 import type { MarkerNodes } from '../lib/markerNodes'
 import { BUILDINGS } from '../lib/plainBuildings'
 import { EXPLORE_DPR, MAX_DPR } from '../lib/frameRate'
+import type { PhotoHandle } from '../lib/photo'
 import type { Route } from '../lib/routes'
 import type { DragMode, ShotId } from '../lib/shots'
 import { toWorld } from '../lib/space'
@@ -27,7 +28,6 @@ import { ConstructionSites } from './ConstructionSites'
 import { Cars } from './Cars'
 import { CinemaRenderer } from './CinemaRenderer'
 import { Scenery } from './Scenery'
-import { Screenshot } from './Screenshot'
 import { Clouds } from './Clouds'
 import { Culling } from './Culling'
 import { Desk } from './Desk'
@@ -36,6 +36,7 @@ import { Flattening } from './Flattening'
 import { Birds } from './Birds'
 import { Bridges } from './Bridges'
 import { Roads } from './Roads'
+import { Room } from './Room'
 import { Flagpole } from './Flagpole'
 import { Garden } from './Garden'
 import { Grass } from './Grass'
@@ -47,6 +48,8 @@ import { Meadow } from './Meadow'
 import { PaperMap } from './PaperMap'
 import { ParkedCars } from './ParkedCars'
 import { PathPressArea } from './PathPressArea'
+import { Rain } from './Rain'
+import { PhotoLens, type PhotoProps } from './PhotoLens'
 import { Readiness } from './Readiness'
 import { RouteLine, RouteWarmUp } from './RouteLine'
 import { FrameTally } from './FrameTally'
@@ -56,6 +59,7 @@ import { Stores } from './Stores'
 import { TowerPressAreas } from './TowerPressAreas'
 import { Towers } from './Towers'
 import { Trees } from './Trees'
+import { Weather } from './Weather'
 import { createView, type CameraHandle } from './view'
 
 /**
@@ -69,6 +73,10 @@ const MAIN_CAMPUS: MapPoint[] = LANDMARKS.filter((l) => l.codes?.length)
 type CampusStageProps = {
   /** Takes the zoom buttons' presses. */
   camera: Ref<CameraHandle>
+  /** Takes the pictures of photo mode. */
+  photographer: Ref<PhotoHandle>
+  /** Null outside photo mode. */
+  photo: PhotoProps | null
   shotId: ShotId
   /** The building the camera is on, or the tower. */
   buildingId: string | null
@@ -110,6 +118,8 @@ type CampusStageProps = {
 
 export default function CampusStage({
   camera,
+  photographer,
+  photo,
   shotId,
   buildingId,
   flatOn,
@@ -176,11 +186,14 @@ export default function CampusStage({
       shadows="percentage"
       flat
       dpr={roaming ? Math.min(sharpness, EXPLORE_DPR) : sharpness}
-      camera={{ fov: 20, near: 5, far: 1600, position: [0, 200, 300] }}
+      // The whole room is in sight.
+      camera={{ fov: 20, near: 5, far: 2700, position: [0, 200, 300] }}
       gl={{ antialias: false, alpha: false, powerPreference: 'high-performance' }}
     >
+      <Weather revealed={revealed} still={still} />
       <LightRig theme={theme} still={still} />
       <Backdrop />
+      <Room />
       <Desk />
       <Ground />
       <Flattening view={view} flat={flat} still={still} />
@@ -196,9 +209,9 @@ export default function CampusStage({
         <Towers />
         <Stores />
         <Meadow culler={culler} />
-        <Grass view={view} culler={culler} roaming={roaming} />
-        <Buildings culler={culler} selectedId={highlighted ? buildingId : null} />
-        <AddedBuildings />
+        <Grass view={view} culler={culler} roaming={roaming} still={still} />
+        <Buildings culler={culler} selectedId={highlighted ? buildingId : null} roaming={roaming} />
+        <AddedBuildings roaming={roaming} />
         <BuildingSigns />
         <ConstructionSites />
         <Trees culler={culler} />
@@ -208,11 +221,13 @@ export default function CampusStage({
         <Bridges />
         <Cars />
         <ParkedCars culler={culler} />
-        <Clouds />
+        <Clouds view={view} />
+        <Rain view={view} />
         <Birds />
       </Scenery>
       <Character rider={rider} roaming={roaming} view={view} />
       <AnimationClock view={view} still={still} />
+      <PhotoLens ref={photographer} view={view} photo={photo} still={still} />
       <CameraRig
         ref={camera}
         view={view}
@@ -228,7 +243,6 @@ export default function CampusStage({
       />
       <Culling view={view} culler={culler} revealed={revealed} />
       <CinemaRenderer view={view} />
-      <Screenshot />
       <MarkerProjector view={view} nodes={markers} anchors={anchors} />
       {!revealed && <RouteWarmUp />}
       {route && <RouteLine route={route} still={still} />}

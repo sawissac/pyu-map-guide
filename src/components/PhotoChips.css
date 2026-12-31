@@ -1,0 +1,58 @@
+.photo-chips {
+  display: grid;
+  gap: 0.375rem;
+}
+
+.photo-chips__label {
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.photo-chips__options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+
+.photo-chips__option {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 0.4375rem;
+  min-height: 2.25rem;
+  margin: 0;
+  padding: 0 0.75rem;
+  border: 0;
+  border-radius: 1.125rem;
+  background: var(--mist);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color var(--quick),
+    color var(--quick),
+    scale var(--steady) var(--spring);
+}
+
+.photo-chips__option:hover {
+  background: var(--mist-deep);
+}
+
+.photo-chips__option:active {
+  scale: 0.95;
+}
+
+.photo-chips__option:focus-visible {
+  outline: 2px solid var(--amber);
+  outline-offset: 2px;
+}
+
+.photo-chips__option--selected,
+.photo-chips__option--selected:hover {
+  background: var(--ink);
+  color: var(--paper);
+}

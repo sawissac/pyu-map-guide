@@ -1,7 +1,21 @@
 import * as THREE from 'three'
 import type { Zone } from '../lib/focusZone'
 import type { Lens } from '../lib/lens'
+import type { PhotoSettings } from '../lib/photo'
 import { getShot } from '../lib/shots'
+
+/** Photo mode, as the lens needs it. */
+export type PhotoView = {
+  settings: PhotoSettings
+  /** The point in focus. */
+  focus: THREE.Vector3
+  /** What will be in the picture, in CSS pixels from the top left of the canvas. */
+  frame: { x: number; y: number; width: number; height: number }
+  /** Where in the canvas to focus next, in the same pixels. Answered once a frame is drawn. */
+  aim: { at: THREE.Vector2; found: (spot: THREE.Vector3) => void } | null
+  /** A picture asked for, with its longer side in pixels. */
+  order: { longSide: number; done: (picture: HTMLCanvasElement | null) => void } | null
+}
 
 /** What the camera is doing right now. Written by CameraRig, read when rendering. */
 export type View = {
@@ -18,10 +32,28 @@ export type View = {
   dragging: boolean
   /** Whether a handheld draws fewer frames, because nobody has touched the map for a while. */
   idle: boolean
+  /** How much longer photo mode makes the lens. 1 outside it. */
+  zoom: number
+  /** How far photo mode tips the camera over sideways, in degrees. */
+  roll: number
+  /** Null outside photo mode. */
+  photo: PhotoView | null
 }
 
 export function createView(): View {
-  return { lens: { ...getShot('campus').lens }, focus: new THREE.Vector3(), zone: null, zoneStrength: 0, lensBlur: 1, flatness: 0, dragging: false, idle: false }
+  return {
+    lens: { ...getShot('campus').lens },
+    focus: new THREE.Vector3(),
+    zone: null,
+    zoneStrength: 0,
+    lensBlur: 1,
+    flatness: 0,
+    dragging: false,
+    idle: false,
+    zoom: 1,
+    roll: 0,
+    photo: null,
+  }
 }
 
 /** What the page can ask of the camera. */

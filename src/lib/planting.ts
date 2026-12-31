@@ -1,5 +1,6 @@
 import { ARENA, ARENA_OUTLINE, CAMPUS_BUILDINGS, CHAPEL, COURTS, FLAGPOLE, GRADUATE, LAW, LIBRARY, PLOTS, PONDS, PRESIDENT, STUDENTS } from '../data/campus'
 import { ROADS } from '../data/roads'
+import { V_COMMUNITY_TREES } from '../data/vCommunityTrees'
 import type { MapPoint, Plot } from '../data/types'
 import { HEDGE_LENGTH, type BushKind } from './bushModels'
 import { DOORS, blocksDoor } from './entrances'
@@ -278,6 +279,12 @@ function plantCampus(): Planting {
     tree('narrow', onPlot(ARENA, [Math.cos(a) * (ARENA_OUTLINE.ring[0] + 12), Math.sin(a) * (ARENA_OUTLINE.ring[1] + 12)]), { size: 0.7, snug: 0.6 })
   }
   shrub('round', onPlot(ARENA, [-112, -48]))
+  // V Community. Those in the beds of its car park and by the bridge stand in the paving, so they need no lawn around them.
+  for (const [kind, x, y, scale] of V_COMMUNITY_TREES.paved) {
+    trees.push(spot(kind, [x, y], scale))
+    taken.push({ at: [x, y], reach: TREES[kind].reach * scale })
+  }
+  for (const [kind, x, y, size] of V_COMMUNITY_TREES.garden) tree(kind, [x, y], { size, snug: 0.62 })
   // The flagpole stands clear.
   taken.push({ at: FLAGPOLE, reach: 1.6 })
 

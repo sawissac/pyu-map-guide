@@ -17,11 +17,12 @@ export const SQUARE = 8
 /** Distance between two tufts, in world units. Close enough that their leaves overlap and no ground shows. */
 const APART = HANDHELD ? 0.46 : 0.34
 const PER_SIDE = Math.round(SQUARE / APART)
-const PER_SQUARE = PER_SIDE * PER_SIDE
-/** How far from the middle of the view grass grows, in world units. */
-export const REACH = HANDHELD ? 30 : 44
-/** Room for all squares that touch that circle. */
-export const MOST_TUFTS = Math.ceil((Math.PI * (REACH + SQUARE) ** 2) / SQUARE ** 2) * PER_SQUARE
+/** How far from the middle of the view grass grows, in world units: at least, and at most. */
+const REACH = { least: HANDHELD ? 30 : 44, most: HANDHELD ? 108 : 80 }
+/** The same where the picture is `height` world units high. Seen at a slant, it shows more ground than that. */
+export const reachFor = (height: number) => THREE.MathUtils.clamp(height * 0.9, REACH.least, REACH.most)
+/** Most tufts drawn at once. The nearest go first, and there are fewer than this in any view so far. */
+export const MOST_TUFTS = 30_000
 
 export type TuftDetail = 'near' | 'far'
 
@@ -33,14 +34,16 @@ const LEAF: Record<TuftDetail, [number, number][]> = {
 const LEAVES: Record<TuftDetail, number> = { near: 7, far: 5 }
 
 /** How a square is drawn: with which tufts, and how many quarters of them. */
-export type Level = { detail: TuftDetail; quarters: 2 | 3 | 4 }
+export type Level = { detail: TuftDetail; quarters: 1 | 2 | 3 | 4 }
 
 /** Levels by the height of the picture where the square is, in world units, up to which each is good enough. */
 const LEVELS: (Level & { upTo: number })[] = [
   { upTo: 12, detail: 'near', quarters: 4 },
   { upTo: 20, detail: 'far', quarters: 4 },
   { upTo: 30, detail: 'far', quarters: 3 },
-  { upTo: Infinity, detail: 'far', quarters: 2 },
+  // A phone shows grass from further up, where a tuft is only a few pixels wide.
+  { upTo: HANDHELD ? 70 : 110, detail: 'far', quarters: 2 },
+  { upTo: Infinity, detail: 'far', quarters: 1 },
 ]
 
 /** The lightest level that looks the same as all of it, where the picture is `height` world units high. */

@@ -6,12 +6,8 @@ import { createClayMaterial } from '../lib/clayMaterial'
 import { createBookGeometry, createCoverGeometry, createCoverTexture, LOWER_BOOK, TOP_BOOK } from '../lib/deskBook'
 import { createPaperTexture, type PaperKind } from '../lib/deskPaper'
 import { merged, tinted } from '../lib/parts'
-import { SLAB_HEIGHT } from '../lib/space'
+import { DESK, DESK_TOP as TOP } from '../lib/roomLight'
 import { LoveSign } from './LoveSign'
-
-/** The desk's top, which the slab stands on. */
-const TOP = -SLAB_HEIGHT
-const DESK = { width: 980, depth: 640, thickness: 16 }
 
 /** A4 at the model's scale. */
 const PAPER_W = 76
@@ -69,7 +65,7 @@ function createPencil(color: string, length: number) {
   ])
 }
 
-/** The wooden study desk the model stands on, and what lies around it. */
+/** The top of the wooden study desk the model stands on, and what lies on it. Its drawers belong to the room. */
 export function Desk() {
   const invalidate = useThree((state) => state.invalidate)
   const desk = useMemo(() => new RoundedBoxGeometry(DESK.width, DESK.thickness, DESK.depth, 3, 5), [])

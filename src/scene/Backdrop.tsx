@@ -2,10 +2,10 @@ import { useEffect, useMemo } from 'react'
 import * as THREE from 'three'
 import { createNatureSky } from '../lib/natureSky'
 
-/** Half the height of the picture while exploring, for each unit away. The hills are painted for it. */
-const EXPLORING = 0.3
+/** Half the height of the picture, for each unit away, that the hills are painted for. */
+const PAINTED_FOR = 0.3
 
-/** What is behind the desk: open country, in sunlight or moonlight. */
+/** What the windows of the room look out on: open country, in sunlight or moonlight. */
 export function Backdrop() {
   const plane = useMemo(() => new THREE.PlaneGeometry(2, 2), [])
   const sky = useMemo(() => createNatureSky(), [])
@@ -28,7 +28,8 @@ export function Backdrop() {
       onBeforeRender={(_, scene, camera) => {
         // The pipeline says how bright a backdrop has to be for the lens.
         sky.uniforms.uBrightness.value = scene.backgroundIntensity
-        sky.uniforms.uWide.value = 1 / camera.projectionMatrix.elements[5] / EXPLORING
+        // By the whole view, as a photo may be only a part of it.
+        sky.uniforms.uWide.value = Math.tan(THREE.MathUtils.degToRad((camera as THREE.PerspectiveCamera).fov) / 2) / PAINTED_FOR
         sky.uniformsNeedUpdate = true
       }}
     />

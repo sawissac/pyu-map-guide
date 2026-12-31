@@ -8,6 +8,7 @@ import type { AddedPlot } from '../../lib/addedPlots'
 import { lettersFor } from '../../lib/landmarkIcons'
 import { BUILDINGS } from '../../lib/plainBuildings'
 import { DRAG_LIMIT, MAP_H, MAP_W, MAP_X, MAP_Y, mapOutline, smoothLoop } from '../../lib/space'
+import { pixelsDown, watchTrackpad } from '../../lib/trackpad'
 import type { Building, Place } from '../lib/campus'
 import './CampusMap.css'
 import { CodeStack } from './CodeStack'
@@ -106,6 +107,7 @@ export function CampusMap({ buildings, loading, isGoing, selectedIds, onPressBui
   const root = useRef<HTMLDivElement>(null)
   const layer = useRef<HTMLDivElement>(null)
   const view = useRef({ x: 0, y: 0, zoom: 0.5 })
+  /** The frame a flight waits for, or 0 when the map is not on its way anywhere. */
   const flight = useRef(0)
   const pointers = useRef(new Map<number, [number, number]>())
   const travelled = useRef(0)
@@ -128,7 +130,7 @@ export function CampusMap({ buildings, loading, isGoing, selectedIds, onPressBui
         const mix = (a: number, b: number) => a + (b - a) * ease
         view.current = { x: mix(from.x, goal.x), y: mix(from.y, goal.y), zoom: mix(from.zoom, goal.zoom) }
         apply()
-        if (t < 1) flight.current = requestAnimationFrame(step)
+        flight.current = t < 1 ? requestAnimationFrame(step) : 0
       }
       if (length) flight.current = requestAnimationFrame(step)
       else step(start)
@@ -179,14 +181,33 @@ export function CampusMap({ buildings, loading, isGoing, selectedIds, onPressBui
       // React listens passively, which could not keep the page from moving.
       event.preventDefault()
       const box = node.getBoundingClientRect()
-      zoomAt(event.clientX - box.left, event.clientY - box.top, Math.exp(-event.deltaY * (event.ctrlKey ? 0.01 : 0.0016)))
+      zoomAt(event.clientX - box.left, event.clientY - box.top, Math.exp(-pixelsDown(event) * 0.0016))
     }
+    // The rest of a swipe from before the map set off somewhere must not stop it.
+    const isRunOut = (fresh: boolean) => flight.current !== 0 && !fresh
+    const unwatch = watchTrackpad([node], {
+      onSlide: (dx, dy, { fresh }) => {
+        if (isRunOut(fresh)) return
+        const { width, height } = node.getBoundingClientRect()
+        const { x, y, zoom } = view.current
+        // A swipe runs on by itself, so the map stops before it is out of sight.
+        const keep = (at: number, size: number, from: number, length: number) => Math.min(size / 2 - from * zoom, Math.max(size / 2 - (from + length) * zoom, at))
+        flyTo({ x: keep(x - dx, width, MAP_X, MAP_W), y: keep(y - dy, height, MAP_Y, MAP_H), zoom }, false)
+      },
+      onPinch: (nearer, x, y, { fresh }) => {
+        if (isRunOut(fresh)) return
+        const box = node.getBoundingClientRect()
+        zoomAt(x - box.left, y - box.top, nearer)
+      },
+    })
     node.addEventListener('wheel', onWheel, { passive: false })
     return () => {
       cancelAnimationFrame(flight.current)
+      flight.current = 0
+      unwatch()
       node.removeEventListener('wheel', onWheel)
     }
-  }, [fit, zoomAt])
+  }, [fit, flyTo, zoomAt])
 
   const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
     if (event.button !== 0) return
@@ -204,6 +225,7 @@ export function CampusMap({ buildings, loading, isGoing, selectedIds, onPressBui
     // Only now, or a plain press would land on the map and not on what is under it.
     event.currentTarget.setPointerCapture(event.pointerId)
     cancelAnimationFrame(flight.current)
+    flight.current = 0
     const box = event.currentTarget.getBoundingClientRect()
     if (others.length > 0) {
       const [other] = others

@@ -6,14 +6,31 @@ One line per id: `<testid>` — Component / element.
 - `campus-stage-canvas` — CampusStage / 3D canvas root
 
 ## App
-- `app-map-credit-link` — App / OpenStreetMap credit link
 - `shot-picker-campus-button` — App / shows the whole campus again
-- `screenshot-preview-dialog` — ScreenshotPreview / the picture just taken
-- `screenshot-preview-image` — ScreenshotPreview / the card with the picture
-- `screenshot-preview-memo-input` — ScreenshotPreview / memo written under the picture
-- `screenshot-preview-share-button` — ScreenshotPreview / open the share sheet
-- `screenshot-preview-download-button` — ScreenshotPreview / save the file
-- `screenshot-preview-close-button` — ScreenshotPreview / close
+
+## PhotoMode
+- `photo-mode-content` — PhotoMode / root
+- `photo-mode-frame-content` — PhotoMode / what will be in the picture
+- `photo-mode-countdown-message` — PhotoMode / seconds left on the timer
+- `photo-mode-close-button` — PhotoMode / leaves photo mode
+- `photo-mode-<frame|focus|look|adjust>-tab-trigger` — PhotoMode / opens a group of settings
+- `photo-mode-ratio-<full|1-1|4-5|2-3|9-16|3-2|16-9>-button` — PhotoMode / shape of the picture
+- `photo-mode-size-<small|medium|large>-button` — PhotoMode / size of the file
+- `photo-mode-grid-<on|off>-button` — PhotoMode / grid of thirds
+- `photo-mode-blur-<off|lens|miniature|spot>-button` — PhotoMode / kind of blur
+- `photo-mode-look-<id>-button` — PhotoMode / filter
+- `photo-mode-light-<day|night>-button` — PhotoMode / day or night
+- `photo-mode-<zoom|tilt|blur|spot|exposure|contrast|saturation|warmth|glow|vignette|grain>-input` — PhotoMode / sliders
+- `photo-mode-autofocus-button` — PhotoMode / focuses on the middle again
+- `photo-mode-timer-button`, `photo-mode-shutter-button`, `photo-mode-reset-button` — PhotoMode
+
+## PhotoReview
+- `photo-review-dialog` — PhotoReview / the picture just taken
+- `photo-review-image` — PhotoReview
+- `photo-review-border-<none|border|card>-button` — PhotoReview / what goes round the picture
+- `photo-review-caption-input` — PhotoReview / caption on the card
+- `photo-review-download-button`, `photo-review-share-button`, `photo-review-copy-button`, `photo-review-close-button` — PhotoReview
+- `photo-review-error-message` — PhotoReview / copying was refused
 
 ## BuildingPanel
 - `title-card-content` — TitleCard / the map's heading
@@ -56,7 +73,10 @@ The buttons that open a sidebar are listed with it.
 - `main-menu-more-content` — MainMenu / the rest of the menu
 - `app-character-button` — MoreMenu / puts the ball or bird on the map. MainMenu / leaves again
 - `shot-picker-above-button` — MoreMenu / looks at the model from above
-- `app-screenshot-button` — MoreMenu / take a picture of the view
+- `app-photo-button` — MoreMenu / opens photo mode
+- `more-menu-weather-<live|winter|summer|rainy>-button` — MoreMenu / the weather the map shows
+- `more-menu-credits-button` — MoreMenu / opens the credits
+- `more-menu-full-screen-button` — MoreMenu / full screen switch
 - `map-labels-codes-button` — MoreMenu / building codes on or off
 - `app-theme-button` — MoreMenu / dark mode on or off
 - `drag-picker-<rotate|move>-button` — MoreMenu / what dragging does
@@ -318,6 +338,17 @@ Ids come from the caller.
 - `buildings-panel-codes-button` — useBuildings / opens the list of all codes
 - `buildings-panel-import-button` — useBuildings / opens the import of rooms
 - `buildings-panel-…` — the shared part inside adds its own ending
+
+## Credits
+- `credits-dialog` — Credits / the dialog
+- `credits-list` — Credits / all sources
+- `credits-<id>-link` — Credits / one source
+- `credits-<id>-license-link` — Credits / the license of one source
+- `credits-close-button` — Credits / closes it
+
+## WeatherCard
+- `weather-card-content` — WeatherCard / the card
+- `weather-card-temperature-message` — WeatherCard / the temperature
 
 ## useRoutes (dashboard)
 - `route-editor-<toLowerCase>-clear-button` — useRoutes

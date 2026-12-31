@@ -4,6 +4,9 @@ import { DRAG_LIMIT } from './space'
 /** What lies under the markers and takes drags and wheel turns. */
 export const mapUnder = () => document.querySelector('canvas')
 
+/** What holds the markers, over the map. */
+export const markerLayer = () => document.querySelector('[data-marker-layer]')
+
 /**
  * Lets a drag that starts on a marker move the map under it. A press that stays put is still the marker's own; once it
  * travels, the map gets it from where it began.
