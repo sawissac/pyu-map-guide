@@ -64,7 +64,7 @@ type ClayOptions = {
 }
 
 /** How grainy cast shadows are. 0 is smooth. */
-const SHADOW_GRAIN = 0.65
+const SHADOW_GRAIN = 0
 
 const VERTEX_HEAD = /* glsl */ `
 varying vec3 vClayPos;
@@ -522,7 +522,8 @@ const FRAGMENT_NORMAL = /* glsl */ `
   g += claySlope(turnB * vClayPos * 1.35) * turnB * 0.13;
   if (footprint < 0.26) g += claySlope(turnA * vClayPos * 3.1) * turnA * 0.17 * (1.0 - smoothstep(0.08, 0.26, footprint));
 
-  // Fingerprints: whorled ridges in scattered patches, only when close.
+  #ifndef CLAY_BUILDING
+  // Fingerprints: whorled ridges in scattered patches, only when close. On a flat wall they look like ripples.
   float near = 1.0 - smoothstep(0.018, 0.06, footprint);
   if (near > 0.0) {
     vec4 swirl = clayNoise(vClayPos * 0.55 + 21.0);
@@ -530,6 +531,7 @@ const FRAGMENT_NORMAL = /* glsl */ `
     float phase = swirl.x * 62.0 + dot(vClayPos, vec3(5.0, 7.0, 4.0));
     g += normalize(swirl.yzw + 0.0001) * cos(phase) * 0.30 * patchMask * near;
   }
+  #endif
 
   g = g * uDent * dry * clayUneven + clayRelief;
   vec3 tangentPart = g - dot(g, worldNormal) * worldNormal;
