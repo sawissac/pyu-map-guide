@@ -51,7 +51,7 @@ const ZOOM_STEP = 1.5
 /** Below this the sidebar comes up over the model, so it folds once a building is picked. */
 const narrowQuery = window.matchMedia('(max-width: 720px)')
 
-/** The frame counter and the view of the polygons are for checking the model while developing. The built site leaves them out. */
+/** The frame counter and the view of the polygons are for checking the map while developing. The built site leaves them out. */
 const DEVELOPING = import.meta.env.DEV
 
 /** Wide enough for the whole map beside an open panel. */
@@ -106,7 +106,7 @@ export default function App() {
   /** Bumped on every request, so asking for the current shot again re-frames it. */
   const [take, setTake] = useState(0)
   const [showCodes, setShowCodes] = useState(true)
-  /** Whether the model shows the polygons it is built of. */
+  /** Whether the map shows the polygons it is built of, be it the model or the flat one. */
   const [polygons, setPolygons] = useState(false)
   /** On a phone, the building sidebar folds down to the picked building. */
   const [listFolded, setListFolded] = useState(false)
@@ -596,7 +596,7 @@ export default function App() {
                   )}
                   {DEVELOPING && (
                     <div className="app__readings">
-                      <FpsCounter polygons={polygons && !flat} />
+                      <FpsCounter polygons={polygons ? (flat ? '2d' : '3d') : null} />
                     </div>
                   )}
                 </Tuck>

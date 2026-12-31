@@ -4,7 +4,7 @@ import { clayUniforms } from './clayMaterial'
 import { FILM_GLSL, filmExposure, filmUniforms } from './film'
 import type { Zone } from './focusZone'
 import { frameCount } from './frameCount'
-import { HANDHELD } from './frameRate'
+import { HANDHELD, PORTABLE } from './frameRate'
 import { NOISE_GLSL, SHAFT_GLSL } from './glsl'
 import { ROOM_GLSL } from './roomLight'
 import { blurScale, blurWidth, type Lens } from './lens'
@@ -277,6 +277,33 @@ void main() {
 }
 `
 
+/** The last step to the screen: its colours, and the grain on them. */
+const SCREEN_GLSL = /* glsl */ `
+float hash(vec2 p) {
+  vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+  p3 += dot(p3, p3.yzx + 33.33);
+  return fract((p3.x + p3.y) * p3.z);
+}
+vec3 toScreen(vec3 color) {
+  return mix(1.055 * pow(max(color, 0.0), vec3(1.0 / 2.4)) - 0.055, color * 12.92, step(color, vec3(0.0031308)));
+}
+// Held still, so surfaces do not seem to crawl.
+float grainAt(vec2 speck) { return hash(speck + 57.0) + hash(speck.yx + 131.0) - 1.0; }
+`
+
+/** Prints a bare frame. It is as good as the grade is with all of it plain, for a fraction of the work. */
+const BARE_FRAGMENT = /* glsl */ `
+varying vec2 vUv;
+uniform sampler2D tFrame;
+uniform float uGrain;
+${SCREEN_GLSL}
+void main() {
+  vec3 srgb = toScreen(texture(tFrame, vUv).rgb);
+  float luma = dot(srgb, vec3(0.2126, 0.7152, 0.0722));
+  gl_FragColor = vec4(srgb + grainAt(floor(gl_FragCoord.xy)) * uGrain * (1.0 - 0.6 * luma), 1.0);
+}
+`
+
 const GRADE_FRAGMENT = /* glsl */ `
 varying vec2 vUv;
 uniform sampler2D tFrame;
@@ -299,11 +326,7 @@ uniform float uVignette;
 // The part of the picture that is kept: its corner, and its size.
 uniform vec4 uKept;
 uniform float uGrainSize;
-float hash(vec2 p) {
-  vec3 p3 = fract(vec3(p.xyx) * 0.1031);
-  p3 += dot(p3, p3.yzx + 33.33);
-  return fract((p3.x + p3.y) * p3.z);
-}
+${SCREEN_GLSL}
 ${FILM_GLSL}
 void main() {
   vec3 color = texture(tFrame, vUv).rgb;
@@ -318,7 +341,7 @@ void main() {
   color = printed(color);
   color = mix(color, clamp(texture(tFrame, vUv).rgb * uLight, 0.0, 1.0), uPlain);
 
-  vec3 srgb = mix(1.055 * pow(max(color, 0.0), vec3(1.0 / 2.4)) - 0.055, color * 12.92, step(color, vec3(0.0031308)));
+  vec3 srgb = toScreen(color);
 
   float grey = dot(srgb, vec3(0.299, 0.587, 0.114));
   srgb = mix(grey * uTone, srgb, uSaturation);
@@ -329,10 +352,7 @@ void main() {
   vec2 off = (vUv - uKept.xy) / uKept.zw * 2.0 - 1.0;
   srgb *= 1.0 - uVignette * 0.85 * smoothstep(0.25, 1.9, dot(off, off));
 
-  // Held still, so surfaces do not seem to crawl.
-  vec2 speck = floor(gl_FragCoord.xy / uGrainSize);
-  float n = hash(speck + 57.0) + hash(speck.yx + 131.0) - 1.0;
-  srgb += n * uGrain * (1.0 - 0.6 * luma);
+  srgb += grainAt(floor(gl_FragCoord.xy / uGrainSize)) * uGrain * (1.0 - 0.6 * luma);
   gl_FragColor = vec4(srgb, 1.0);
 }
 `
@@ -446,6 +466,8 @@ export type FrameSettings = {
   plain: number
   /** Shows the edges of every triangle over a darkened model, without lens, haze or film, for a look at how it is built. */
   polygons?: boolean
+  /** The desk, the room and all else that is not on the board. */
+  surroundings?: THREE.Object3D | null
   /** What photo mode makes of it. Left out, the lens alone counts. */
   print?: Print
   /** The part of the view that photo mode keeps, in shares of it from the bottom left: a corner, then the size. */
@@ -461,6 +483,8 @@ type Exposure = {
 
 /** The whole picture. */
 const ALL = new THREE.Vector4(0, 0, 1, 1)
+/** Pixels per CSS pixel from which a bare frame's edges need only half the smoothing. A large tablet's come to about 1.7. */
+const FINE = 1.5
 /** The haze is worked out at the picture's size halved this many times. It has no detail to lose, and each pixel of it is a lot of work. */
 const HAZE_HALVED = HANDHELD ? 2 : 1
 /** Samples of the blur: for each frame, for one while the camera of a handheld moves, for one that is aimed with, and for a picture that is kept. */
@@ -470,6 +494,10 @@ const BLUR_SAMPLES = { frame: HANDHELD ? 48 : 78, light: 30, aimed: HANDHELD ? 7
 export class CinemaPipeline {
   private readonly renderer: THREE.WebGLRenderer
   private readonly scene: THREE.WebGLRenderTarget
+  /** Takes the place of `scene` for bare frames. A drawing has no light brighter than white, so half the memory will do. */
+  private readonly sheet: THREE.WebGLRenderTarget
+  /** What lies around the board in a bare frame, on a tablet or phone. */
+  private readonly around: THREE.WebGLRenderTarget
   private readonly haze: THREE.WebGLRenderTarget
   private readonly prepared: THREE.WebGLRenderTarget
   private readonly bokeh: THREE.WebGLRenderTarget
@@ -529,6 +557,7 @@ export class CinemaPipeline {
   private readonly downPass: THREE.ShaderMaterial
   private readonly upPass: THREE.ShaderMaterial
   private readonly gradePass: THREE.ShaderMaterial
+  private readonly barePass: THREE.ShaderMaterial
   private readonly depthPass: THREE.ShaderMaterial
   private readonly facesPass: THREE.ShaderMaterial
   private readonly edgesPass: THREE.ShaderMaterial
@@ -542,6 +571,10 @@ export class CinemaPipeline {
       samples: 4,
       depthTexture: new THREE.DepthTexture(1, 1, THREE.UnsignedIntType),
     })
+    // Nobody asks how far off things were once these are drawn.
+    const bare = { colorSpace: THREE.SRGBColorSpace, samples: 4, resolveDepthBuffer: false, storeMultisampledDepthBuffer: false }
+    this.sheet = new THREE.WebGLRenderTarget(1, 1, bare)
+    this.around = new THREE.WebGLRenderTarget(1, 1, bare)
     this.haze = new THREE.WebGLRenderTarget(1, 1, hdr)
     this.prepared = new THREE.WebGLRenderTarget(1, 1, hdr)
     this.bokeh = new THREE.WebGLRenderTarget(1, 1, hdr)
@@ -628,6 +661,7 @@ export class CinemaPipeline {
       uKept: { value: new THREE.Vector4(0, 0, 1, 1) },
       uGrainSize: { value: 1 },
     })
+    this.barePass = pass(BARE_FRAGMENT, { tFrame: { value: this.sheet.texture }, uGrain: { value: 0 } })
     this.depthPass = pass(DEPTH_FRAGMENT, { tDepth: s.tDepth, uAt: { value: new THREE.Vector2() } })
     this.facesPass = pass(FACES_FRAGMENT, { tInput: { value: this.scene.texture }, uExposure: { value: 1 } })
     this.edgesPass = pass(EDGES_FRAGMENT, { tInput: { value: this.scene.texture } }, { transparent: true })
@@ -688,13 +722,15 @@ export class CinemaPipeline {
     const halfW = this.bare ? 1 : Math.max(1, this.width >> 1)
     const halfH = this.bare ? 1 : Math.max(1, this.height >> 1)
     // Fine pixels need less smoothing of their edges.
-    const samples = this.bare && pixelRatio >= 2 ? 2 : 4
-    if (samples !== this.scene.samples) {
-      this.scene.samples = samples
-      this.scene.dispose()
+    const samples = pixelRatio >= FINE ? 2 : 4
+    if (this.bare && samples !== this.sheet.samples) {
+      this.sheet.samples = samples
+      this.sheet.dispose()
     }
-    this.scene.resolveDepthBuffer = !this.bare
-    this.scene.setSize(this.width, this.height)
+    this.scene.setSize(this.bare ? 1 : this.width, this.bare ? 1 : this.height)
+    this.sheet.setSize(this.bare ? this.width : 1, this.bare ? this.height : 1)
+    const apart = this.bare && PORTABLE
+    this.around.setSize(apart ? Math.max(2, Math.round(cssWidth)) : 1, apart ? Math.max(2, Math.round(cssHeight)) : 1)
     this.composed.setSize(this.bare ? 1 : this.width, this.bare ? 1 : this.height)
     const hazeSide = (side: number) => (this.bare ? 1 : Math.max(1, side >> (this.taking ? 1 : HAZE_HALVED)))
     this.haze.setSize(hazeSide(this.width), hazeSide(this.height))
@@ -716,7 +752,7 @@ export class CinemaPipeline {
 
   /** Draws a frame on the canvas, or on `sheet`. */
   render(scene: THREE.Scene, camera: THREE.PerspectiveCamera, settings: FrameSettings, sheet: THREE.WebGLRenderTarget | null = null) {
-    const { lens, focus, zone, zoneStrength, lensBlur, delta, time, light, plain, polygons, print = PLAIN_PRINT, kept = ALL } = settings
+    const { lens, focus, zone, zoneStrength, lensBlur, delta, time, light, plain, polygons, surroundings, print = PLAIN_PRINT, kept = ALL } = settings
     const { renderer, shared, taking } = this
     /** Size of the whole view. A picture that is taken may be a part of it, and must look the same. */
     const whole = taking ?? { width: this.width, height: this.height }
@@ -780,23 +816,24 @@ export class CinemaPipeline {
     scene.backgroundIntensity = 1 / lens.exposure
     if (polygons && !this.bare) {
       this.drawPolygons(scene, camera, lens.exposure)
-      grade.tFrame.value = this.composed.texture
       grade.uPlain.value = 1
       this.draw(this.gradePass, sheet)
       this.hasPrevious = false
       return
     }
 
-    renderer.setRenderTarget(this.scene)
-    renderer.clear()
     filmExposure.value = lens.exposure
-    renderer.render(scene, camera)
+    if (this.bare) this.drawBare(scene, camera, surroundings)
+    else {
+      renderer.setRenderTarget(this.scene)
+      renderer.clear()
+      renderer.render(scene, camera)
+    }
     filmExposure.value = 0
 
-    grade.tFrame.value = this.bare ? this.scene.texture : this.composed.texture
     if (this.bare) {
-      grade.uPlain.value = 1
-      this.draw(this.gradePass, sheet)
+      this.barePass.uniforms.uGrain.value = grade.uGrain.value
+      this.draw(this.barePass, sheet)
       this.hasPrevious = false
       return
     }
@@ -837,6 +874,31 @@ export class CinemaPipeline {
 
     this.prevViewProj.copy(this.viewProj)
     this.hasPrevious = true
+  }
+
+  /**
+   * Draws the flat map as sharp as the screen. Wood and paper take a lot of work for each pixel, so on a tablet or phone
+   * what lies around the map is drawn first, with far fewer of them, and then put behind it.
+   */
+  private drawBare(scene: THREE.Scene, camera: THREE.PerspectiveCamera, surroundings?: THREE.Object3D | null) {
+    const { renderer } = this
+    const { background, backgroundIntensity } = scene
+    const apart = PORTABLE && surroundings?.visible ? surroundings : null
+    if (apart) {
+      renderer.setRenderTarget(this.around)
+      renderer.clear()
+      renderer.render(scene, camera)
+      apart.visible = false
+      scene.background = this.around.texture
+      scene.backgroundIntensity = 1
+    }
+    renderer.setRenderTarget(this.sheet)
+    renderer.clear()
+    renderer.render(scene, camera)
+    if (!apart) return
+    apart.visible = true
+    scene.background = background
+    scene.backgroundIntensity = backgroundIntensity
   }
 
   /** Puts the model and the edges of its triangles together, and counts what the model alone takes. */
@@ -952,7 +1014,7 @@ export class CinemaPipeline {
 
   dispose() {
     this.scene.depthTexture?.dispose()
-    for (const t of [this.scene, this.haze, this.prepared, this.bokeh, this.composed, this.probe, ...this.glow]) t.dispose()
+    for (const t of [this.scene, this.sheet, this.around, this.haze, this.prepared, this.bokeh, this.composed, this.probe, ...this.glow]) t.dispose()
     for (const m of [
       this.hazePass,
       this.preparePass,
@@ -961,6 +1023,7 @@ export class CinemaPipeline {
       this.downPass,
       this.upPass,
       this.gradePass,
+      this.barePass,
       this.depthPass,
       this.facesPass,
       this.edgesPass,

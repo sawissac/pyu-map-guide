@@ -105,7 +105,7 @@ The buttons that open a sidebar are listed with it.
 - `map-labels-codes-button` — MoreMenu / building codes on or off
 - `more-menu-top-menu-button` — MoreMenu / top menu shown or hidden, on phones and tablets
 - `app-theme-button` — MoreMenu / dark mode on or off
-- `more-menu-polygons-button` — MoreMenu / shows the polygons of the model, or hides them (development only)
+- `more-menu-polygons-button` — MoreMenu / shows the polygons of the model or the 2D map, or hides them (development only)
 - `drag-picker-<rotate|move>-button` — MoreMenu / what dragging does
 - `app-help-button` — MoreMenu / how to use the map, or how to move
 
@@ -138,6 +138,8 @@ The buttons that open a sidebar are listed with it.
 - `fps-counter-zoom-message` — FpsCounter / how far the map is zoomed (development only)
 - `fps-counter-triangles-message` — FpsCounter / triangles in the picture, while the polygons show (development only)
 - `fps-counter-draws-message` — FpsCounter / draw calls for them, while the polygons show (development only)
+- `fps-counter-shapes-message` — FpsCounter / shapes the 2D map is made of, while the polygons show (development only)
+- `fps-counter-points-message` — FpsCounter / points those have, while the polygons show (development only)
 
 ## IdleScreen
 - `idle-screen-content` — IdleScreen / the whole screen, open while the page sleeps

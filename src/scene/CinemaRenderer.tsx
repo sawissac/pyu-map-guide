@@ -6,7 +6,7 @@ import { clayUniforms } from '../lib/clayMaterial'
 import { HANDHELD } from '../lib/frameRate'
 import { printOf } from '../lib/photo'
 import { PHONE_WIDTH } from '../lib/space'
-import type { PhotoView, View } from './view'
+import { isBare, type PhotoView, type View } from './view'
 
 /** What photo mode changes about a frame. The focus, the blur and the colours are all set by hand there. */
 function photoSettings({ settings, focus, frame }: PhotoView, view: View, size: { width: number; height: number }): Partial<FrameSettings> {
@@ -48,7 +48,7 @@ export function CinemaRenderer({ view, polygons }: { view: View; /** Whether to 
     const { scene } = state
     const camera = state.camera as THREE.PerspectiveCamera
     const { photo } = view
-    // A photo is of the campus, and the flat map is a drawing.
+    // A photo is of the campus, and the flat map is a drawing, which PaperMap draws the shapes of.
     view.polygons = polygons && !photo && view.flatness === 0
     const settings: FrameSettings = {
       lens: view.lens,
@@ -60,11 +60,12 @@ export function CinemaRenderer({ view, polygons }: { view: View; /** Whether to 
       time: clayUniforms.uStepTime.value,
       plain: view.flatness,
       polygons: view.polygons,
+      surroundings: view.surroundings,
       light: (view.dragging || view.moving) && (HANDHELD || size.width <= PHONE_WIDTH),
       ...(photo && photoSettings(photo, view, size)),
     }
     // A photo of the flat map can still have a blur and colours of its own.
-    pipeline.setBare(view.flatness === 1 && !photo)
+    pipeline.setBare(isBare(view))
     pipeline.render(scene, camera, settings)
     if (!photo) return
 

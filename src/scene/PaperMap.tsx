@@ -3,10 +3,11 @@ import { useEffect, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { cornersOnBoard } from '../lib/boardView'
 import { useCampusData } from '../lib/campusData'
+import { PORTABLE } from '../lib/frameRate'
 import { createPaperMap, createPatch, SHEET_DENSITY, type Drawn, type Patch } from '../lib/paperMap'
 import { MAP_H, MAP_W, MAP_X, MAP_Y, SCALE, toMap, toWorld, WORLD_D, WORLD_W } from '../lib/space'
 import type { Theme } from '../lib/theme'
-import type { View } from './view'
+import { isBare, type View } from './view'
 
 /** The sheet lies just clear of the slab under it. */
 const LIFT = 0.02
@@ -17,11 +18,16 @@ const LATER = 2500
 /** Drawn after all that stands on the board, and before the route. The sharper part lies on the whole. */
 const ORDER = 1
 const PATCH_ORDER = 1.5
+/** Before everything, for when nothing under it is to be seen. */
+const FIRST = -1
 /** As good as nothing, yet drawn, so that everything it needs is loaded. */
 const FAINT = 0.002
 
-/** The sharper part is made once the camera has stood still this long, in milliseconds. */
-const SETTLED = 160
+/**
+ * The sharper part is made once the camera has stood still this long, in milliseconds. It holds a tablet or phone up for
+ * a moment, so there it waits until the next swipe would have come.
+ */
+const SETTLED = PORTABLE ? 350 : 160
 /** Room around the picture that it covers too, as a share of the picture, so that small moves need no new one. */
 const SPARE = 0.12
 /** How much sharper than the drawing the screen has to be for it to be worth it, and how much it may lack before it is made again. */
@@ -31,7 +37,7 @@ const LACK = 0.8
 type Drawing = Drawn & { map: THREE.CanvasTexture }
 type Detail = Drawing & { patch: Patch; density: number }
 
-const same = (a: Drawn | null, b: Drawn) => a !== null && a.theme === b.theme && a.landmarks === b.landmarks && a.named === b.named
+const same = (a: Drawn | null, b: Drawn) => a !== null && a.theme === b.theme && a.landmarks === b.landmarks && a.named === b.named && a.polygons === b.polygons
 
 /** The part of the map in the picture, with some room around it. Null while none of it is. */
 function patchInView(camera: THREE.Camera): Patch | null {
@@ -68,6 +74,8 @@ type PaperMapProps = {
   flat: boolean
   /** Whether the names are drawn on it. The page writes them over the map otherwise, but a photo does not show those. */
   named: boolean
+  /** Whether the shapes it is made of show over it. */
+  polygons: boolean
   /** Whether the loading screen has lifted. */
   revealed: boolean
 }
@@ -77,7 +85,7 @@ type PaperMapProps = {
  * and kept, since drawing it at the press of the button would hold up the camera. Up close, the part in the picture is
  * drawn once more as sharp as the screen is, whenever the camera comes to rest.
  */
-export function PaperMap({ view, theme, flat, named, revealed }: PaperMapProps) {
+export function PaperMap({ view, theme, flat, named, polygons, revealed }: PaperMapProps) {
   const gl = useThree((state) => state.gl)
   const invalidate = useThree((state) => state.invalidate)
   const { landmarks } = useCampusData()
@@ -87,16 +95,16 @@ export function PaperMap({ view, theme, flat, named, revealed }: PaperMapProps) 
   const material = useRef<THREE.MeshBasicMaterial>(null)
   const close = useRef<THREE.Mesh>(null)
   const rest = useRef({ matrix: new THREE.Matrix4(), since: 0 })
-  const current = same(drawing, { theme, landmarks, named })
+  const current = same(drawing, { theme, landmarks, named, polygons })
 
   useEffect(() => {
     if (current) return
     let cancelled = false
     const draw = () => {
       if (cancelled) return
-      const map = createPaperMap({ theme, landmarks, named })
+      const map = createPaperMap({ theme, landmarks, named, polygons })
       gl.initTexture(map)
-      setDrawing({ theme, landmarks, named, map })
+      setDrawing({ theme, landmarks, named, polygons, map })
       invalidate()
     }
     // A typeface that fails has a stand-in.
@@ -105,7 +113,7 @@ export function PaperMap({ view, theme, flat, named, revealed }: PaperMapProps) 
       cancelled = true
       window.clearTimeout(timer)
     }
-  }, [current, flat, gl, invalidate, landmarks, named, revealed, theme])
+  }, [current, flat, gl, invalidate, landmarks, named, polygons, revealed, theme])
 
   useEffect(() => () => drawing?.map.dispose(), [drawing])
   useEffect(() => () => detail?.map.dispose(), [detail])
@@ -116,12 +124,19 @@ export function PaperMap({ view, theme, flat, named, revealed }: PaperMapProps) 
     material.current.opacity = Math.max(FAINT, view.flatness)
     // Cuts the corners off at the same place, however faint it is.
     material.current.alphaTest = material.current.opacity / 2
+    // Once it hides all that it lies on, it is drawn first and keeps the rest from being worked out: the ground with its
+    // water and shadows, and the desk below. That is most of the work of a frame, and what a handheld cannot spare.
+    const bare = isBare(view)
+    material.current.transparent = !bare
+    material.current.depthTest = material.current.depthWrite = bare
+    mesh.current.renderOrder = bare ? FIRST : ORDER
+    mesh.current.position.y = bare ? 0 : LIFT
   }, -1)
 
   // Once the camera has moved.
   useFrame(({ camera, size, viewport }) => {
     const laid = view.flatness === 1 && current
-    if (close.current) close.current.visible = laid && same(detail, { theme, landmarks, named })
+    if (close.current) close.current.visible = laid && same(detail, { theme, landmarks, named, polygons })
     if (!laid) {
       // The room it takes is needed for the model.
       if (detail && view.flatness === 0) setDetail(null)
@@ -138,14 +153,14 @@ export function PaperMap({ view, theme, flat, named, revealed }: PaperMapProps) 
     const span = 2 * camera.position.y * Math.tan(THREE.MathUtils.degToRad((camera as THREE.PerspectiveCamera).fov) / 2)
     const density = (size.height * viewport.dpr * SCALE) / span
     if (density < SHEET_DENSITY * WORTH) return
-    if (detail && same(detail, { theme, landmarks, named }) && detail.density >= density * LACK && covers(detail.patch, patch)) return
+    if (detail && same(detail, { theme, landmarks, named, polygons }) && detail.density >= density * LACK && covers(detail.patch, patch)) return
     if (view.dragging || now - rest.current.since < SETTLED) {
       invalidate()
       return
     }
-    const map = createPatch({ theme, landmarks, named }, patch, density)
+    const map = createPatch({ theme, landmarks, named, polygons }, patch, density)
     gl.initTexture(map)
-    setDetail({ theme, landmarks, named, map, patch, density })
+    setDetail({ theme, landmarks, named, polygons, map, patch, density })
     invalidate()
   }, 0.5)
 

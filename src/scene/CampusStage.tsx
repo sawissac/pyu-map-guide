@@ -109,7 +109,7 @@ type CampusStageProps = {
   towersPressable: boolean
   route: Route | null
   theme: Theme
-  /** Whether the model shows the polygons it is built of. */
+  /** Whether the model shows the polygons it is built of, and the flat map its shapes. */
   polygons: boolean
   /** Told of towers and points as well. */
   onPressBuilding: (id: string) => void
@@ -212,14 +212,14 @@ export default function CampusStage({
     >
       <Weather revealed={revealed} still={still} />
       <LightRig view={view} theme={theme} still={still} />
-      <Surroundings revealed={revealed}>
+      <Surroundings view={view} revealed={revealed}>
         <Backdrop />
         <Room />
         <Desk />
       </Surroundings>
-      <Ground />
+      <Ground view={view} />
       <Flattening view={view} flat={flat} still={still} onLaid={setLaid} />
-      <PaperMap view={view} theme={theme} flat={flat} named={photo !== null} revealed={revealed} />
+      <PaperMap view={view} theme={theme} flat={flat} named={photo !== null} polygons={polygons && !photo} revealed={revealed} />
       {/* Never drawn, so they answer presses on the flat map too. */}
       <BuildingPressAreas onPress={onPressBuilding} onHover={onHoverBuilding} />
       {towersPressable && <TowerPressAreas onPress={onPressBuilding} onHover={onHoverBuilding} />}

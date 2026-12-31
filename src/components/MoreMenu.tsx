@@ -35,7 +35,7 @@ type MoreMenuProps = {
   onTopMenu: (show: boolean) => void
   dark: boolean
   onDark: (dark: boolean) => void
-  /** Whether the model shows the polygons it is built of. Null where that cannot be asked for. */
+  /** Whether the map shows the polygons it is built of. Null where that cannot be asked for. */
   polygons: boolean | null
   onPolygons: (show: boolean) => void
   dragMode: DragMode
@@ -102,7 +102,7 @@ export function MoreMenu({
         {topMenu !== null && setting('Top menu', IconLayoutNavbar, 'more-menu-top-menu-button', topMenu, onTopMenu)}
         {setting('Dark mode', IconMoon, 'app-theme-button', dark, onDark)}
         {CAN_FILL_SCREEN && setting('Full screen', IconMaximize, 'more-menu-full-screen-button', fullScreen, setFullScreen)}
-        {polygons !== null && !flat && setting('Polygons', IconPolygon, 'more-menu-polygons-button', polygons, onPolygons)}
+        {polygons !== null && setting('Polygons', IconPolygon, 'more-menu-polygons-button', polygons, onPolygons)}
       </div>
       {/* The flat map has no weather, and only slides. */}
       {!flat && (

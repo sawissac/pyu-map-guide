@@ -1,18 +1,27 @@
 import { useFrame, useThree } from '@react-three/fiber'
-import { useRef, type ReactNode } from 'react'
+import { useLayoutEffect, useRef, type ReactNode } from 'react'
 import type { Group } from 'three'
 import { boardFills } from '../lib/boardView'
+import type { View } from './view'
 
 type SurroundingsProps = {
+  view: View
   /** Whether the loading screen has lifted. Until then everything is drawn, so that all of it is loaded. */
   revealed: boolean
   children: ReactNode
 }
 
 /** The desk, the room and the country outside. None of it is drawn while the board fills the whole picture. */
-export function Surroundings({ revealed, children }: SurroundingsProps) {
+export function Surroundings({ view, revealed, children }: SurroundingsProps) {
   const gl = useThree((state) => state.gl)
   const group = useRef<Group>(null)
+
+  useLayoutEffect(() => {
+    view.surroundings = group.current
+    return () => {
+      view.surroundings = null
+    }
+  }, [view])
 
   // Once the camera has moved.
   useFrame(({ camera }) => {

@@ -40,6 +40,8 @@ export type View = {
   shadowDue: boolean
   /** Whether the polygons of the model show, which takes about twice the work. Written by CinemaRenderer. */
   polygons: boolean
+  /** All that is not on the board. Written by Surroundings. */
+  surroundings: THREE.Object3D | null
   /** How much longer photo mode makes the lens. 1 outside it. */
   zoom: number
   /** How far photo mode tips the camera over sideways, in degrees. */
@@ -61,11 +63,15 @@ export function createView(): View {
     idle: false,
     shadowDue: false,
     polygons: false,
+    surroundings: null,
     zoom: 1,
     roll: 0,
     photo: null,
   }
 }
+
+/** Whether the flat map is all there is to see on the board, so that nothing under it needs to be drawn. */
+export const isBare = (view: View) => view.flatness === 1 && !view.photo
 
 /** What the page can ask of the camera. */
 export type CameraHandle = { zoomBy: (factor: number) => void }

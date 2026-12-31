@@ -1,8 +1,10 @@
+import { useFrame } from '@react-three/fiber'
 import { useEffect, useMemo } from 'react'
 import * as THREE from 'three'
 import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js'
 import { createClayMaterial } from '../lib/clayMaterial'
 import { SLAB_HEIGHT, mapOutline, toWorld } from '../lib/space'
+import { isBare, type View } from './view'
 
 const EDGE = 0.5
 
@@ -24,7 +26,7 @@ function createSlab() {
 }
 
 /** The slab the campus is modelled on. */
-export function Ground() {
+export function Ground({ view }: { /** Left out where there is no flat map. */ view?: View }) {
   const slab = useMemo(() => createSlab(), [])
   const material = useMemo(() => createClayMaterial({ variant: 'ground', roughness: 0.74, dent: 0.42 }), [])
 
@@ -35,6 +37,12 @@ export function Ground() {
     },
     [slab, material],
   )
+
+  // Just behind the flat map, which lies at the same height and is drawn first. None of the ground is worked out then.
+  useFrame(() => {
+    material.polygonOffset = view !== undefined && isBare(view)
+    material.polygonOffsetFactor = material.polygonOffsetUnits = material.polygonOffset ? 4 : 0
+  }, -1)
 
   // Drawn after the rest, so that no work goes into ground that something stands on.
   return <mesh geometry={slab} material={material} renderOrder={1} castShadow receiveShadow />

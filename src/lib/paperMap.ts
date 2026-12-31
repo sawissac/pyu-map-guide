@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { CAR_PARKS, COURTS, PONDS, TRACK, type Landmark } from '../data/campus'
 import { ROADS, WATERWAYS } from '../data/roads'
 import type { MapPoint, Road } from '../data/types'
+import { frameCount } from './frameCount'
 import { BUILDINGS } from './plainBuildings'
 import { MAP_W, MAP_H, MAP_X, MAP_Y, mapOutline, smoothLoop } from './space'
 import type { Theme } from './theme'
@@ -106,16 +107,61 @@ function writeNames(ctx: CanvasRenderingContext2D, landmarks: Landmark[], ink: s
   }
 }
 
+/** What the polygons are drawn with, in both themes: a shade over the map, then outlines, and the middles of roads and streams. */
+const DIAGRAM = { shade: 'rgb(9 15 22 / 0.74)', outline: '#aef3ff', middle: '#ffc46b' }
+
+/**
+ * Draws the shapes that the map is made of over it: every outline, the line down the middle of all that has a width, and
+ * a dot on each point as it is in `src/data`. Counts them too. `thin` is the size of a pixel, in reference pixels.
+ */
+function drawPolygons(ctx: CanvasRenderingContext2D, landmarks: Landmark[], thin: number) {
+  ctx.fillStyle = DIAGRAM.shade
+  ctx.fillRect(MAP_X, MAP_Y, MAP_W, MAP_H)
+  ctx.setLineDash([])
+  let shapes = 0
+  let points = 0
+  /** `line` is what is drawn through the points, where that has more of a curve than they have. */
+  const show = (corners: MapPoint[], colour: string, line = corners) => {
+    trace(ctx, line)
+    if (colour === DIAGRAM.outline) ctx.closePath()
+    ctx.lineWidth = 2.2 * thin
+    ctx.strokeStyle = colour
+    ctx.stroke()
+    ctx.beginPath()
+    for (const [x, y] of corners) {
+      ctx.moveTo(x, y)
+      ctx.arc(x, y, 3.5 * thin, 0, Math.PI * 2)
+    }
+    ctx.fillStyle = colour
+    ctx.fill()
+    shapes += 1
+    points += corners.length
+  }
+
+  for (const { points: middle } of [...WATERWAYS, ...PATHS, ...STREETS]) show(middle, DIAGRAM.middle)
+  for (const lot of CAR_PARKS) show(lot.points, DIAGRAM.outline)
+  for (const { corner: [x, y], size: [w, h] } of COURTS) show([[x, y], [x + w, y], [x + w, y + h], [x, y + h]], DIAGRAM.outline)
+  for (const pond of PONDS) show(pond.points, DIAGRAM.outline, smoothLoop(pond.points))
+  for (const walls of buildingOutlines(landmarks)) show(walls, DIAGRAM.outline)
+  frameCount.shapes = shapes
+  frameCount.points = points
+}
+
+/** The walls of everything that is drawn as a building. */
+const buildingOutlines = (landmarks: Landmark[]) => [...BUILDINGS.map((b) => b.points), ...landmarks.flatMap((l) => (l.plot ? [l.plot.walls] : []))]
+
 /** What the map shows. */
 export type Drawn = {
   theme: Theme
   landmarks: Landmark[]
   /** Whether the names are part of the drawing. The page writes them over it otherwise, always at a size that can be read. */
   named: boolean
+  /** Whether the shapes it is made of show over it, with their points. */
+  polygons: boolean
 }
 
-/** Draws the campus flat, in the manner of a street map on a phone. All sizes are in reference pixels. */
-function draw(ctx: CanvasRenderingContext2D, { theme, landmarks, named }: Drawn) {
+/** Draws the campus flat, in the manner of a street map on a phone. All sizes are in reference pixels, of which a pixel is `thin`. */
+function draw(ctx: CanvasRenderingContext2D, { theme, landmarks, named, polygons }: Drawn, thin: number) {
   const colour = PALETTES[theme]
   ctx.lineCap = ctx.lineJoin = 'round'
 
@@ -169,10 +215,11 @@ function draw(ctx: CanvasRenderingContext2D, { theme, landmarks, named }: Drawn)
   ctx.setLineDash([])
   ctx.lineWidth = 1.5
   ctx.strokeStyle = colour.buildingEdge
-  for (const points of [...BUILDINGS.map((b) => b.points), ...landmarks.flatMap((l) => (l.plot ? [l.plot.walls] : []))]) {
+  for (const points of buildingOutlines(landmarks)) {
     fill(points, colour.building)
     ctx.stroke()
   }
+  if (polygons) drawPolygons(ctx, landmarks, thin)
   if (named) writeNames(ctx, landmarks, colour.label, colour.halo)
 }
 
@@ -185,7 +232,7 @@ function sheetOf({ x, y, width, height }: Patch, density: number, drawn: Drawn):
   if (!ctx) throw new Error('2D canvas is unavailable')
   ctx.scale(canvas.width / width, canvas.height / height)
   ctx.translate(-x, -y)
-  draw(ctx, drawn)
+  draw(ctx, drawn, width / canvas.width)
   const texture = new THREE.CanvasTexture(canvas)
   texture.colorSpace = THREE.SRGBColorSpace
   return texture
