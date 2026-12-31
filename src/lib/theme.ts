@@ -6,7 +6,7 @@ const STORE_KEY = 'campus-map-theme'
 /** Page background per theme. Matches --page in index.css. */
 const PAGE: Record<Theme, string> = { light: '#dbe8f0', dark: '#090d12' }
 /** For whoever has not picked one, whatever their device is set to. */
-const DEFAULT: Theme = 'light'
+const DEFAULT: Theme = 'dark'
 const listeners = new Set<() => void>()
 
 function readSaved(): Theme | null {

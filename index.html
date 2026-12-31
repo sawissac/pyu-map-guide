@@ -1,12 +1,12 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="dark">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>PAYAP University 3D Campus Map, Chiang Mai</title>
     <meta name="description" content="3D map of Payap University in Chiang Mai. Find buildings by name or code, get walking directions, and explore the campus as a ball or a bird." />
-    <meta name="theme-color" content="#dbe8f0" />
-    <meta name="color-scheme" content="light" />
+    <meta name="theme-color" content="#090d12" />
+    <meta name="color-scheme" content="dark" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="canonical" href="%VITE_SITE_URL%/" />
 
@@ -49,13 +49,13 @@
     </script>
 
     <script>
-      // Picks the theme before anything is painted, so a dark page does not flash white. Matches src/lib/theme.ts.
+      // Picks the theme before anything is painted, so the page does not flash the other one. Matches src/lib/theme.ts.
       try {
-        var theme = localStorage.getItem('campus-map-theme') === 'dark' ? 'dark' : 'light'
+        var theme = localStorage.getItem('campus-map-theme') === 'light' ? 'light' : 'dark'
         document.documentElement.dataset.theme = theme
         document.querySelector('meta[name="color-scheme"]').content = theme
       } catch (error) {
-        // Storage can be blocked. The app is light then.
+        // Storage can be blocked. The app is dark then.
       }
     </script>
   </head>
