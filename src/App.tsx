@@ -9,6 +9,7 @@ import { TitleCard } from './components/TitleCard'
 import { BuildingMarker } from './components/BuildingMarker'
 import { BuildingPanel } from './components/BuildingPanel'
 import { FpsCounter } from './components/FpsCounter'
+import { IdleScreen } from './components/IdleScreen'
 import { MainMenu, type MainMenuItem } from './components/MainMenu'
 import { Credits } from './components/Credits'
 import { MoreMenu } from './components/MoreMenu'
@@ -25,6 +26,7 @@ import { StageBoundary } from './components/StageFallback'
 import { StageLoading, type LoadingStep } from './components/StageLoading'
 import { StopMarker } from './components/StopMarker'
 import { WeatherCard } from './components/WeatherCard'
+import { Tuck } from './components/Tuck'
 import { Toast, type ToastMessage } from './components/Toast'
 import { ToolButton } from './components/ToolButton'
 import type { Activity } from './data/activities'
@@ -61,6 +63,14 @@ const motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)')
 function subscribeToMotion(onChange: () => void) {
   motionQuery.addEventListener('change', onChange)
   return () => motionQuery.removeEventListener('change', onChange)
+}
+
+/** Phones and tablets, a large one on its side included. On a computer the map has room beside the top menu. */
+const handheldQuery = window.matchMedia('(max-width: 1024px), (pointer: coarse)')
+
+function subscribeToHandheld(onChange: () => void) {
+  handheldQuery.addEventListener('change', onChange)
+  return () => handheldQuery.removeEventListener('change', onChange)
 }
 
 type Panel = 'buildings' | 'route' | 'activity'
@@ -101,6 +111,8 @@ export default function App() {
   /** While More is open, the sidebar is out of sight. It comes back as it was left, with its route or its building. */
   const [moreOpen, setMoreOpen] = useState(false)
   const [musicOpen, setMusicOpen] = useState(false)
+  /** On a phone or tablet, whether the top menu shows while the map is still. It makes way for a moving map either way. */
+  const [topMenu, setTopMenu] = useState(true)
   const [ends, setEnds] = useState<Record<RouteEnd, string | null>>({ from: null, to: null })
   const [choosing, setChoosing] = useState<RouteEnd | null>('from')
   /** Whether the campus shows as a model or as a flat map. It stays as picked while the page is open. */
@@ -131,6 +143,7 @@ export default function App() {
   }, [])
 
   const still = useSyncExternalStore(subscribeToMotion, () => motionQuery.matches)
+  const handheld = useSyncExternalStore(subscribeToHandheld, () => handheldQuery.matches)
   const dragThrough = useDragThrough()
   const theme = useTheme()
   const savedIds = useSavedPlaces()
@@ -560,22 +573,27 @@ export default function App() {
 
             {ready && (
               <>
-                <div className={musicOpen ? 'app__heading app__heading--raised' : 'app__heading'}>
+                <Tuck className={musicOpen ? 'app__heading app__heading--raised' : 'app__heading'} tuckedClass="app__heading--tucked" stays={!handheld || musicOpen} away={handheld && !topMenu}>
                   <div className="app__title">
                     <TitleCard name={CAMPUS_NAME.name} />
                   </div>
                   <div className={weather ? 'app__music' : 'app__music app__music--alone'}>
                     <MusicPlayer open={musicOpen} onOpen={setMusicOpen} />
                   </div>
-                  <WeatherCard />
+                  {weather && (
+                    <div className="app__weather">
+                      <WeatherCard />
+                    </div>
+                  )}
                   {SHOWS_FPS && (
                     <div className="app__readings">
                       <FpsCounter />
                     </div>
                   )}
-                </div>
+                </Tuck>
 
-                <div className={roaming ? 'app__views app__views--roaming' : 'app__views'}>
+                {/* Out exploring, this holds the joystick. */}
+                <Tuck className={roaming ? 'app__views app__views--roaming' : 'app__views'} tuckedClass="app__views--tucked" stays={!handheld || roaming} away={handheld && !topMenu && !roaming}>
                   {roaming ? (
                     <RoamControls rider={rider} onRider={setRider} />
                   ) : (
@@ -589,7 +607,7 @@ export default function App() {
                       )}
                     </>
                   )}
-                </div>
+                </Tuck>
 
                 <div className="app__sheet app__sheet--buildings" inert={moreOpen}>
                   <BuildingPanel
@@ -685,6 +703,8 @@ export default function App() {
                         onCredits={() => setCrediting(true)}
                         showCodes={showCodes}
                         onShowCodes={setShowCodes}
+                        topMenu={handheld ? topMenu : null}
+                        onTopMenu={setTopMenu}
                         dark={theme === 'dark'}
                         onDark={(dark) => setTheme(dark ? 'dark' : 'light')}
                         dragMode={dragMode}
@@ -698,6 +718,7 @@ export default function App() {
                 <div className="app__toast">
                   <Toast message={toast} onDone={() => setToast(null)} />
                 </div>
+                <IdleScreen />
               </>
             )}
           </Suspense>

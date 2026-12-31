@@ -3,6 +3,7 @@ import { useEffect } from 'react'
 import { character } from '../lib/character'
 import { clayUniforms } from '../lib/clayMaterial'
 import { HANDHELD, MAX_FPS } from '../lib/frameRate'
+import { isAsleep } from '../lib/idle'
 import type { View } from './view'
 
 const STEP = 1000 / MAX_FPS
@@ -24,8 +25,8 @@ const TOUCHES = ['pointermove', 'pointerdown', 'wheel', 'keydown', 'resize', 'fo
 
 /**
  * Draws every frame, never more than MAX_FPS a second. In a window that is not in use the set stands still, so a second
- * copy of the map costs nothing. With `still` nothing moves by itself, so the canvas draws on
- * demand instead.
+ * copy of the map costs nothing. The same goes for behind the idle screen. With `still` nothing moves by itself, so the
+ * canvas draws on demand instead.
  */
 export function AnimationClock({ view, still }: { view: View; still: boolean }) {
   const advance = useThree((state) => state.advance)
@@ -65,6 +66,7 @@ export function AnimationClock({ view, still }: { view: View; still: boolean }) 
       // A touch ends an idle pause at once.
       if (now < due - 1 && !(view.idle && now - touched < STEP)) return
       // A picture on a timer is taken even if the window was left meanwhile.
+      if (isAsleep() && !view.photo?.order) return
       if (document.hasFocus() || view.photo?.order) wake()
       else if (drawn > SETTLED && now > awakeUntil) return
       const quiet = now - touched

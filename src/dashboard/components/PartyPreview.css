@@ -1,0 +1,33 @@
+.party-preview {
+  position: relative;
+  display: grid;
+  flex: none;
+  height: 15rem;
+  overflow: hidden;
+  border-radius: 1.25rem;
+  background: var(--mist);
+  cursor: grab;
+}
+
+.party-preview:active {
+  cursor: grabbing;
+}
+
+.party-preview__wait {
+  place-self: center;
+  color: var(--ink-soft);
+  font-size: 0.875rem;
+  animation: party-preview-wait 1.6s ease-in-out infinite;
+}
+
+@keyframes party-preview-wait {
+  50% {
+    opacity: 0.45;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .party-preview__wait {
+    animation: none;
+  }
+}

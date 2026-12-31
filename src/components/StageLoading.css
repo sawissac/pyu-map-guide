@@ -3,6 +3,22 @@
  * busy, and those carry on without it.
  */
 .stage-loading {
+  /* The campus as a painted map: flat shades with a hard edge between them, inside lines of dark blue ink. By night, the same under the moon. */
+  --line: light-dark(#27476b, #0c1428);
+  --land: light-dark(#a9df72, #2e6a5e);
+  --land-deep: light-dark(#86c95c, #235650);
+  --water: light-dark(#3fb9f0, #2263b4);
+  --foam: light-dark(#c9f2ff, #6fb2f2);
+  --street: light-dark(#fff5d9, #8a93bb);
+  --trail: light-dark(#fbe3a4, #a3956f);
+  --leaf: light-dark(#4aa65c, #1b4f50);
+  --leaf-lit: light-dark(#86d65f, #37826a);
+  --blossom: light-dark(#f489b0, #8a4a86);
+  --blossom-lit: light-dark(#ffc1d8, #c47bb4);
+  --wall: light-dark(#ffe9c4, #ffcf7a);
+  --cloud: light-dark(#ffffff, #55648f);
+  --cloud-shade: light-dark(#cfe6f7, #3d4a73);
+
   position: absolute;
   inset: 0;
   z-index: 3;
@@ -49,6 +65,16 @@
   border-radius: 1.375rem;
   box-shadow: var(--raise);
   animation: stage-loading-appear var(--grand) 0.7s backwards;
+}
+
+/* The ink round the open sheet. */
+.stage-loading__map::after {
+  content: '';
+  position: absolute;
+  inset: -0.0625rem;
+  border: 0.1875rem solid var(--line);
+  border-radius: 1.4375rem;
+  animation: stage-loading-appear var(--steady) 1.1s backwards;
 }
 
 .stage-loading__fold {
@@ -124,14 +150,13 @@
 }
 
 .stage-loading__paved {
-  fill: var(--street);
-  opacity: 0.55;
+  fill: var(--trail);
+  opacity: 0.75;
 }
 
 .stage-loading__path {
   fill: none;
-  stroke: var(--street);
-  opacity: 0.6;
+  stroke: var(--trail);
 }
 
 .stage-loading__road {
@@ -140,7 +165,113 @@
 }
 
 .stage-loading__roof {
-  fill: var(--mist-deep);
+  fill: light-dark(#ffd98a, #6a74a4);
+  stroke: var(--line);
+  stroke-width: 6;
+}
+
+.stage-loading__wall {
+  fill: var(--wall);
+  stroke: var(--line);
+  stroke-width: 6;
+}
+
+.stage-loading__ink {
+  fill: none;
+  stroke: var(--line);
+}
+
+/* Follows the shore on the inside, as the other half of the line is cut off. */
+.stage-loading__foam {
+  fill: none;
+  stroke: var(--foam);
+  stroke-width: 24;
+}
+
+.stage-loading__wave {
+  fill: none;
+  stroke: var(--foam);
+  stroke-width: 6;
+}
+
+.stage-loading__shadow {
+  fill: var(--land-deep);
+}
+
+.stage-loading__crown--blossom {
+  --leaf: var(--blossom);
+  --leaf-lit: var(--blossom-lit);
+}
+
+.stage-loading__leaves {
+  fill: var(--leaf);
+}
+
+.stage-loading__sunlit {
+  fill: var(--leaf-lit);
+}
+
+/* They drift for as long as it takes, and blow outwards at the end. */
+.stage-loading__cloud {
+  position: absolute;
+  z-index: 1;
+  width: 32%;
+  overflow: visible;
+  transition:
+    translate var(--grand) ease-in,
+    opacity var(--steady);
+  animation: stage-loading-drift 5s ease-in-out infinite alternate;
+}
+
+.stage-loading__cloud--west {
+  top: -9%;
+  left: -15%;
+}
+
+.stage-loading__cloud--east {
+  top: 14%;
+  right: -17%;
+  width: 26%;
+  animation-delay: -2s;
+}
+
+.stage-loading__cloud--south {
+  right: -6%;
+  bottom: -11%;
+  width: 38%;
+  animation-delay: -3.5s;
+}
+
+.stage-loading--done .stage-loading__cloud {
+  opacity: 0;
+  animation-play-state: paused;
+}
+
+.stage-loading--done .stage-loading__cloud--west {
+  translate: -80% -20%;
+}
+
+.stage-loading--done .stage-loading__cloud--east {
+  translate: 80% -20%;
+}
+
+.stage-loading--done .stage-loading__cloud--south {
+  translate: 60% 60%;
+}
+
+.stage-loading__puff {
+  fill: var(--cloud);
+}
+
+.stage-loading__puff-shade {
+  fill: var(--cloud-shade);
+}
+
+.stage-loading__puff-line {
+  fill: none;
+  stroke: var(--line);
+  stroke-width: 4;
+  stroke-linejoin: round;
 }
 
 /* Out of sight, it would go on for as long as the map is open. */
@@ -161,19 +292,19 @@
 
 .stage-loading__name {
   margin: 0;
-  color: var(--ink);
-  font-family: 'Mitr', 'Anuphan Variable', sans-serif;
-  font-size: 1.625rem;
-  font-weight: 400;
+  color: var(--accent);
+  font-family: var(--lettering);
+  font-size: 2.125rem;
+  font-weight: 900;
   line-height: 1.3;
 }
 
 .stage-loading__text {
-  margin: 0.25rem 0 0;
+  margin: 0.5rem 0 0;
   color: var(--ink-soft);
-  font-family: 'Anuphan Variable', system-ui, sans-serif;
+  font-family: var(--writing);
   font-size: 1rem;
-  font-weight: 500;
+  font-weight: 700;
   line-height: 1.5;
 }
 
@@ -197,11 +328,11 @@
 }
 
 .stage-loading__step--done {
-  background: var(--amber);
+  background: var(--accent);
 }
 
 .stage-loading__step--current {
-  background: var(--amber);
+  background: var(--accent);
   animation: stage-loading-glow 1.4s ease-in-out infinite alternate;
 }
 
@@ -220,6 +351,12 @@
 @keyframes stage-loading-open-right {
   from {
     transform: rotateY(-90deg);
+  }
+}
+
+@keyframes stage-loading-drift {
+  to {
+    transform: translateX(0.75rem);
   }
 }
 
@@ -247,7 +384,12 @@
   }
 
   .stage-loading__name {
-    font-size: 1.375rem;
+    font-size: 1.75rem;
+  }
+
+  /* Clear of the edge of the screen. */
+  .stage-loading__cloud--east {
+    right: -9%;
   }
 }
 
@@ -269,6 +411,8 @@
 
 @media (prefers-reduced-motion: reduce) {
   .stage-loading__map::before,
+  .stage-loading__map::after,
+  .stage-loading__cloud,
   .stage-loading__fold,
   .stage-loading__fold--left,
   .stage-loading__fold--right,

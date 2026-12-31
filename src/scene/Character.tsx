@@ -1,17 +1,19 @@
 import { useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
-import { moveBall } from '../lib/ballPhysics'
+import { BALL_FEEL, FOOT_FEEL, moveBall } from '../lib/ballPhysics'
 import { moveBird } from '../lib/birdPhysics'
 import { BIRD_KINDS, createBirdBody, createBirdWing, FLYING_SIZE } from '../lib/birds'
 import { bridgeHeight } from '../lib/bridges'
-import { BALL, character, type Rider } from '../lib/character'
+import { BALL, character, onFoot, type Rider } from '../lib/character'
 import { createBall } from '../lib/characterModel'
+import { useChibiModels } from '../lib/chibiModel'
 import { createClayMaterial } from '../lib/clayMaterial'
 import { createContactShadow } from '../lib/contactShadow'
 import { pushOf, watchActionKeys, watchMoveKeys } from '../lib/moveKeys'
 import { blocked, freeSpot, startAt, wallTop } from '../lib/obstacles'
 import type { View } from './view'
+import { Walker } from './Walker'
 
 /** World units in a second. */
 const SPEED = 7
@@ -25,6 +27,12 @@ const BOOST = 1.9
 const JUMP = 5.5
 /** The bird: its speed, how low it goes, how far it stays over a roof, and how far ahead it looks for one. */
 const FLY = { speed: 9, low: 2.2, over: 1.1, ahead: [0, 1.5, 3, 4.5] }
+/**
+ * The boy and the girl: how fast they run, how many times faster while boosting, and their speed upward as they jump.
+ * How quickly they turn to where they are sent, a second, and the radians in a second that the view swings round after
+ * them as they run to a side.
+ */
+const FOOT = { speed: 3.2, boost: 1.7, jump: 4.3, turn: 11, swing: 0.9 }
 const axle = new THREE.Vector3()
 /** Height over the ground that the camera looks at, a little above the ball. */
 const EYE = 0.9
@@ -35,6 +43,12 @@ function leastHeight(x: number, z: number, heading: number) {
   return Math.max(bridgeHeight(x, z) + FLY.low, ...roofs)
 }
 
+/** The way from one angle to another, the short way round. */
+const between = (from: number, to: number) => THREE.MathUtils.euclideanModulo(to - from + Math.PI, Math.PI * 2) - Math.PI
+
+/** Turned to the viewer, so that whoever is picked is seen from the front first. */
+const toViewer = () => character.heading + Math.PI
+
 type CharacterProps = {
   rider: Rider
   /** Whether someone is out exploring. */
@@ -42,18 +56,23 @@ type CharacterProps = {
   view: View
 }
 
-/** The ball people roll around, or the bird they fly. It only moves while `roaming`. */
+/** The ball people roll around, the bird they fly, or the boy or girl they walk as. It only moves while `roaming`. */
 export function Character({ rider, roaming, view }: CharacterProps) {
   const camera = useThree((state) => state.camera)
   const invalidate = useThree((state) => state.invalidate)
+  const walking = roaming && onFoot(rider)
+  // Until they are here, and if they cannot be loaded, the ball takes their place.
+  const models = useChibiModels(walking)
   const whole = useRef<THREE.Group>(null)
   const ball = useRef<THREE.Mesh>(null)
   const bird = useRef<THREE.Group>(null)
   const wings = useRef<(THREE.Mesh | null)[]>([])
   const shade = useRef<THREE.Mesh>(null)
   const keys = useRef(new Set<string>())
-  /** The speed over the ground of the ball or the bird. One takes over that of the other. */
+  /** The speed over the ground. Whoever comes next takes over that of the one before. */
   const momentum = useRef({ vx: 0, vz: 0 })
+  /** Which way the boy or the girl was sent last, in radians as their heading. */
+  const aim = useRef(0)
   /** How high it is, how fast it rises, how far the bird is through a wingbeat and how wide it beats. */
   const air = useRef({ height: 0, rise: 0, beat: 0, spread: 0.7 })
   const shapes = useMemo(() => {
@@ -92,6 +111,7 @@ export function Character({ rider, roaming, view }: CharacterProps) {
     character.x = start.x
     character.z = start.z
     character.heading = start.heading
+    character.facing = aim.current = toViewer()
     character.eye = bridgeHeight(start.x, start.z) + EYE
     character.moving = false
     momentum.current = { vx: 0, vz: 0 }
@@ -123,10 +143,18 @@ export function Character({ rider, roaming, view }: CharacterProps) {
     }
   }, [camera, invalidate, roaming, view])
 
-  // A ball that takes over from the bird drops from where it was, and not onto a roof.
   useEffect(() => {
-    if (rider === 'ball' && blocked(character.x, character.z)) [character.x, character.z] = freeSpot(character.x, character.z)
+    character.rider = roaming ? rider : null
+    return () => {
+      character.rider = null
+    }
+  }, [rider, roaming])
+
+  // Whoever takes over from the bird drops from where it was, and not onto a roof.
+  useEffect(() => {
+    if (rider !== 'bird' && blocked(character.x, character.z)) [character.x, character.z] = freeSpot(character.x, character.z)
     air.current.rise = 0
+    character.facing = aim.current = toViewer()
     invalidate()
   }, [invalidate, rider])
 
@@ -134,12 +162,14 @@ export function Character({ rider, roaming, view }: CharacterProps) {
     if (!roaming || !whole.current || !ball.current || !bird.current || !shade.current) return
     const step = Math.min(delta, 1 / 24)
     const flying = rider === 'bird'
+    const foot = onFoot(rider)
     const [keyRight, keyAhead] = character.paused ? [0, 0] : pushOf(keys.current)
     const right = THREE.MathUtils.clamp(keyRight + character.stick.right, -1, 1)
     // A bird does not fly backwards: pulling back only slows it.
     const ahead = THREE.MathUtils.clamp(keyAhead + character.stick.ahead, flying ? 0 : -1, 1)
-    character.heading -= right * TURN * step
-    const pace = (flying ? FLY.speed : SPEED) * (character.boost.key || character.boost.button ? BOOST : 1)
+    character.heading -= right * (foot ? FOOT.swing : TURN) * step
+    const boosted = character.boost.key || character.boost.button
+    const pace = foot ? FOOT.speed * (boosted ? FOOT.boost : 1) : (flying ? FLY.speed : SPEED) * (boosted ? BOOST : 1)
     const up = air.current
     const ground = bridgeHeight(character.x, character.z)
 
@@ -178,12 +208,19 @@ export function Character({ rider, roaming, view }: CharacterProps) {
       whole.current.position.set(character.x, up.height, character.z)
     } else {
       // Only off the ground. A press in mid air is dropped.
-      if (character.jump && up.height === 0 && !character.paused) up.rise = JUMP
+      if (character.jump && up.height === 0 && !character.paused) up.rise = foot ? FOOT.jump : JUMP
       character.jump = false
 
-      const asked = ahead * pace * (ahead < 0 ? REVERSE : 1)
+      // On foot they go to any side of the picture, and towards the viewer. The ball only rolls ahead and back.
+      const aside = foot ? right : 0
+      const asked = (pace * (ahead < 0 && !foot ? REVERSE : 1)) / Math.max(1, Math.hypot(aside, ahead))
+      const [sin, cos] = [Math.sin(character.heading), Math.cos(character.heading)]
+      const goal: [number, number] | null = aside || ahead ? [(cos * aside - sin * ahead) * asked, (-sin * aside - cos * ahead) * asked] : null
+      if (goal) aim.current = Math.atan2(-goal[0], -goal[1])
+      const off = between(character.facing, aim.current)
+      character.facing += off * (1 - Math.exp(-FOOT.turn * step))
       const body = { x: character.x, z: character.z, ...momentum.current, height: up.height, rise: up.rise }
-      moveBall(body, ahead ? [-Math.sin(character.heading) * asked, -Math.cos(character.heading) * asked] : null, step)
+      moveBall(body, goal, step, foot ? FOOT_FEEL : BALL_FEEL)
       // It turns as far as it went, about the axle that lies across the way it went.
       const [dx, dz] = [body.x - character.x, body.z - character.z]
       const gone = Math.hypot(dx, dz)
@@ -193,16 +230,19 @@ export function Character({ rider, roaming, view }: CharacterProps) {
       momentum.current = { vx: body.vx, vz: body.vz }
       up.height = body.height
       up.rise = body.rise
-      character.moving = right !== 0 || body.vx !== 0 || body.vz !== 0
+      character.moving = right !== 0 || body.vx !== 0 || body.vz !== 0 || (foot && Math.abs(off) > 0.01)
       character.resting = !character.moving && !up.height
       whole.current.position.set(character.x, ground + BALL + up.height, character.z)
     }
+
+    character.pace = Math.hypot(momentum.current.vx, momentum.current.vz)
+    character.height = up.height
 
     // Smaller and fainter the higher it is, which also says how high that is.
     const floor = bridgeHeight(character.x, character.z)
     const clear = Math.max(0, up.height - (flying ? floor : 0))
     shade.current.position.set(character.x, floor + 0.03, character.z)
-    shade.current.scale.setScalar(BALL * (flying ? 2 : 3.4) * Math.max(0.55, 1 - clear * 0.08))
+    shade.current.scale.setScalar(BALL * (flying ? 2 : foot ? 2.4 : 3.4) * Math.max(0.55, 1 - clear * 0.08))
     shadow.material.uniforms.uStrength.value = 0.6 / (1 + clear * (flying ? 0.25 : 1.2))
 
     // The camera keeps level while the ball jumps, and climbs with the bird.
@@ -215,9 +255,10 @@ export function Character({ rider, roaming, view }: CharacterProps) {
 
   return (
     <>
+      {walking && models && <Walker who={rider} models={models} />}
       <mesh ref={shade} geometry={shadow.geometry} material={shadow.material} visible={roaming} />
       <group ref={whole} visible={roaming}>
-        <mesh ref={ball} geometry={shapes.ball} material={materials.ball} visible={rider === 'ball'} castShadow />
+        <mesh ref={ball} geometry={shapes.ball} material={materials.ball} visible={rider === 'ball' || (onFoot(rider) && !models)} castShadow />
         {/* The bird is modelled facing +x. */}
         <group ref={bird} rotation={[0, Math.PI / 2, 0, 'YXZ']} scale={FLYING_SIZE} visible={rider === 'bird'}>
           <mesh geometry={shapes.body} material={materials.bird} castShadow />

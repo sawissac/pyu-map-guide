@@ -19,7 +19,7 @@
   left: 0.25rem;
   height: 3.5rem;
   border-radius: 1.125rem;
-  background: var(--ink);
+  background: var(--accent);
   opacity: 0;
   translate: 0 calc(var(--at) * (100% + 0.125rem));
   scale: 0.8;
@@ -76,7 +76,7 @@
 }
 
 .main-menu__item:focus-visible {
-  outline: 2px solid var(--amber);
+  outline: 2px solid currentColor;
   outline-offset: -2px;
 }
 

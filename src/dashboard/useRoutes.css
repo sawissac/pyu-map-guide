@@ -57,7 +57,7 @@
 .use-routes__letter--stop,
 .use-routes__end--set .use-routes__letter {
   background: var(--route);
-  color: light-dark(#ffffff, #0b0c0e);
+  color: light-dark(#ffffff, #090d12);
 }
 
 .use-routes__place {
@@ -140,8 +140,9 @@
 
 .use-routes__figure {
   color: var(--ink);
-  font-family: 'Mitr', 'Anuphan Variable', sans-serif;
+  font-family: var(--lettering);
   font-size: 1.375rem;
+  font-weight: 900;
   line-height: 1.4;
 }
 
@@ -238,7 +239,7 @@
 
 .use-routes__icon-button:focus-visible,
 .use-routes__open:focus-visible {
-  outline: 2px solid var(--amber);
+  outline: 2px solid var(--accent);
   outline-offset: -2px;
 }
 

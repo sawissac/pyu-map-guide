@@ -24,7 +24,7 @@
 }
 
 .switch--on .switch__track {
-  background: var(--amber);
+  background: var(--accent);
 }
 
 .switch__knob {
@@ -39,7 +39,7 @@
 }
 
 .switch--on .switch__knob {
-  background: var(--on-amber);
+  background: var(--on-accent);
   transform: translateX(1.125rem);
 }
 
@@ -67,7 +67,7 @@
 }
 
 .switch:focus-visible {
-  outline: 2px solid var(--amber);
+  outline: 2px solid var(--accent);
   outline-offset: -2px;
 }
 

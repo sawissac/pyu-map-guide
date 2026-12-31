@@ -72,9 +72,10 @@
 
 .panel__title {
   margin: 0;
-  font-family: 'Mitr', 'Anuphan Variable', sans-serif;
+  color: var(--accent);
+  font-family: var(--lettering);
   font-size: 1.375rem;
-  font-weight: 400;
+  font-weight: 900;
   line-height: 1.3;
   overflow-wrap: anywhere;
 }
@@ -182,13 +183,13 @@
 .panel__mark {
   width: 1.125rem;
   height: 1.125rem;
-  color: var(--amber);
+  color: var(--accent);
 }
 
 .panel__plus {
   width: 1.125rem;
   height: 1.125rem;
-  color: var(--amber);
+  color: var(--accent);
   transition: rotate var(--steady) var(--spring);
 }
 
@@ -215,7 +216,7 @@
 
 .panel__back:focus-visible,
 .panel__add:focus-visible {
-  outline: 2px solid var(--amber);
+  outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
 

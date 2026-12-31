@@ -41,7 +41,7 @@
 }
 
 .building-marker--active .building-marker__tag {
-  background: var(--ink);
+  background: var(--accent);
   color: var(--paper);
 }
 
@@ -52,9 +52,10 @@
   inset: 0;
   z-index: -1;
   border-radius: inherit;
-  background: var(--ink);
+  background: var(--accent);
   pointer-events: none;
   animation: building-marker-breathe var(--breath) var(--settle) infinite;
+  animation-play-state: var(--motion);
 }
 
 @keyframes building-marker-breathe {
@@ -70,7 +71,7 @@
 }
 
 .building-marker__tag:focus-visible {
-  outline: 2px solid var(--amber);
+  outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
 
@@ -93,8 +94,9 @@
 .building-marker__code {
   grid-area: 1 / 1;
   padding: 0 0.4375rem;
-  font-family: 'Mitr', 'Anuphan Variable', sans-serif;
+  font-family: var(--lettering);
   font-size: 0.875rem;
+  font-weight: 900;
   font-variant-numeric: slashed-zero;
   line-height: 1;
   opacity: 0;
@@ -125,7 +127,7 @@
 }
 
 .building-marker--active .building-marker__codes {
-  --rim: var(--ink);
+  --rim: var(--accent);
 }
 
 @keyframes building-marker-gather {
@@ -227,7 +229,7 @@
 
 .building-marker--active .building-marker__stem {
   height: 1.375rem;
-  background: var(--ink);
+  background: var(--accent);
 }
 
 /* On top of the tag, though it comes after it in the page. Says Details, or Activity. */
@@ -243,8 +245,8 @@
   padding: 0 0.5rem 0 0.75rem;
   border: 0;
   border-radius: 1.125rem;
-  background: var(--amber);
-  color: var(--on-amber);
+  background: var(--paper);
+  color: var(--accent);
   font: inherit;
   font-size: 0.8125rem;
   font-weight: 700;

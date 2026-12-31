@@ -18,9 +18,10 @@
 
 .title-card__name {
   display: block;
-  font-family: 'Mitr', 'Anuphan Variable', sans-serif;
+  color: var(--accent);
+  font-family: var(--lettering);
   font-size: 0.9375rem;
-  font-weight: 400;
+  font-weight: 900;
   line-height: 1.3;
   white-space: nowrap;
 }

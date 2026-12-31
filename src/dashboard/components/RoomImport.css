@@ -26,12 +26,12 @@
 }
 
 .room-import__drop--over {
-  border-color: var(--amber);
+  border-color: var(--accent);
   background: var(--mist);
 }
 
 .room-import__drop:focus-within {
-  outline: 2px solid var(--amber);
+  outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
 
@@ -46,7 +46,7 @@
 .room-import__sign {
   width: 2rem;
   height: 2rem;
-  color: var(--amber);
+  color: var(--accent);
 }
 
 .room-import__name {
@@ -126,7 +126,7 @@
 }
 
 .room-import__link:focus-visible {
-  outline: 2px solid var(--amber);
+  outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
 

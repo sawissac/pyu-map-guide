@@ -2,12 +2,15 @@ import { bridgeHeight } from './bridges'
 import { dodgeCars, meets, travel } from './obstacles'
 
 /**
- * The weight of the ball. `grip`: how quickly it takes up what is asked, so that it drifts through turns. `friction`:
- * how quickly it slows when left to roll. `bounce` and `land`: the share of its speed it keeps off a wall and off the
+ * How something moves over the ground. `grip`: how quickly it takes up what is asked, so that a ball drifts through turns.
+ * `friction`: how quickly it slows when left to itself. `bounce` and `land`: the share of its speed it keeps off a wall and off the
  * ground, where it hits faster than `hardly` or `softly`. `downhill`: the pull of a slope. `kick`: the speed a car
  * sends it rolling off at.
  */
-const BALL_FEEL = { grip: 3, friction: 1.1, bounce: 0.55, hardly: 4, land: 0.4, softly: 1.6, downhill: 9, kick: 4 }
+type Feel = { grip: number; friction: number; bounce: number; hardly: number; land: number; softly: number; downhill: number; kick: number }
+export const BALL_FEEL: Feel = { grip: 3, friction: 1.1, bounce: 0.55, hardly: 4, land: 0.4, softly: 1.6, downhill: 9, kick: 4 }
+/** Somebody on foot goes where they are sent, stops at once and stays on their feet. */
+export const FOOT_FEEL: Feel = { grip: 11, friction: 12, bounce: 0, hardly: Infinity, land: 0, softly: Infinity, downhill: 0, kick: 2.5 }
 const GRAVITY = 18
 const SLOPE_REACH = 0.2
 
@@ -22,9 +25,9 @@ export type Body = {
   rise: number
 }
 
-/** Moves the ball on by `step` seconds. `goalX`, `goalZ` is the speed asked for, or null to leave it rolling. */
-export function moveBall(ball: Body, goal: [x: number, z: number] | null, step: number) {
-  const { grip, friction, bounce, hardly, land, softly, downhill, kick } = BALL_FEEL
+/** Moves the ball, or somebody on foot, on by `step` seconds. `goal` is the speed asked for, or null to leave it rolling. */
+export function moveBall(ball: Body, goal: [x: number, z: number] | null, step: number, feel: Feel) {
+  const { grip, friction, bounce, hardly, land, softly, downhill, kick } = feel
   if (goal) {
     const take = 1 - Math.exp(-grip * step)
     ball.vx += (goal[0] - ball.vx) * take

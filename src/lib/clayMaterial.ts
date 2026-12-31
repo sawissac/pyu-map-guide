@@ -4,6 +4,7 @@ import { groundFieldTexture } from './groundField'
 import { TILE_COURSE, TILE_PITCH } from './roofGeometry'
 import { FOOTPRINT_GLSL, ROOM, ROOM_GLSL } from './roomLight'
 import { WORLD_D, WORLD_W } from './space'
+import { WATER_GLSL, WATER_PAINT_GLSL } from './waterGlsl'
 
 /** Uniforms every clay surface shares, so one write per frame drives the whole set. */
 export const clayUniforms = {
@@ -39,7 +40,8 @@ export const clayUniforms = {
   uOpening: { value: new THREE.Vector4() },
 }
 
-export type ClayVariant = 'plain' | 'ground' | 'building' | 'wood' | 'grass' | 'room'
+/** `sunk` is for what stands in the water, from the lawn's height down. See `VERTEX_SUNK`. */
+export type ClayVariant = 'plain' | 'ground' | 'building' | 'wood' | 'grass' | 'room' | 'sunk'
 
 type ClayOptions = {
   variant?: ClayVariant
@@ -123,6 +125,20 @@ const VERTEX_BODY = /* glsl */ `
 }
 `
 
+/**
+ * The water only looks sunk: the ground is flat, and would hide all that is below it. So this takes the depth of the
+ * spot where the line of sight comes through the ground, just above it.
+ */
+const VERTEX_SUNK = /* glsl */ `
+#ifdef CLAY_SUNK
+{
+  vec3 through = mix(cameraPosition, vClayPos, (cameraPosition.y - 0.01) / (cameraPosition.y - vClayPos.y));
+  vec4 there = projectionMatrix * viewMatrix * vec4(through, 1.0);
+  gl_Position.z = there.z / there.w * gl_Position.w;
+}
+#endif
+`
+
 const FRAGMENT_HEAD = /* glsl */ `
 #ifdef CLAY_OPENS
 uniform vec4 uOpening;
@@ -202,6 +218,10 @@ varying vec2 vRoot;
 varying float vAlong;
 varying float vOpen;
 #endif
+#if defined(CLAY_GROUND) || defined(CLAY_SUNK)
+uniform sampler2D uField;
+vec4 readField(vec2 p) { return texture(uField, p / uWorldSize + 0.5); }
+#endif
 #ifdef CLAY_GROUND
 // Rings where drops hit the ground, as a slope. One drop at a time in each square, each at its own time.
 vec2 rainRings(vec2 p, float time) {
@@ -216,8 +236,6 @@ vec2 rainRings(vec2 p, float time) {
   return off / max(away, 0.001) * sin(clamp(ring * 42.0, -3.14159, 3.14159)) * (1.0 - age) * (1.0 - smoothstep(0.2, 0.25, away));
 }
 uniform float uGrass;
-uniform sampler2D uField;
-vec4 readField(vec2 p) { return texture(uField, p / uWorldSize + 0.5); }
 // A soft-edged press into the clay: 0 on top, 1 at the bottom of the groove.
 float press(float d, float soft) { return 1.0 - smoothstep(-soft, soft * 0.35, d); }
 float groundRelief(vec2 p) {
@@ -225,9 +243,10 @@ float groundRelief(vec2 p) {
   float h = 0.0;
   h -= press(f.x, 0.34) * 0.30;
   h -= press(f.y, 0.26) * 0.16;
-  h -= press(f.z, 0.62) * 0.95;
+  h -= press(f.z, 0.40) * 0.30;
   return h;
 }
+${WATER_GLSL}
 #endif
 `
 
@@ -245,6 +264,14 @@ if (uOpening.w > 0.0) {
   if (openAlong < openFar - 0.2 && openOff < openRadius * (0.93 + 0.07 * clayHash(vec3(floor(gl_FragCoord.xy), 1.0)))) discard;
 }
 #endif
+#ifdef CLAY_SUNK
+{
+  // Behind the bank on this side.
+  vec4 lawn = readField(mix(cameraPosition, vClayPos, cameraPosition.y / (cameraPosition.y - vClayPos.y)).xz);
+  if (lawn.z > 0.0) discard;
+  clayOcclusion *= mix(0.6, 1.0, smoothstep(-0.5, 0.0, vClayPos.y));
+}
+#endif
 {
   float grainy = clayNoise(vClayPos * 0.55 + 11.0).x * 0.6 + clayNoise(vClayPos * 2.3).x * 0.4;
 
@@ -253,25 +280,21 @@ if (uOpening.w > 0.0) {
   bool isTop = vClayPos.y > -0.6;
   vec4 fd = readField(gp);
   if (isTop) {
-    float aa = max(fwidth(gp.x), fwidth(gp.y)) * 0.75 + 0.02;
+    float foot = max(fwidth(gp.x), fwidth(gp.y));
+    float aa = foot * 0.75 + 0.02;
     // Painted like the grass that grows on it, from any height, so that no colour changes as the grass comes and goes.
     vec3 base = lawnPaint(gp);
     // Close to the ground the lawn is as smooth as that grass too.
     clayUneven = mix(1.0, 0.25, uGrass * smoothstep(0.0, 0.3, min(fd.x, min(fd.y, fd.z))));
     vec3 road = vec3(0.440, 0.500, 0.560);
     vec3 lane = vec3(0.560, 0.590, 0.620);
-    // Pale at the bank, deeper blue towards the middle.
-    vec3 water = mix(vec3(0.150, 0.560, 0.760), vec3(0.040, 0.330, 0.640), smoothstep(0.0, 5.0, -fd.z));
 
     // A pale squeezed-up lip along every road, so routes read from across the set. Up close grass grows there.
     float lip = 1.0 - smoothstep(0.10, 0.34, min(fd.x, fd.y + 0.10));
     base = mix(base, vec3(0.72, 0.71, 0.66), lip * 0.6 * (1.0 - uGrass));
-    // Sandy shoreline around rivers and ponds.
-    base = mix(base, vec3(0.620, 0.560, 0.330), (1.0 - smoothstep(0.12, 0.62, fd.z)) * 0.7);
     base = mix(base, lane, 1.0 - smoothstep(-aa, aa, fd.y));
     base = mix(base, road, 1.0 - smoothstep(-aa, aa, fd.x));
-    float wet = (1.0 - smoothstep(-aa, aa, fd.z)) * smoothstep(-aa, aa, fd.x);
-    base = mix(base, water, wet);
+    ${WATER_PAINT_GLSL}
     clayGloss = wet * 0.8;
     clayWater = wet;
     if (uWet > 0.0) {
@@ -283,18 +306,20 @@ if (uOpening.w > 0.0) {
       // Too small to see from far off.
       float seen = uRain * (1.0 - smoothstep(0.10, 0.35, fwidth(gp.x) + fwidth(gp.y)));
       if (seen > 0.0) {
-        vec2 rings = (rainRings(gp * 0.9, uStepTime) + rainRings(gp * 1.3 + 7.0, uStepTime + 3.0)) * seen * max(wet, paved * puddle);
+        vec2 rings = (rainRings(wp * 0.9, uStepTime) + rainRings(wp * 1.3 + 7.0, uStepTime + 3.0)) * seen * max(wet, paved * puddle);
         clayRelief += vec3(rings.x, 0.0, rings.y) * 0.45;
+        // Water has little shine to show them by, so they are painted on it.
+        base += vec3(0.060, 0.200, 0.200) * max(rings.x + rings.y, 0.0) * wet;
       }
     }
     diffuseColor.rgb = base;
 
     // Contact shade where buildings and banks meet the ground.
     clayOcclusion *= mix(0.55, 1.0, smoothstep(-0.1, 1.7, fd.w));
-    clayOcclusion *= mix(1.0, 0.72, (1.0 - smoothstep(0.0, 0.45, abs(fd.z))) * (1.0 - wet));
+    clayOcclusion *= mix(1.0, 0.86, (1.0 - smoothstep(0.0, 0.30, abs(fd.z))) * (1.0 - wet));
     clayOcclusion *= mix(0.86, 1.0, smoothstep(0.0, 0.22, abs(fd.x)));
 
-    if (wet < 0.5 || fd.x < 0.0) {
+    if (shore > 0.0) {
       float e = 0.07;
       vec2 slope = vec2(
         groundRelief(gp + vec2(e, 0.0)) - groundRelief(gp - vec2(e, 0.0)),
@@ -303,8 +328,8 @@ if (uOpening.w > 0.0) {
       if (fd.x < 0.0) slope *= 0.6;
       clayRelief += vec3(slope.x, 0.0, slope.y) * 0.8;
     } else {
-      vec4 ripple = clayNoise(vec3(gp * vec2(0.9, 0.9), uStepTime * 0.9));
-      clayRelief += vec3(ripple.y, 0.0, ripple.z) * 0.16;
+      vec4 ripple = clayNoise(vec3(wp * 0.9, uStepTime * 0.9 * WATER_PACE));
+      clayRelief += vec3(ripple.y, 0.0, ripple.z) * 0.10 * wet;
     }
   } else {
     // Cut face of the slab: hand-rolled layers of clay.
@@ -319,7 +344,7 @@ if (uOpening.w > 0.0) {
     layer = mix(layer, sand, smoothstep(4.6, 4.75, depth));
     diffuseColor.rgb = layer;
     if (fd.z < 0.0 && vClayPos.y > -1.7) {
-      diffuseColor.rgb = vec3(0.060, 0.360, 0.600);
+      diffuseColor.rgb = vec3(0.020, 0.190, 0.210);
       clayGloss = 0.8;
     }
   }
@@ -555,8 +580,9 @@ const FRAGMENT_OCCLUSION = /* glsl */ `
 reflectedLight.indirectDiffuse *= clayOcclusion * (1.0 + (clayGrain - 0.5) * clayShade * SHADOW_GRAIN);
 reflectedLight.directDiffuse *= mix(1.0, clayOcclusion, 0.55);
 reflectedLight.indirectSpecular *= clayOcclusion;
-// Keep the glitter, but stop the low sun burning whole ponds out to white.
-reflectedLight.directSpecular *= mix(1.0, 0.16, clayWater);
+// The water is painted. A shine on it would wash the paint out, so only a hint of the sky and the sun is left.
+reflectedLight.directSpecular *= mix(1.0, 0.03, clayWater);
+reflectedLight.indirectSpecular *= mix(1.0, 0.35, clayWater);
 `
 
 /**
@@ -600,6 +626,7 @@ export function createClayMaterial({
 
   if (opens) material.defines = { ...material.defines, CLAY_OPENS: '' }
   if (variant === 'ground') material.defines = { ...material.defines, CLAY_GROUND: '' }
+  if (variant === 'sunk') material.defines = { ...material.defines, CLAY_SUNK: '' }
   if (variant === 'wood') material.defines = { ...material.defines, CLAY_WOOD: '' }
   if (variant === 'room') material.defines = { ...material.defines, CLAY_ROOM: '' }
   if (variant === 'grass') material.defines = { ...material.defines, CLAY_GRASS: '' }
@@ -621,10 +648,8 @@ export function createClayMaterial({
       uDent: { value: dent },
     })
     if (opens) shader.uniforms.uOpening = clayUniforms.uOpening
-    if (variant === 'ground') {
-      shader.uniforms.uField = { value: groundFieldTexture }
-      shader.uniforms.uGrass = clayUniforms.uGrass
-    }
+    if (variant === 'ground' || variant === 'sunk') shader.uniforms.uField = { value: groundFieldTexture }
+    if (variant === 'ground') shader.uniforms.uGrass = clayUniforms.uGrass
     if (variant === 'grass') {
       const { uGrassUp, uGrassAround, uGrassPress } = clayUniforms
       Object.assign(shader.uniforms, { uGrassUp, uGrassAround, uGrassPress })
@@ -633,7 +658,7 @@ export function createClayMaterial({
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>\n${VERTEX_HEAD}`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>\n${VERTEX_GRASS}`)
-      .replace('#include <project_vertex>', `#include <project_vertex>\n${VERTEX_BODY}`)
+      .replace('#include <project_vertex>', `#include <project_vertex>\n${VERTEX_BODY}\n${VERTEX_SUNK}`)
 
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>\n${FRAGMENT_HEAD}`)

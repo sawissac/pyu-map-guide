@@ -1,9 +1,10 @@
-import { IconFocusCentered, IconMinus, IconPlus } from '@tabler/icons-react'
+import { IconFocusCentered, IconMinus, IconPlus, type TablerIcon } from '@tabler/icons-react'
 import { memo, useCallback, useEffect, useImperativeHandle, useRef, type CSSProperties, type MouseEvent, type PointerEvent, type Ref } from 'react'
 import { CAR_PARKS, COURTS, LANDMARKS, PONDS, TRACK } from '../../data/campus'
 import { SignIcon } from '../../components/SignIcon'
 import { ROADS, WATERWAYS } from '../../data/roads'
-import type { MapPoint } from '../../data/types'
+import type { MapPoint, Road } from '../../data/types'
+import { alongLine } from '../../lib/roadStretch'
 import type { AddedPlot } from '../../lib/addedPlots'
 import { lettersFor } from '../../lib/landmarkIcons'
 import { BUILDINGS } from '../../lib/plainBuildings'
@@ -21,6 +22,8 @@ const HOME: [west: number, north: number, east: number, south: number] = [240, -
 const path = (points: MapPoint[]) => points.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(' ')
 const STREETS = ROADS.filter((r) => r.kind !== 'path').sort((a, b) => Number(a.kind === 'highway') - Number(b.kind === 'highway'))
 const PATHS = ROADS.filter((r) => r.kind === 'path')
+/** Wide ones first, so that a footpath over a road can be hit. */
+const PRESSABLE = [...STREETS, ...PATHS]
 /** The shapes that the buildings of the database will be tied to. */
 const EXPECTED = new Set(LANDMARKS.flatMap((l) => l.footprints))
 
@@ -70,6 +73,19 @@ const Ground = memo(function Ground() {
 })
 
 export type MapLine = { id: string; points: MapPoint[]; kind: 'plain' | 'custom' }
+/** A party on the map: along a stretch of road, or over the shapes of a building. */
+export type MapParty = {
+  id: string
+  label: string
+  icon: TablerIcon
+  color: string
+  /** Middle of the stretch, where its sign stands. The one of a building hangs on that building's marker. */
+  road: { line: MapPoint[]; at: MapPoint; width: number } | null
+  building: Building | null
+  selected: boolean
+  /** Whether students see it. */
+  on: boolean
+}
 export type MapHandle = { show: (points: MapPoint[]) => void; home: () => void }
 
 export type CampusMapProps = {
@@ -90,6 +106,10 @@ export type CampusMapProps = {
   lines?: MapLine[]
   /** A number by a building, such as how much goes on there. */
   counts?: Map<string, number>
+  /** Set while roads can be pressed. It is told the nearest spot on the road. */
+  onPressRoad?: (road: Road, at: MapPoint) => void
+  parties?: MapParty[]
+  onPressParty?: (id: string) => void
 }
 
 type Props = CampusMapProps & {
@@ -103,7 +123,7 @@ type Props = CampusMapProps & {
 }
 
 /** The campus from above, to press buildings and junctions on. */
-export function CampusMap({ buildings, loading, isGoing, selectedIds, onPressBuilding, onPlace, pin, pinned, junctions, onPressJunction, steps, lines = [], counts, freeOf, ref }: Props) {
+export function CampusMap({ buildings, loading, isGoing, selectedIds, onPressBuilding, onPlace, pin, pinned, junctions, onPressJunction, steps, lines = [], counts, onPressRoad, parties = [], onPressParty, freeOf, ref }: Props) {
   const root = useRef<HTMLDivElement>(null)
   const layer = useRef<HTMLDivElement>(null)
   const view = useRef({ x: 0, y: 0, zoom: 0.5 })
@@ -249,6 +269,11 @@ export function CampusMap({ buildings, loading, isGoing, selectedIds, onPressBui
     }
   }, [])
 
+  const spotOf = (event: MouseEvent): MapPoint => {
+    const box = root.current?.getBoundingClientRect() ?? new DOMRect()
+    const { x, y, zoom } = view.current
+    return [(event.clientX - box.left - x) / zoom, (event.clientY - box.top - y) / zoom]
+  }
   const onClickCapture = (event: MouseEvent<HTMLDivElement>) => {
     if (travelled.current >= DRAG_LIMIT && event.detail > 0) {
       event.stopPropagation()
@@ -256,9 +281,7 @@ export function CampusMap({ buildings, loading, isGoing, selectedIds, onPressBui
     }
     if (!onPlace) return
     event.stopPropagation()
-    const box = event.currentTarget.getBoundingClientRect()
-    const { x, y, zoom } = view.current
-    const spot: MapPoint = [(event.clientX - box.left - x) / zoom, (event.clientY - box.top - y) / zoom]
+    const spot = spotOf(event)
     // Nothing stands past the edge of the map.
     if (spot[0] < MAP_X || spot[0] > MAP_X + MAP_W || spot[1] < MAP_Y || spot[1] > MAP_Y + MAP_H) return
     onPlace(spot)
@@ -270,8 +293,10 @@ export function CampusMap({ buildings, loading, isGoing, selectedIds, onPressBui
     const { top, width, height } = freeOf(box)
     zoomAt(width / 2, top + height / 2, by, true)
   }
+  const partyStyle = (owner?: Building) => (owner && partyAt.has(owner.id) ? ({ '--party': partyAt.get(owner.id)?.color } as CSSProperties) : undefined)
   const classOf = (owner?: Building) =>
-    ['campus-map__building', owner && 'campus-map__building--named', owner && !owner.is_active && 'campus-map__building--off', owner && selectedIds.includes(owner.id) && 'campus-map__building--selected', owner && isGoing(owner.id) && 'campus-map__building--going'].filter(Boolean).join(' ')
+    ['campus-map__building', owner && 'campus-map__building--named', owner && !owner.is_active && 'campus-map__building--off', owner && partyAt.has(owner.id) && 'campus-map__building--festive', owner && selectedIds.includes(owner.id) && 'campus-map__building--selected', owner && isGoing(owner.id) && 'campus-map__building--going'].filter(Boolean).join(' ')
+  const partyAt = new Map(parties.flatMap((p) => (p.building ? [[p.building.id, p] as const] : [])))
   const ownerOf = new Map(buildings.flatMap((b) => b.shapes.map((id) => [id, b] as const)))
 
   return (
@@ -287,13 +312,25 @@ export function CampusMap({ buildings, loading, isGoing, selectedIds, onPressBui
         <div ref={layer} className="campus-map__layer">
           <svg className="campus-map__drawing" style={{ left: MAP_X, top: MAP_Y }} width={MAP_W} height={MAP_H} viewBox={`${MAP_X} ${MAP_Y} ${MAP_W} ${MAP_H}`} aria-hidden="true">
             <Ground />
+            {onPressRoad &&
+              PRESSABLE.map((road) => <polyline key={road.id} className="campus-map__reach" points={path(road.points)} strokeWidth={Math.max(road.width + 8, 26)} onClick={(event) => onPressRoad(road, alongLine(road.points, spotOf(event)).at)} />)}
+            {parties.map(
+              ({ id, road, color, selected, on }) =>
+                road && (
+                  <g key={id} className={['campus-map__party', selected && 'campus-map__party--selected', !on && 'campus-map__party--off'].filter(Boolean).join(' ')} style={{ '--party': color } as CSSProperties} onClick={() => onPressParty?.(id)}>
+                    <polyline className="campus-map__party-edge" points={path(road.line)} strokeWidth={road.width + 12} />
+                    <polyline className="campus-map__party-road" points={path(road.line)} strokeWidth={road.width + 4} />
+                    <polyline className="campus-map__party-dots" points={path(road.line)} strokeWidth={road.width * 0.5} />
+                  </g>
+                ),
+            )}
             {BUILDINGS.map(({ id, points }) => {
               const owner = ownerOf.get(id)
-              if (!loading || !EXPECTED.has(id)) return <polygon key={id} className={classOf(owner)} points={path(points)} onClick={owner && (() => onPressBuilding(owner))} />
+              if (!loading || !EXPECTED.has(id)) return <polygon key={id} className={classOf(owner)} style={partyStyle(owner)} points={path(points)} onClick={owner && (() => onPressBuilding(owner))} />
               // The light comes from the west.
               return <polygon key={id} className="campus-map__building campus-map__building--awaited" style={{ '--along': ((points[0][0] - HOME[0]) / (HOME[2] - HOME[0])).toFixed(2) } as CSSProperties} points={path(points)} />
             })}
-            {buildings.map((b) => b.plot && <polygon key={b.id} className={classOf(b)} points={path(b.plot.walls)} onClick={() => onPressBuilding(b)} />)}
+            {buildings.map((b) => b.plot && <polygon key={b.id} className={classOf(b)} style={partyStyle(b)} points={path(b.plot.walls)} onClick={() => onPressBuilding(b)} />)}
             {pinned && <polygon key={path(pinned.walls)} className="campus-map__building campus-map__building--coming" points={path(pinned.walls)} />}
             {lines.map(({ id, points, kind }) => (
               // Drawn anew when it changes, from its start to its end.
@@ -325,6 +362,7 @@ export function CampusMap({ buildings, loading, isGoing, selectedIds, onPressBui
             const { id, codes, name, icon, is_active: on } = building
             const letters = lettersFor({ icon, codes: codes.map((c) => c.code) })
             const count = counts?.get(id) ?? 0
+            const party = partyAt.get(id)
             const className = ['campus-map__marker', selectedIds.includes(id) && 'campus-map__marker--selected', !on && 'campus-map__marker--off', isGoing(id) && 'campus-map__marker--going', letters.length === 0 && 'campus-map__marker--minor']
             return (
               <button
@@ -332,7 +370,7 @@ export function CampusMap({ buildings, loading, isGoing, selectedIds, onPressBui
                 type="button"
                 className={className.filter(Boolean).join(' ')}
                 style={{ left: at[0], top: at[1], '--turn': i } as CSSProperties}
-                aria-label={[name, ...codes.map((c) => c.code), !on && 'hidden from students'].filter(Boolean).join(', ')}
+                aria-label={[name, ...codes.map((c) => c.code), party?.label, !on && 'hidden from students'].filter(Boolean).join(', ')}
                 aria-pressed={selectedIds.includes(id)}
                 data-testid={`campus-map-building-item-${building.slug}`}
                 onClick={() => onPressBuilding(building)}
@@ -347,10 +385,35 @@ export function CampusMap({ buildings, loading, isGoing, selectedIds, onPressBui
                       {count}
                     </span>
                   )}
+                  {party && (
+                    <span key={party.color} className={party.on ? 'campus-map__cheer' : 'campus-map__cheer campus-map__cheer--off'} style={{ '--party': party.color } as CSSProperties}>
+                      <party.icon className="campus-map__cheer-icon" stroke={2.2} aria-hidden="true" />
+                    </span>
+                  )}
                 </span>
               </button>
             )
           })}
+
+          {parties.map(
+            ({ id, road, label, icon: Icon, color, selected, on }) =>
+              road && (
+                <button
+                  key={id}
+                  type="button"
+                  className={selected ? 'campus-map__feast campus-map__feast--selected' : 'campus-map__feast'}
+                  style={{ left: road.at[0], top: road.at[1], '--party': color } as CSSProperties}
+                  aria-label={[label, !on && 'hidden from students'].filter(Boolean).join(', ')}
+                  aria-pressed={selected}
+                  data-testid={`campus-map-party-item-${id}`}
+                  onClick={() => onPressParty?.(id)}
+                >
+                  <span key={color} className={on ? 'campus-map__sign' : 'campus-map__sign campus-map__sign--off'}>
+                    <Icon className="campus-map__icon" stroke={2} aria-hidden="true" />
+                  </span>
+                </button>
+              ),
+          )}
 
           {pin && (
             <span key={pin.join()} className="campus-map__pin" style={{ left: pin[0], top: pin[1] }} data-testid="campus-map-pin-content">

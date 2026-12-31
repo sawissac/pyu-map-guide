@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js'
 import { clayUniforms } from './clayMaterial'
+import { FILM_GLSL, filmExposure, filmUniforms } from './film'
 import type { Zone } from './focusZone'
 import { HANDHELD } from './frameRate'
 import { NOISE_GLSL, SHAFT_GLSL } from './glsl'
@@ -41,6 +42,8 @@ uniform vec3 uFocusPoint;
 uniform vec3 uFocusNormal;
 uniform float uBlurScale;
 uniform float uMaxBlur;
+// How many of these pixels one of the screen's takes up. Above 1 only in a picture that is finer than the screen.
+uniform float uFiner;
 uniform vec2 uZoneCentre;
 uniform vec2 uZoneAxis;
 uniform vec2 uZoneHalf;
@@ -55,7 +58,7 @@ float blurRadius(vec3 world) {
   float c = (depth - focus) / depth * uBlurScale;
   // Hold a small zone truly sharp, then ease into the blur.
   float side = depth < focus ? -1.0 : 1.0;
-  c = max(abs(c) - 0.6, 0.0);
+  c = max(abs(c) - 0.6 * uFiner, 0.0);
   // Away from the picked house, everything goes soft, even at the same distance.
   vec2 off = world.xz - uZoneCentre;
   vec2 beside = max(abs(vec2(dot(off, uZoneAxis), dot(off, vec2(-uZoneAxis.y, uZoneAxis.x)))) - uZoneHalf, 0.0);
@@ -211,7 +214,7 @@ ${FOCUS_GLSL}
 vec3 frame(vec2 uv, float blur) {
   vec4 soft = texture(tBokeh, uv);
   vec3 sharp = texture(tColor, uv).rgb;
-  return mix(sharp, soft.rgb, smoothstep(0.7, 2.6, max(blur, soft.a)));
+  return mix(sharp, soft.rgb, smoothstep(0.7 * uFiner, 2.6 * uFiner, max(blur, soft.a)));
 }
 void main() {
   vec3 world = worldAt(vUv);
@@ -279,12 +282,7 @@ uniform vec2 uResolution;
 uniform float uDiffusion;
 uniform float uExposure;
 uniform float uGrain;
-uniform float uNight;
 uniform float uPlain;
-uniform float uGloom;
-uniform float uCold;
-uniform float uRain;
-uniform float uMist;
 // What photo mode sets.
 uniform float uLight;
 uniform float uSaturation;
@@ -303,40 +301,7 @@ float hash(vec2 p) {
   p3 += dot(p3, p3.yzx + 33.33);
   return fract((p3.x + p3.y) * p3.z);
 }
-// One film look: how much colour is left, a tint for the shadows and one for the lights, how much the darks are lifted
-// to a haze of their own colour, and how strong the contrast is. Lamps and red roofs keep more of their colour.
-vec3 look(vec3 color, float colour, vec3 shadows, vec3 lights, vec3 lift, float contrast) {
-  float grey = dot(color, vec3(0.2126, 0.7152, 0.0722));
-  float warm = smoothstep(0.02, 0.25, color.r - color.b);
-  color = mix(vec3(grey), color, mix(colour, min(1.0, colour + 0.22), warm));
-  color *= mix(shadows, lights, smoothstep(0.02, 0.50, grey));
-  // Around the middle grey, so the picture gets no brighter or darker by it.
-  color = 0.18 * pow(max(color, 0.0) / 0.18, vec3(contrast));
-  return color + lift * (1.0 - smoothstep(0.0, 0.6, grey));
-}
-// Each weather has a look of its own. A sunny day is left as it is.
-vec3 weathered(vec3 color) {
-  // Nights are dark enough, and blue already.
-  float day = 1.0 - 0.6 * uNight;
-  // Clouds: silver, soft and quiet.
-  if (uGloom > 0.0) color = mix(color, look(color, 0.74, vec3(0.96, 1.00, 1.08), vec3(1.05, 1.06, 1.07), vec3(0.006, 0.008, 0.011), 0.94), uGloom * day);
-  // Rain: teal shadows under pewter light. In a storm they turn to deep indigo, and the light goes.
-  if (uRain > 0.0) {
-    float storm = smoothstep(0.8, 1.0, uRain);
-    vec3 shadows = mix(vec3(0.74, 0.98, 1.12), vec3(0.70, 0.82, 1.06), storm);
-    vec3 lights = mix(vec3(0.90, 0.99, 1.04), vec3(0.80, 0.89, 0.96), storm);
-    color = mix(color, look(color, mix(0.88, 0.78, storm), shadows, lights, vec3(0.000, 0.004, 0.007), mix(1.08, 1.16, storm)), min(1.0, uRain * 1.25) * day);
-  }
-  // Winter: pale and blue, with clear light.
-  if (uCold > 0.0) color = mix(color, look(color, 0.70, vec3(0.86, 0.99, 1.22), vec3(0.97, 1.03, 1.12), vec3(0.004, 0.009, 0.018), 1.0), uCold * day);
-  // Fog, without the rain or the cold that bring a little of it along: bright pearl, with soft blacks.
-  float fog = max(0.0, uMist - 0.4) / 0.6;
-  if (fog > 0.0) color = mix(color, look(color, 0.76, vec3(1.04, 1.08, 1.12), vec3(1.14, 1.15, 1.15), vec3(0.010, 0.012, 0.014), 0.97), fog * day);
-  return color;
-}
-vec3 filmic(vec3 x) {
-  return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0);
-}
+${FILM_GLSL}
 void main() {
   vec3 color = texture(tFrame, vUv).rgb;
   vec3 glow = texture(tGlow, vUv).rgb / 5.0; // five stacked blur levels
@@ -346,28 +311,8 @@ void main() {
   color += max(glow - 2.8, 0.0) * vec3(0.30, 0.10, 0.03) * (0.4 + uDiffusion);
 
   color = filmic(color * uExposure * uLight);
-
-  // The middle tones are opened up, so what lies in the shade keeps its colour.
-  color = pow(color, vec3(mix(0.88, 0.92, uNight)));
-
-  float luma = dot(color, vec3(0.2126, 0.7152, 0.0722));
-  // Muted colours gain the most, and strong ones, such as the roofs, are left as they are.
-  float most = max(color.r, max(color.g, color.b));
-  float strong = (most - min(color.r, min(color.g, color.b))) / max(most, 0.001);
-  float gain = mix(mix(1.22, 1.16, uNight), 0.95, strong);
-  // Pale walls in the shade would turn orange, so they are calmed instead.
-  float dingy = smoothstep(0.0, 0.03, color.r - color.g) * (1.0 - smoothstep(0.12, 0.45, luma)) * (1.0 - smoothstep(0.55, 0.8, strong));
-  color = max(mix(vec3(luma), color, mix(gain, 0.62, dingy)), 0.0);
-  // Sunlit lawns and trees lose the yellow that turns them olive.
-  float leafy = smoothstep(-0.03, 0.07, color.g - color.r) * smoothstep(0.0, 0.06, color.g - color.b) * (1.0 - uNight);
-  color *= mix(vec3(1.0), vec3(0.84, 0.97, 1.0), leafy);
-  color.b += 0.09 * leafy * color.g;
-  // Blue in the shadows against gold in the light: the sun by day, lamps by night. White stays nearly white by day.
-  vec3 cool = mix(vec3(0.90, 0.98, 1.10), vec3(0.80, 0.94, 1.18), uNight);
-  vec3 warm = mix(vec3(1.03, 1.00, 0.97), vec3(1.10, 1.00, 0.85), uNight);
-  color *= mix(cool, warm, smoothstep(0.03, 0.62, luma));
-  color = mix(color, color * color * (3.0 - 2.0 * color), 0.46);
-  color = weathered(color);
+  float luma = dot(openedUp(color), vec3(0.2126, 0.7152, 0.0722));
+  color = printed(color);
   color = mix(color, clamp(texture(tFrame, vUv).rgb * uLight, 0.0, 1.0), uPlain);
 
   vec3 srgb = mix(1.055 * pow(max(color, 0.0), vec3(1.0 / 2.4)) - 0.055, color * 12.92, step(color, vec3(0.0031308)));
@@ -492,8 +437,8 @@ type Exposure = {
 
 /** The whole picture. */
 const ALL = new THREE.Vector4(0, 0, 1, 1)
-/** Samples of the blur: for each frame, for one while a handheld is dragged, and for a picture that is kept. */
-const BLUR_SAMPLES = { frame: 78, light: 30, kept: 260 }
+/** Samples of the blur: for each frame, for one while a handheld is dragged, for one that is aimed with, and for a picture that is kept. */
+const BLUR_SAMPLES = { frame: 78, light: 30, aimed: HANDHELD ? 78 : 180, kept: 260 }
 
 /** Renders the set through a simulated tilt lens, haze and film grade. */
 export class CinemaPipeline {
@@ -537,6 +482,7 @@ export class CinemaPipeline {
     uFocusNormal: { value: new THREE.Vector3() },
     uBlurScale: { value: 0 },
     uMaxBlur: { value: 0 },
+    uFiner: { value: 1 },
     uZoneCentre: { value: new THREE.Vector2() },
     uZoneAxis: { value: new THREE.Vector2(1, 0) },
     uZoneHalf: { value: new THREE.Vector2() },
@@ -580,6 +526,7 @@ export class CinemaPipeline {
       uFocusNormal: s.uFocusNormal,
       uBlurScale: s.uBlurScale,
       uMaxBlur: s.uMaxBlur,
+      uFiner: s.uFiner,
       uZoneCentre: s.uZoneCentre,
       uZoneAxis: s.uZoneAxis,
       uZoneHalf: s.uZoneHalf,
@@ -634,11 +581,7 @@ export class CinemaPipeline {
       uResolution: s.uResolution,
       uDiffusion: { value: 0 },
       uExposure: { value: 1 },
-      uNight: clayUniforms.uNight,
-      uGloom: clayUniforms.uGloom,
-      uCold: clayUniforms.uCold,
-      uRain: clayUniforms.uRain,
-      uMist: clayUniforms.uMist,
+      ...filmUniforms(),
       uGrain: { value: 0 },
       uPlain: { value: 0 },
       uLight: { value: 1 },
@@ -704,8 +647,11 @@ export class CinemaPipeline {
     this.haze.setSize(halfW, halfH)
     this.prepared.setSize(halfW, halfH)
     this.bokeh.setSize(halfW, halfH)
+    // As large as on the screen, or the glow in a picture would not reach as far around the lights.
+    const finer = this.taking?.finer ?? 1
+    this.shared.uFiner.value = finer
     this.glow.forEach((target, i) => {
-      target.setSize(Math.max(1, this.width >> (i + 1)), Math.max(1, this.height >> (i + 1)))
+      target.setSize(Math.max(1, Math.round(this.width / finer) >> (i + 1)), Math.max(1, Math.round(this.height / finer) >> (i + 1)))
     })
     this.shared.uTexel.value.set(1 / this.width, 1 / this.height)
     this.shared.uHalfTexel.value.set(1 / halfW, 1 / halfH)
@@ -752,7 +698,7 @@ export class CinemaPipeline {
     }
     // Ring spacing that spends the whole sample budget on the current disc size.
     const reach = shared.uMaxBlur.value * 0.5
-    this.bokehPass.uniforms.uRing.value = Math.max(0.6, (reach * reach) / (2 * BLUR_SAMPLES[taking ? 'kept' : light ? 'light' : 'frame']))
+    this.bokehPass.uniforms.uRing.value = Math.max(0.6, (reach * reach) / (2 * BLUR_SAMPLES[taking ? 'kept' : light ? 'light' : print.blur ? 'aimed' : 'frame']))
 
     this.composePass.uniforms.uShutter.value =
       !light && this.hasPrevious && delta > 0 && delta < 0.06 ? Math.min(1, lens.shutter / delta) : 0
@@ -779,7 +725,9 @@ export class CinemaPipeline {
     scene.backgroundIntensity = 1 / lens.exposure
     renderer.setRenderTarget(this.scene)
     renderer.clear()
+    filmExposure.value = lens.exposure
     renderer.render(scene, camera)
+    filmExposure.value = 0
 
     this.composePass.uniforms.uAir.value = 1 - plain
     this.gradePass.uniforms.uPlain.value = plain
@@ -801,7 +749,7 @@ export class CinemaPipeline {
     let source: THREE.WebGLRenderTarget = this.composed
     for (const target of this.glow) {
       this.downPass.uniforms.tInput.value = source.texture
-      this.downPass.uniforms.uTexel.value.set(1 / source.width, 1 / source.height)
+      this.downPass.uniforms.uTexel.value.set(0.5 / target.width, 0.5 / target.height)
       this.draw(this.downPass, target)
       source = target
     }

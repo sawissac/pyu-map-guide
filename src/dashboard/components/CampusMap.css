@@ -110,13 +110,13 @@
 }
 
 .campus-map__building--named {
-  fill: color-mix(in srgb, var(--amber) 22%, var(--building));
-  stroke: color-mix(in srgb, var(--amber) 45%, var(--building-edge));
+  fill: color-mix(in srgb, var(--accent) 22%, var(--building));
+  stroke: color-mix(in srgb, var(--accent) 45%, var(--building-edge));
   cursor: pointer;
 }
 
 .campus-map__building--named:hover {
-  fill: color-mix(in srgb, var(--amber) 42%, var(--building));
+  fill: color-mix(in srgb, var(--accent) 42%, var(--building));
 }
 
 .campus-map__building--off {
@@ -124,9 +124,18 @@
   stroke-dasharray: 6 5;
 }
 
+/* Dressed up for a party, in the colour of its theme. */
+.campus-map__building--festive,
+.campus-map__building--festive:hover {
+  fill: color-mix(in srgb, var(--party) 62%, var(--building));
+  stroke: var(--party);
+  stroke-width: 4;
+  stroke-dasharray: 10 6;
+}
+
 .campus-map__building--selected,
 .campus-map__building--selected:hover {
-  fill: var(--amber);
+  fill: var(--accent);
   stroke: var(--ink);
   stroke-width: 5;
 }
@@ -144,7 +153,7 @@
   }
 
   25% {
-    fill: color-mix(in srgb, var(--amber) 34%, var(--building));
+    fill: color-mix(in srgb, var(--accent) 34%, var(--building));
   }
 }
 
@@ -156,8 +165,8 @@
 
 /* Where the building will stand once its spot is saved. */
 .campus-map__building--coming {
-  fill: color-mix(in srgb, var(--amber) 42%, transparent);
-  stroke: var(--amber);
+  fill: color-mix(in srgb, var(--accent) 42%, transparent);
+  stroke: var(--accent);
   stroke-width: 3;
   stroke-dasharray: 7 5;
   pointer-events: none;
@@ -198,9 +207,60 @@
   }
 }
 
+/* A road is thin on the screen, so there is more around it to press. */
+.campus-map__reach {
+  fill: none;
+  stroke: transparent;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  cursor: pointer;
+  transition: stroke var(--quick);
+}
+
+.campus-map__reach:hover {
+  stroke: color-mix(in srgb, var(--accent) 38%, transparent);
+}
+
+.campus-map__party {
+  cursor: pointer;
+  animation: campus-map-appear var(--steady);
+}
+
+.campus-map__party--off {
+  opacity: 0.5;
+}
+
+.campus-map__party-edge,
+.campus-map__party-road,
+.campus-map__party-dots {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: stroke var(--steady);
+}
+
+.campus-map__party-edge {
+  stroke: transparent;
+}
+
+.campus-map__party--selected .campus-map__party-edge {
+  stroke: var(--ink);
+}
+
+.campus-map__party-road {
+  stroke: var(--party);
+}
+
+/* Lights along the middle. */
+.campus-map__party-dots {
+  stroke: #ffffff;
+  stroke-dasharray: 0.1 15;
+}
+
 /* Kept at one size on the screen, however near the map is. */
 .campus-map__marker,
 .campus-map__junction,
+.campus-map__feast,
 .campus-map__pin {
   position: absolute;
   display: grid;
@@ -231,7 +291,8 @@
 }
 
 .campus-map__marker:focus-visible,
-.campus-map__junction:focus-visible {
+.campus-map__junction:focus-visible,
+.campus-map__feast:focus-visible {
   outline: none;
 }
 
@@ -270,7 +331,7 @@
 }
 
 .campus-map__marker:focus-visible .campus-map__tag {
-  outline: 2px solid var(--amber);
+  outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
 
@@ -292,7 +353,7 @@
 }
 
 .campus-map__marker--selected .campus-map__tag {
-  --rim: var(--ink);
+  --rim: var(--accent);
 
   color: var(--paper);
   opacity: 1;
@@ -351,11 +412,83 @@
   height: 1.25rem;
   padding: 0 0.3125rem;
   border-radius: 0.625rem;
-  background: var(--amber);
-  color: var(--on-amber);
+  background: var(--accent);
+  color: var(--on-accent);
   font-size: 0.6875rem;
   font-weight: 700;
   animation: campus-map-pop var(--steady) var(--spring);
+}
+
+/* The marker has that colour itself. */
+.campus-map__marker--selected .campus-map__count {
+  background: var(--paper);
+  color: var(--accent);
+}
+
+/* On the marker of a building that has a party. */
+.campus-map__cheer {
+  position: absolute;
+  top: -0.625rem;
+  right: -0.5625rem;
+  display: grid;
+  place-items: center;
+  width: 1.375rem;
+  height: 1.375rem;
+  border-radius: 50%;
+  background: var(--party);
+  color: #ffffff;
+  box-shadow: var(--float);
+  animation: campus-map-pop var(--steady) var(--spring);
+}
+
+.campus-map__cheer--off {
+  opacity: 0.6;
+}
+
+.campus-map__cheer-icon {
+  width: 0.875rem;
+  height: 0.875rem;
+}
+
+/* A party on a road stands by itself. */
+.campus-map__feast {
+  z-index: 3;
+  place-content: center;
+}
+
+.campus-map__feast--selected {
+  z-index: 4;
+}
+
+.campus-map__sign {
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 50%;
+  background: var(--party);
+  color: #ffffff;
+  box-shadow: var(--float);
+  cursor: pointer;
+  animation: campus-map-pop var(--steady) var(--spring);
+  transition: transform var(--steady) var(--spring);
+}
+
+.campus-map__sign--off {
+  opacity: 0.6;
+}
+
+.campus-map__feast:hover .campus-map__sign {
+  transform: scale(1.12);
+}
+
+.campus-map__feast--selected .campus-map__sign {
+  outline: 3px solid var(--ink);
+}
+
+.campus-map__feast:focus-visible .campus-map__sign {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 .campus-map__junction {
@@ -389,13 +522,13 @@
 }
 
 .campus-map__junction:focus-visible .campus-map__dot {
-  outline: 2px solid var(--amber);
+  outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
 
 .campus-map__junction--picked .campus-map__dot {
   background: var(--route);
-  color: light-dark(#ffffff, #0b0c0e);
+  color: light-dark(#ffffff, #090d12);
   transform: scale(1.2);
 }
 
@@ -407,9 +540,9 @@
 .campus-map__drop {
   width: 1.375rem;
   height: 1.375rem;
-  border: 0.1875rem solid var(--on-amber);
+  border: 0.1875rem solid var(--on-accent);
   border-radius: 50% 50% 50% 0;
-  background: var(--amber);
+  background: var(--accent);
   box-shadow: var(--float);
   translate: 0 -0.875rem;
   rotate: -45deg;
@@ -457,7 +590,7 @@
 }
 
 .campus-map__tool:focus-visible {
-  outline: 2px solid var(--amber);
+  outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
 
@@ -493,12 +626,20 @@
   .campus-map__count,
   .campus-map__dot,
   .campus-map__drop,
+  .campus-map__party,
+  .campus-map__cheer,
+  .campus-map__sign,
   .campus-map__line,
   .campus-map__line--custom {
     animation: none;
   }
 
   .campus-map__building,
+  .campus-map__reach,
+  .campus-map__party-edge,
+  .campus-map__party-road,
+  .campus-map__party-dots,
+  .campus-map__sign,
   .campus-map__tag,
   .campus-map__label,
   .campus-map__dot,

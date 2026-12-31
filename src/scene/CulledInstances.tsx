@@ -11,10 +11,12 @@ type CulledInstancesProps = {
   instances: Instance[]
   /** Height of the tallest one, in world units. */
   height: number
+  /** Whether they cast shadows. Not worth it for the thinnest. */
+  casts?: boolean
 }
 
 /** Many copies of one shape, of which only those in view are drawn. */
-export function CulledInstances({ culler, geometry, material, instances, height }: CulledInstancesProps) {
+export function CulledInstances({ culler, geometry, material, instances, height, casts = true }: CulledInstancesProps) {
   const mesh = useRef<THREE.InstancedMesh>(null)
   const boxes = useMemo(() => {
     geometry.computeBoundingBox()
@@ -56,7 +58,7 @@ export function CulledInstances({ culler, geometry, material, instances, height 
       args={[undefined, undefined, instances.length]}
       geometry={geometry}
       material={material}
-      castShadow
+      castShadow={casts}
       receiveShadow
       frustumCulled={false}
     />

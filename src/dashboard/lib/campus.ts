@@ -1,4 +1,5 @@
 import { LANDMARKS, TRACK, type LandmarkUse } from '../../data/campus'
+import type { RoadSpot } from '../../data/parties'
 import type { MapPoint } from '../../data/types'
 import { plotsFor, type AddedPlot } from '../../lib/addedPlots'
 import { BUILDINGS } from '../../lib/plainBuildings'
@@ -37,6 +38,18 @@ export type BuildingRow = {
 export type ActivityRow = { id: string; name: string; description: string; is_active: boolean }
 export type PointRow = { id: string; kind: 'junction' | 'building'; label: string | null; building_id: string | null; x: number | string | null; y: number | string | null }
 export type RouteRow = { id: string; from_point_id: string; to_point_id: string; both_ways: boolean; note: string | null; is_active: boolean }
+export type PartyRow = {
+  id: string
+  theme: string
+  /** Null for one on a road. */
+  building_id: string | null
+  road: string | null
+  x: number | string | null
+  y: number | string | null
+  /** How much of the road it takes, or null for all of it. */
+  length: number | null
+  is_active: boolean
+}
 export type StopRow = { route_id: string; position: number; point_id: string }
 
 export type Building = BuildingRow & {
@@ -62,6 +75,8 @@ export type Place = {
   building: Building | null
 }
 export type CustomRoute = RouteRow & { stops: string[] }
+/** A party, with the building it is at or the spot on a road. */
+export type Party = PartyRow & { building: Building | null; spot: RoadSpot | null }
 
 export type Campus = {
   buildings: Building[]
@@ -70,6 +85,7 @@ export type Campus = {
   activities: Activity[]
   places: Place[]
   routes: CustomRoute[]
+  parties: Party[]
 }
 
 export type Rows = {
@@ -81,6 +97,7 @@ export type Rows = {
   points: PointRow[]
   routes: RouteRow[]
   stops: StopRow[]
+  parties: PartyRow[]
 }
 
 export function middleOf(points: MapPoint[]): MapPoint {
@@ -100,7 +117,7 @@ function standsAt(slug: string): MapPoint | null {
 /** Whether a building was added in the dashboard, so that it has no shape of its own in the code. The database names them so. */
 export const isCustom = ({ slug }: Building) => slug.startsWith('new-')
 
-const pointOf = ({ x, y }: PointRow): MapPoint | null => (x === null || y === null ? null : [Number(x), Number(y)])
+const pointOf = ({ x, y }: Pick<PointRow, 'x' | 'y'>): MapPoint | null => (x === null || y === null ? null : [Number(x), Number(y)])
 
 export const roomName = (room: Room, codes: Code[]) => `${codes.find((c) => c.id === room.code_id)?.code ?? ''}${room.number}`
 
@@ -156,10 +173,16 @@ export function joined(rows: Rows): Campus {
       ...r,
       stops: rows.stops.filter((s) => s.route_id === r.id).sort((a, b) => a.position - b.position).map((s) => s.point_id),
     })),
+    parties: rows.parties.flatMap((row): Party[] => {
+      const building = buildings.find((b) => b.id === row.building_id) ?? null
+      const at = pointOf(row)
+      const spot = row.road && at ? { road: row.road, at, length: row.length } : null
+      return building || spot ? [{ ...row, building, spot }] : []
+    }),
   }
 }
 
-export const NO_CAMPUS: Campus = { buildings: [], codes: [], rooms: [], activities: [], places: [], routes: [] }
+export const NO_CAMPUS: Campus = { buildings: [], codes: [], rooms: [], activities: [], places: [], routes: [], parties: [] }
 
 /** The campus as it will be once some things are deleted, with all that goes with them. What is untouched stays the same object. */
 export function without(campus: Campus, gone: ReadonlySet<string>): Campus {
@@ -180,5 +203,6 @@ export function without(campus: Campus, gone: ReadonlySet<string>): Campus {
       ),
     places: campus.places.filter((p) => !lost.has(p.id)),
     routes: campus.routes.filter((r) => stays(r) && !lost.has(r.from_point_id) && !lost.has(r.to_point_id)),
+    parties: campus.parties.filter((p) => stays(p) && !gone.has(p.building_id ?? '')),
   }
 }

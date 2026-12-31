@@ -9,7 +9,7 @@ const FAINT = '#7d878d'
 /** The map's data asks for it. */
 const CREDIT = '© OpenStreetMap contributors'
 
-const captionFont = (size: number) => `400 ${size}px Mitr, system-ui, sans-serif`
+const captionFont = (size: number) => `700 ${size}px "Zen Maru Gothic", "Anuphan Variable", system-ui, sans-serif`
 
 /** The caption as up to two lines that fit. Thai is written without spaces, so a long run is broken between words. */
 function linesOf(pen: CanvasRenderingContext2D, caption: string, room: number): string[] {

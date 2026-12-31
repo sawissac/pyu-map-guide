@@ -1,4 +1,5 @@
 import type { LandmarkUse } from '../../data/campus'
+import type { PartyThemeId, RoadSpot } from '../../data/parties'
 import type { MapPoint } from '../../data/types'
 import { joined, type Building, type Campus, type Rows } from './campus'
 import type { RoomRow } from './roomsCsv'
@@ -9,12 +10,17 @@ const PAGE = 1000
 
 type Problem = { code?: string; message: string }
 
+/** The API's word for a table that it cannot find. */
+const NO_TABLE = 'PGRST205'
+
 /** What went wrong, in words for the person at the screen. */
 function said({ code, message }: Problem): string {
   if (message.includes('building_codes_code_key')) return 'Another building already has that code.'
   if (message.includes('rooms_code_id_number_key') || message.includes('rooms_building_id_number')) return 'That room number is already there.'
   if (message.includes('custom_routes_from_point_id_to_point_id')) return 'There is already a route between these two.'
   if (message.includes('rooms_code_id_fkey')) return 'Rooms still use this code. Give them another one first.'
+  if (code === NO_TABLE && message.includes('parties')) return 'The database does not know of parties yet. Run supabase/parties.sql in the Supabase SQL editor.'
+  if (message.includes('parties_building_id_key')) return 'There is a party at this building already. Reload the page to see it.'
   if (code === 'PGRST202' || message.includes('needs a position')) return 'The database does not know this yet. Run supabase/buildings.sql in the Supabase SQL editor.'
   if (code === '42501' || message.includes('may not change it')) return 'Your account may not change this.'
   if (/fetch|network|load failed/i.test(message)) return 'The database cannot be reached. Check your connection and try again.'
@@ -37,8 +43,14 @@ async function readAll<T>(table: string, order: string[]): Promise<T[]> {
   }
 }
 
+/** None until supabase/parties.sql has been run, as the rest of the dashboard works without it. */
+async function readParties(): Promise<Rows['parties']> {
+  const { data, error } = await database().from('parties').select('*').order('created_at').limit(PAGE)
+  return error?.code === NO_TABLE ? [] : (check({ data, error }) ?? [])
+}
+
 export async function loadCampus(): Promise<Campus> {
-  const [buildings, codes, rooms, activities, sessions, points, routes, stops] = await Promise.all([
+  const [buildings, codes, rooms, activities, sessions, points, routes, stops, parties] = await Promise.all([
     readAll<Rows['buildings'][number]>('buildings', ['id']),
     readAll<Rows['codes'][number]>('building_codes', ['id']),
     readAll<Rows['rooms'][number]>('rooms', ['id']),
@@ -47,8 +59,9 @@ export async function loadCampus(): Promise<Campus> {
     readAll<Rows['points'][number]>('map_points', ['id']),
     readAll<Rows['routes'][number]>('custom_routes', ['id']),
     readAll<Rows['stops'][number]>('custom_route_stops', ['route_id', 'position']),
+    readParties(),
   ])
-  return joined({ buildings, codes, rooms, activities, sessions, points, routes, stops })
+  return joined({ buildings, codes, rooms, activities, sessions, points, routes, stops, parties })
 }
 
 /** Row level security answers a refused delete with no rows, not with an error. */
@@ -178,7 +191,20 @@ export async function saveActivity(activity: { id: string | null; name: string; 
 }
 export const deleteActivity = (id: string) => remove('activities', id)
 
-export type Showable = 'buildings' | 'activities' | 'custom_routes'
+export type PartyDraft = { id: string | null; theme: PartyThemeId; building_id: string | null; spot: RoadSpot | null; is_active: boolean }
+
+/** A party stays where it was made. Only its theme, its length and whether it shows can change. */
+export async function saveParty({ id, theme, building_id, spot, is_active }: PartyDraft): Promise<string> {
+  const table = database().from('parties')
+  const change = { theme, length: spot?.length ?? null, is_active }
+  const place = spot ? { road: spot.road, x: Math.round(spot.at[0] * 100) / 100, y: Math.round(spot.at[1] * 100) / 100 } : { building_id }
+  const saved = check(await (id ? table.update(change).eq('id', id) : table.insert({ ...change, ...place })).select('id'))
+  if (!saved?.length) throw new Error('Your account may not change this, or it is gone.')
+  return saved[0].id as string
+}
+export const deleteParty = (id: string) => remove('parties', id)
+
+export type Showable = 'buildings' | 'activities' | 'custom_routes' | 'parties'
 
 /** Shows one of them to students or hides it, and leaves the rest of it as it is. */
 export async function showToStudents(table: Showable, id: string, is_active: boolean) {

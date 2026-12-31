@@ -21,11 +21,15 @@ To publish on every push instead, connect the repository in the Cloudflare dashb
 
 ## Exploring
 
-Explore, under More in the menu, sets out on the map as a football or a macaw: W, A, S, D or the arrows to move, Shift to go faster, Space to jump or fly up, drag to look around. Tablets and phones get a joystick on the left and the buttons on the right. Help, under More, shows the controls. The camera stays behind, and a building that comes between opens up around the ball or bird.
+Explore, under More in the menu, sets out on the map as a football, a macaw, a boy or a girl: W, A, S, D or the arrows to move, Shift to go faster, Space to jump or fly up, drag to look around. Tablets and phones get a joystick on the left and the buttons on the right. Help, under More, shows the controls. The camera stays behind the ball and the bird. The boy and the girl first face the viewer and go to any side of the picture, S brings them towards the viewer, and a drag takes the camera around them, so they can be seen from the front. It also comes nearer to them. A building that comes between opens up around whoever is exploring. The boy and the girl walk, run and jump, sit down when nothing happens for a while, and in the grass lie down after that.
 
-The character is drawn by `src/scene/Character.tsx` and moved by `src/lib/ballPhysics.ts` and `birdPhysics.ts`.
+The character is drawn by `src/scene/Character.tsx` and moved by `src/lib/ballPhysics.ts` and `birdPhysics.ts`. What the boy and the girl do with their bodies as they are moved is in `src/lib/walker.ts`.
 
 The model stands on a desk in a room at home (`src/lib/room.ts`), lit through its two windows (`src/lib/roomLight.ts`). The windows look out on open country (`src/lib/natureSky.ts`).
+
+On phones and tablets, the top menu makes way while the map is being moved, and comes back once the map is still (`src/lib/mapMotion.ts`). On a phone, the switch between the maps goes with it. Top menu, under More, hides it for good or shows it again.
+
+After a minute without a touch, or as soon as someone goes to another tab or app, the map stands still behind an idle screen, which saves battery. The boy and the girl of photo mode sleep on its card (`src/chibi/asleep.webp`). With the window still in sight beside the other one, it takes three seconds. It carries on by itself when they are back: a move of the mouse, a touch or a key is enough, and presses nothing on the map. Music goes on playing. The times are in `src/lib/idle.ts`.
 
 Full screen, under More, hides the browser around the map. Escape or the same switch brings it back. Browsers on an iPhone do not allow it, so the switch is left out there.
 
@@ -45,16 +49,36 @@ Credits, under More, lists what others made, where it is used and under which li
 
 ## Photo mode
 
-Take a photo, under More in the menu, looks at the scene through a camera. Drag to aim, tap to focus, and press the shutter or Space. What is in the frame is what is in the picture.
+Take a photo, under More in the menu, looks at the scene through a camera. Drag to turn the view, and drag with the right button, with Shift or with two fingers to slide it. The wheel or a pinch closes in on whatever is under the pointer, down to a flower. Tap to focus, and press the shutter or Space. What is in the frame is what is in the picture. Afterwards the map is where it was before.
 
 - **Frame:** seven shapes, zoom, tilt, size of the file and a grid of thirds.
 - **Focus:** no blur, the blur of a lens, a miniature or a sharp spot, and how strong it is. The focus follows the middle of the frame until a spot is tapped.
 - **Look:** nine filters, and day or night.
 - **Adjust:** exposure, contrast, saturation, warmth, glow, dark corners and grain.
+- **Chibi:** a boy and a girl to put on the map, in 3D or as a drawing. In 3D they stand, walk, run, dance, cheer, sit or lie, either moving or held still at any moment, and can be turned around. *Style* sets hair, face and colours, and glasses or a bow, or leaves all of it to chance. The drawings come in twelve poses each. Drag a pose onto the map, or pick one and tap where it should stand. Esc puts a picked one away, and *Add* picks another like the chosen one. They are as tall as people are beside the doors and cars, and the camera goes up to a new one that is far away. On the 2D map, where nothing has a height, they are as large as suits the picture. *Close-up* goes back, or up to another one. Drag a chibi, or tap where it should stand, and change its pose and size. *Add 10* puts a group of both around it, each with a look and a pose of their own, up to 150 chibis in all. They are only seen in photo mode, and stay where they are until the page is closed.
+- **Sticker:** twenty drawn stickers, and words of your own, to lay flat on the picture. Drag one, turn and size it by its corner, with two fingers or with the wheel. The arrow keys move the chosen one, and Delete takes it off.
 
 There is a timer beside the shutter. The picture can get a white border or a card with a caption, and is then downloaded, shared or copied.
 
-What can be set is in `src/lib/photo.ts`. `src/scene/PhotoLens.tsx` handles the focus and the camera, and `CinemaPipeline.take` draws the picture again at full size, off the screen. Borders and captions are in `src/lib/picture.ts`.
+What can be set is in `src/lib/photo.ts`. `src/scene/PhotoCamera.tsx` moves the camera, which `CameraRig` lends it for as long as photo mode is open. `src/scene/PhotoLens.tsx` handles the focus, the zoom of the lens and the tilt, and `CinemaPipeline.take` draws the picture again at full size, off the screen. Borders and captions are in `src/lib/picture.ts`.
+
+The chibis stand in the scene (`src/scene/Chibis.tsx`), the drawings as cutouts and the others as models (`src/scene/ChibiSolids.tsx`), so buildings hide them, and the blur and filters work on them. The drawings take on the light they stand in, from the sun, the shade of a tree or a street lamp at night. The ones in 3D are only a little darker in the shade and at night. All cast a shadow of their own. `CHIBI_HEIGHT` in `src/lib/chibis.ts` is how tall they are. Which ones there are is in `src/lib/chibis.ts`. The small pictures of the ones in 3D are drawn on the spot by `src/lib/portraitPainter.ts`. The drawings, in `src/chibi/`, were made with ChatGPT: `docs/chibi-prompts.md` has the prompts, and says how to add more.
+
+The stickers are drawn in `src/lib/stickerArt.ts`, which gives each its white edge. `src/lib/stickers.ts` keeps where they are, in shares of the frame, and puts them on the picture once the scene has drawn it.
+
+## The boy and the girl in 3D
+
+The same two models are at the parties, in Explore and in photo mode. `src/chibi/boy.bin` and `girl.bin` hold them: three hairstyles, four faces, eight moves and three levels of detail each. `src/lib/chibiLooks.ts` lists what they can look like and do, `WARDROBE` in `src/lib/chibiModel.ts` has the colours, and `src/lib/chibiTroupe.ts` draws any number of them, with one draw call for each hairstyle and level of detail, and one more for the ink line around those that are near.
+
+They look the same on the map as on the page that shows them by themselves. `src/lib/chibiMaterial.ts` lights them with the soft lamps of that page, which go around with the camera, and not with the sun of the map. `src/lib/film.ts` has the colours that the map is graded with, and also works out which light comes through them as a given colour. So the grade changes the map and leaves the boy and the girl as they are.
+
+They are made by scripts in Blender. `blender/chibi.py` shapes them, and `blender/chibi_rig.py` gives them bones, moves and lighter levels of detail, and writes the two files. After a change to either, run for each of them:
+
+```bash
+/Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup -P blender/chibi_rig.py -- boy
+```
+
+`blender/prototype/index.html` shows them by themselves, with every move and hairstyle. It has to be opened through a local server.
 
 ## The 2D map
 
@@ -77,17 +101,21 @@ With reduced motion the times are 0, so anything timed by them is there at once.
 | `src/data/` | The map itself, in reference-map pixels (north up). The reference map is 2000 x 1509. The model carries on east to x = 2980 and north to y = -320, set in `src/lib/space.ts`. `buildings.ts` and `roads.ts` are traced from the street map, and from OpenStreetMap beyond its edges. Campus buildings are then drawn over with right angles only (`square` in `src/lib/outlines.ts`), except the eight-sided arena (`ARENA_OUTLINE` in `campus.ts`) and the chapel with its four arms (`fourArms`). `campus.ts` holds what the university's own maps add: building names and codes, roof colours, ponds, running track, courts, car parks, the flagpole. |
 | `src/lib/` | Geometry builders, the clay material, lens maths, the film pipeline, camera shots, route finding (`routes.ts`), roofs (`roofGeometry.ts`), the buildings with a model of their own (`photoModels.ts`), theme. |
 | `src/scene/` | React Three Fiber components that make up the set. |
-| `src/components/` | HTML interface: labels over buildings, building sidebar, directions, the menu, loading screen. Colours are tokens in `src/index.css`, with a dark set beside the light one. Icons are [Tabler Icons](https://tabler.io/icons) (MIT). |
+| `src/components/` | HTML interface: labels over buildings, building sidebar, directions, the menu, loading screen. Colours are tokens in `src/index.css`, with a dark set beside the light one. The accent is `--accent`, `#097aba` by day and a lighter tint by night, and the typeface is Zen Maru Gothic (`--lettering` for titles, `--writing` for the rest), with Anuphan for Thai. The loading screen is an anime map with colours of its own, in `StageLoading.css`. Icons are [Tabler Icons](https://tabler.io/icons) (MIT). |
 | `.claude/skills/threejs-*` | three.js skills from [cloudai-x/threejs-skills](https://github.com/cloudai-x/threejs-skills) (MIT). |
 
 ## Dashboard
 
-Admins change buildings, special routes and activities at `/dashboard`. The student map reads them from the database (`src/lib/campusData.ts`) without a sign-in, when it is opened and when somebody comes back to its tab. If the database cannot be reached it shows the last copy that browser read, or else the data in `src/data`. The 3D shapes come from the code. A building added in the dashboard gets a small one with its door to the nearest road (`src/lib/addedPlots.ts` places it, `src/lib/addedHouse.ts` builds it). `docs/plan.md` has the whole plan.
+Admins change buildings, special routes, activities and parties at `/dashboard`. The student map reads them from the database (`src/lib/campusData.ts`) without a sign-in, when it is opened and when somebody comes back to its tab. If the database cannot be reached it shows the last copy that browser read, or else the data in `src/data`. The 3D shapes come from the code. A building added in the dashboard gets a small one with its door to the nearest road (`src/lib/addedPlots.ts` places it, `src/lib/addedHouse.ts` builds it). `docs/plan.md` has the whole plan.
+
+In the **Party** tab, press any road, footpath or building, and choose a party for it: birthday, concert, Yi Peng, Christmas, food fair or graduation. The picture in the panel shows it in 3D before it is saved. A road can have a short stretch, a longer one or all of it, and cars turn round before it. Whoever is out exploring can go in at both ends and through the middle: the barriers leave the road open, and the stage, the cake or the like stands beside it. To add a kind of party, start at `src/data/parties.ts`, which lists them. `src/lib/partyKit.ts` builds the pieces, and `src/lib/partyPlan.ts` sets them out around a building or along a road, the same way every time. All parties on the map share these pieces, so each kind of piece is one draw call.
+
+Boys and girls come to each party, with hair, faces and colours by chance: they walk around, dance, cheer, buy something at the stalls or rest in the grass. `MOODS` in `src/lib/partyPeople.ts` says how many do what at which party. They step aside for whoever comes through in Explore (`src/lib/makeWay.ts`).
 
 To set it up on a Supabase project:
 
 1. Put the project's address and publishable key in `.env`, as `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY`. Never the secret key.
-2. In the SQL editor of an empty project, run `supabase/schema.sql`, `supabase/buildings.sql` and `supabase/seed.sql`, in that order. Then run `supabase/hearts.sql` and `supabase/admins.sql`. These two and `buildings.sql` can be run again, and have to be when they change. `npm run seed` writes `seed.sql` anew from `src/data`. With the Supabase CLI signed in, `supabase db query --remote=<project ref> -f <file>` does the same.
+2. In the SQL editor of an empty project, run `supabase/schema.sql`, `supabase/buildings.sql` and `supabase/seed.sql`, in that order. Then run `supabase/hearts.sql`, `supabase/admins.sql` and `supabase/parties.sql`. These three and `buildings.sql` can be run again, and have to be when they change. `npm run seed` writes `seed.sql` anew from `src/data`. With the Supabase CLI signed in, `supabase db query --remote=<project ref> -f <file>` does the same.
 3. Under Authentication, add the admin as a user with a password, and turn off sign-ups for new users.
 4. Put them on the list, in the SQL editor: `insert into public.admins (user_id, email) select id, email from auth.users where email = 'admin@example.com';` To turn one off later, set `status` to `disabled` in the `admins` table in Supabase's Table Editor. They are signed out within seconds, and cannot sign in until it is `active` again.
 
@@ -115,6 +143,7 @@ To set it up on a Supabase project:
 - **Road curves:** `src/lib/smoothRoads.ts` rounds the bends of the traced roads and lanes, and moves the ends of roads that stop on another one along with its curve. `MAX_OFF` is how far a curve may leave its corner.
 - **Road corners:** `src/lib/junctions.ts` works out one outline for all the roads together, which the kerbs follow in 3D. `CORNER` sets how wide the corners between roads are.
 - **Bridges:** `src/lib/bridges.ts` puts a bridge wherever a road or footpath in `roads.ts` crosses water: stone under roads, wood under footpaths.
+- **Water:** `src/lib/waterGlsl.ts` paints it: colours, the net of light, the banks and the fish. The ground is flat, and the shader makes the water look sunk; `WATER_DROP` sets how deep. What stands in it needs the `sunk` clay material from the lawn's height down, as the piles in `src/scene/Bridges.tsx` have.
 - **Change the chapel:** it has a model of its own, `src/lib/chapel.ts`, made after photographs. `CHAPEL` in `src/data/campus.ts` sets where it stands, how big it is and where its entrance points.
 - **Move the Thai flag:** `FLAGPOLE` in `src/data/campus.ts`. The pole and flag are in `src/lib/flagpole.ts`, and `WIND` in `src/scene/Flagpole.tsx` is where the flag blows.
 - **Change a building that is modelled after photographs:** besides the chapel these are Saithantham Arena (`src/lib/arena.ts`), the EC Building (`ec.ts`), Panyajarn (`panyajarn.ts`), Nehemiah (`nehemiah.ts`), Pantasanya, Benjaban and Trinity (`halls.ts`), the Faculty of Law (`law.ts`), the library (`library.ts`), Graduate and International Studies (`graduate.ts`), the Office of the President (`president.ts`), Student Development (`students.ts`), Pragasoke (`pragasoke.ts`), Gittikoon (`gittikoon.ts`), Chaloem Prakiat and Chumpon (`balconyBlocks.ts`), Pete Cafe (`peteCafe.ts`), the canteen (`canteen.ts`) and V Residence (`vResidence.ts`). Their walls and doors are `PLOTS` in `src/data/campus.ts`. `facade.ts` holds the parts they share, and `whiteWalls.ts` the walls that the library and Graduate have in common. Only the sides in the photographs are certain. The other sides and the shapes of the roofs are guesses. `clear` in a plot keeps plants off the paving before it. Each file lists its lettering, which `src/scene/BuildingSigns.tsx` writes.

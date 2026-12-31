@@ -5,7 +5,7 @@
  */
 .code-group {
   display: flex;
-  font-family: 'Mitr', 'Anuphan Variable', sans-serif;
+  font-family: var(--lettering);
   font-variant-numeric: slashed-zero;
   line-height: 1;
   white-space: nowrap;

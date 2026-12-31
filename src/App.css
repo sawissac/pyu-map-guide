@@ -17,7 +17,7 @@
   overflow: hidden;
   background: var(--page);
   color: var(--ink);
-  font-family: 'Anuphan Variable', system-ui, sans-serif;
+  font-family: var(--writing);
 }
 
 .app__stage {
@@ -105,6 +105,28 @@
 .app__readings,
 .app__music--alone {
   grid-column: 1 / -1;
+}
+
+.app__title,
+.app__music,
+.app__weather {
+  transition:
+    opacity var(--quick),
+    translate var(--steady) var(--settle),
+    visibility 0s;
+}
+
+/* Out of the way while the map moves. The readings stay, as they are about just that. */
+.app__heading--tucked .app__title,
+.app__heading--tucked .app__music,
+.app__heading--tucked .app__weather {
+  opacity: 0;
+  visibility: hidden;
+  translate: 0 -1.5rem;
+  transition:
+    opacity var(--quick),
+    translate var(--steady) var(--settle),
+    visibility 0s var(--quick);
 }
 
 .app__markers {
@@ -239,7 +261,7 @@
 }
 
 .app__campus:focus-visible {
-  outline: 2px solid var(--amber);
+  outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
 
@@ -321,6 +343,21 @@
     right: var(--edge);
     bottom: auto;
     left: auto;
+    transition:
+      opacity var(--quick),
+      translate var(--steady) var(--settle),
+      visibility 0s;
+  }
+
+  /* Part of the top menu here, so it goes with the title. */
+  .app__views--tucked {
+    opacity: 0;
+    visibility: hidden;
+    translate: 0 -1.5rem;
+    transition:
+      opacity var(--quick),
+      translate var(--steady) var(--settle),
+      visibility 0s var(--quick);
   }
 
   .app__views--roaming {

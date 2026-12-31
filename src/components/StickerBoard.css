@@ -1,0 +1,93 @@
+.sticker-board {
+  position: absolute;
+  inset: 0;
+  container-type: size;
+}
+
+/* Cut off at the edge, as the picture is. */
+.sticker-board__sheet {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+.sticker-board__sticker,
+.sticker-board__hold {
+  position: absolute;
+  top: calc(var(--y) * 100%);
+  left: calc(var(--x) * 100%);
+  box-sizing: border-box;
+  width: calc(var(--size) * min(1, var(--shape)) * 100cqmin);
+  height: calc(var(--size) * min(1, 1 / var(--shape)) * 100cqmin);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  translate: -50% -50%;
+  rotate: var(--turn);
+}
+
+.sticker-board--open .sticker-board__sticker {
+  cursor: grab;
+  pointer-events: auto;
+  touch-action: none;
+}
+
+.sticker-board__sticker:active {
+  cursor: grabbing;
+}
+
+/* The mark round the chosen one shows it. */
+.sticker-board__sticker:focus-visible {
+  outline: none;
+}
+
+.sticker-board__art {
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  user-select: none;
+  animation: sticker-board-stick var(--steady) var(--spring);
+}
+
+@keyframes sticker-board-stick {
+  from {
+    opacity: 0;
+    scale: 1.4;
+  }
+}
+
+/* Not in the picture. It lies over the edge of the frame, so that the handle is there even for a sticker half outside. */
+.sticker-board__hold {
+  border: 1.5px dashed #ffffff;
+  border-radius: 0.5rem;
+  filter: drop-shadow(0 0 2px rgb(0 0 0 / 0.55));
+}
+
+.sticker-board__handle {
+  position: absolute;
+  right: -1rem;
+  bottom: -1rem;
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 50%;
+  background: #ffffff;
+  color: #143447;
+  cursor: nwse-resize;
+  pointer-events: auto;
+  touch-action: none;
+}
+
+.sticker-board__icon {
+  width: 1.125rem;
+  height: 1.125rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sticker-board__art {
+    animation: none;
+  }
+}

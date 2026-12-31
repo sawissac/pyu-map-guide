@@ -1,0 +1,26 @@
+/* A point, moved to where the pointer is. */
+.chibi-ghost {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 10;
+  width: 0;
+  height: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.chibi-ghost__picture {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: auto;
+  max-width: none;
+  height: 6rem;
+  translate: -50% 0;
+  filter: drop-shadow(0 3px 5px rgb(0 0 0 / 0.35));
+}
+
+.chibi-ghost__picture--flipped {
+  scale: -1 1;
+}

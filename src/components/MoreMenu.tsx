@@ -1,4 +1,4 @@
-import { IconBallFootball, IconCamera, IconCopyright, IconHelp, IconMaximize, IconMoon, IconStackFront, IconTag, type TablerIcon } from '@tabler/icons-react'
+import { IconBallFootball, IconCamera, IconCopyright, IconHelp, IconLayoutNavbar, IconMaximize, IconMoon, IconStackFront, IconTag, type TablerIcon } from '@tabler/icons-react'
 import { CAN_FILL_SCREEN, setFullScreen, useFullScreen } from '../lib/fullScreen'
 import type { DragMode } from '../lib/shots'
 import { setSeason, useSeason, type Season } from '../lib/weather'
@@ -30,6 +30,9 @@ type MoreMenuProps = {
   onCredits: () => void
   showCodes: boolean
   onShowCodes: (show: boolean) => void
+  /** Whether the title, the music and the temperature show. Null where they always do. */
+  topMenu: boolean | null
+  onTopMenu: (show: boolean) => void
   dark: boolean
   onDark: (dark: boolean) => void
   dragMode: DragMode
@@ -49,6 +52,8 @@ export function MoreMenu({
   onCredits,
   showCodes,
   onShowCodes,
+  topMenu,
+  onTopMenu,
   dark,
   onDark,
   dragMode,
@@ -83,12 +88,13 @@ export function MoreMenu({
   return (
     <div className="more-menu">
       <div className="more-menu__group more-menu__group--tiles">
-        {!roaming && action('Explore as a ball or bird', IconBallFootball, 'app-character-button', onExplore, true)}
+        {!roaming && action('Explore as a person, ball or bird', IconBallFootball, 'app-character-button', onExplore, true)}
         {!roaming && !flat && action('Look from above', IconStackFront, 'shot-picker-above-button', onAbove)}
         {action('Take a photo', IconCamera, 'app-photo-button', onPhoto, roaming || flat)}
       </div>
       <div className="more-menu__group">
         {!roaming && setting('Building codes', IconTag, 'map-labels-codes-button', showCodes, onShowCodes)}
+        {topMenu !== null && setting('Top menu', IconLayoutNavbar, 'more-menu-top-menu-button', topMenu, onTopMenu)}
         {setting('Dark mode', IconMoon, 'app-theme-button', dark, onDark)}
         {CAN_FILL_SCREEN && setting('Full screen', IconMaximize, 'more-menu-full-screen-button', fullScreen, setFullScreen)}
       </div>

@@ -5,8 +5,31 @@ import { PillGroup } from './PillGroup'
 import { sinkAway } from '../lib/motion'
 import './RoamHelp.css'
 
+type Help = { keys: [string[], string][]; touch: [string, string][] }
+
+/** On foot it is the same for everybody. */
+const FOOT_HELP: Help = {
+  keys: [
+    [['W', '↑'], 'Run forward'],
+    [['S', '↓'], 'Run towards you'],
+    [['A', 'D', '←', '→'], 'Run to a side'],
+    [['Shift'], 'Hold to go faster'],
+    [['Space'], 'Jump'],
+    [['Drag', 'Two fingers'], 'Look at them from any side'],
+    [['Wheel', 'Pinch'], 'Nearer or further'],
+    [['Esc'], 'Leave'],
+  ],
+  touch: [
+    ['Joystick', 'Walk and run any way'],
+    ['Arrow button', 'Jump'],
+    ['Bolt button', 'Hold to go faster'],
+    ['Drag', 'Look at them from any side'],
+    ['Pinch', 'Nearer or further'],
+  ],
+}
+
 /** What does what, by keyboard and by touch: the thing to press, and what it does. */
-const HELP: Record<Rider, { keys: [string[], string][]; touch: [string, string][] }> = {
+const HELP: Record<Rider, Help> = {
   ball: {
     keys: [
       [['W', '↑'], 'Roll forward'],
@@ -44,10 +67,12 @@ const HELP: Record<Rider, { keys: [string[], string][]; touch: [string, string][
       ['Pinch', 'Nearer or further'],
     ],
   },
+  boy: FOOT_HELP,
+  girl: FOOT_HELP,
 }
 
 /** The same for the map, before anyone sets out. */
-const MAP_HELP: (typeof HELP)[Rider] = {
+const MAP_HELP: Help = {
   keys: [
     [['Drag'], 'Move or turn the map, as picked under More'],
     [['Right drag'], 'The other of the two'],
@@ -61,12 +86,12 @@ const MAP_HELP: (typeof HELP)[Rider] = {
     ['Drag', 'Move or turn the map, as picked under More'],
     ['Two fingers', 'Nearer, further and turn'],
     ['Tap', 'Look closer at a building'],
-    ['More', 'Explore as a ball or bird, settings'],
+    ['More', 'Explore as a person, ball or bird, settings'],
   ],
 }
 
 /** The flat map stays north up, so nothing turns it. */
-const FLAT_HELP: (typeof HELP)[Rider] = {
+const FLAT_HELP: Help = {
   keys: [
     [['Drag'], 'Move the map'],
     [['Two fingers'], 'Move the map, on a trackpad'],
@@ -78,7 +103,7 @@ const FLAT_HELP: (typeof HELP)[Rider] = {
     ['Drag', 'Move the map'],
     ['Pinch', 'Nearer or further'],
     ['Tap', 'Look closer at a building'],
-    ['More', 'Explore as a ball or bird, settings'],
+    ['More', 'Explore as a person, ball or bird, settings'],
   ],
 }
 

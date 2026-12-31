@@ -3,7 +3,7 @@ import { useMemo, useState, type Ref, type RefObject } from 'react'
 import * as THREE from 'three'
 import { LANDMARKS } from '../data/campus'
 import type { MapPoint } from '../data/types'
-import type { Rider } from '../lib/character'
+import { onFoot, type Rider } from '../lib/character'
 import { Culler } from '../lib/culling'
 import { markerAnchors } from '../lib/markerLayout'
 import type { MarkerNodes } from '../lib/markerNodes'
@@ -28,6 +28,7 @@ import { ConstructionSites } from './ConstructionSites'
 import { Cars } from './Cars'
 import { CinemaRenderer } from './CinemaRenderer'
 import { Scenery } from './Scenery'
+import { Chibis } from './Chibis'
 import { Clouds } from './Clouds'
 import { Culling } from './Culling'
 import { Desk } from './Desk'
@@ -47,8 +48,10 @@ import { MarkerProjector } from './MarkerProjector'
 import { Meadow } from './Meadow'
 import { PaperMap } from './PaperMap'
 import { ParkedCars } from './ParkedCars'
+import { Parties } from './Parties'
 import { PathPressArea } from './PathPressArea'
 import { Rain } from './Rain'
+import { PhotoCamera } from './PhotoCamera'
 import { PhotoLens, type PhotoProps } from './PhotoLens'
 import { Readiness } from './Readiness'
 import { RouteLine, RouteWarmUp } from './RouteLine'
@@ -214,6 +217,7 @@ export default function CampusStage({
         <AddedBuildings roaming={roaming} />
         <BuildingSigns />
         <ConstructionSites />
+        <Parties culler={culler} still={still} />
         <Trees culler={culler} />
         <Garden culler={culler} />
         <Fences culler={culler} />
@@ -227,6 +231,8 @@ export default function CampusStage({
       </Scenery>
       <Character rider={rider} roaming={roaming} view={view} />
       <AnimationClock view={view} still={still} />
+      {photo && <Chibis view={view} still={still} />}
+      {photo && <PhotoCamera view={view} flat={shotId === 'flat' && !roaming} still={still} />}
       <PhotoLens ref={photographer} view={view} photo={photo} still={still} />
       <CameraRig
         ref={camera}
@@ -238,6 +244,8 @@ export default function CampusStage({
         take={take}
         still={still}
         roaming={roaming}
+        walking={onFoot(rider)}
+        lent={photo !== null}
         revealed={revealed}
         onReframe={onReframe}
       />

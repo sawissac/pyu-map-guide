@@ -4,7 +4,7 @@ import type { CampusMapProps } from '../components/CampusMap'
 import type { Campus } from './campus'
 import type { Phase, Removal } from './useRemoval'
 
-export type TabId = 'buildings' | 'custom' | 'routes' | 'activity'
+export type TabId = 'buildings' | 'custom' | 'routes' | 'activity' | 'party'
 
 /** What the page lends each tab. */
 export type Tools = {

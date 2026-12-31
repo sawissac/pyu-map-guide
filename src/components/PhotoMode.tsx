@@ -2,14 +2,17 @@ import {
   IconAdjustmentsHorizontal,
   IconCrop,
   IconFocus2,
+  IconMoodKid,
   IconPalette,
   IconRestore,
+  IconSticker,
   IconStopwatch,
   IconX,
   type TablerIcon,
 } from '@tabler/icons-react'
 import { useEffect, useEffectEvent, useRef, useState, type CSSProperties, type Dispatch, type SetStateAction } from 'react'
 import { character } from '../lib/character'
+import { chibiStage, getCast, pickChibi, useChibiStep } from '../lib/chibis'
 import {
   LONG_SIDE,
   LOOKS,
@@ -22,19 +25,25 @@ import {
   type PhotoSize,
   type Timer,
 } from '../lib/photo'
+import { stampStickers } from '../lib/stickers'
+import { ChibiPicker } from './ChibiPicker'
 import { PhotoChips } from './PhotoChips'
 import { PhotoReview } from './PhotoReview'
 import { PhotoSlider } from './PhotoSlider'
+import { StickerBoard } from './StickerBoard'
+import { StickerPicker } from './StickerPicker'
 import { ToolButton } from './ToolButton'
 import './PhotoMode.css'
 
-type Tab = 'frame' | 'focus' | 'look' | 'adjust'
+type Tab = 'frame' | 'focus' | 'look' | 'adjust' | 'chibi' | 'sticker'
 
 const TABS: { id: Tab; label: string; icon: TablerIcon }[] = [
   { id: 'frame', label: 'Frame', icon: IconCrop },
   { id: 'focus', label: 'Focus', icon: IconFocus2 },
   { id: 'look', label: 'Look', icon: IconPalette },
   { id: 'adjust', label: 'Adjust', icon: IconAdjustmentsHorizontal },
+  { id: 'chibi', label: 'Chibi', icon: IconMoodKid },
+  { id: 'sticker', label: 'Sticker', icon: IconSticker },
 ]
 
 const BLURS: { id: BlurMode; label: string; what: string }[] = [
@@ -53,6 +62,18 @@ const signed = (value: number, digits: number) => {
 }
 const percent = (value: number) => `${Math.round(value * 100)}`
 const stops = (blur: number) => `f/${stopOf(blur).toFixed(1)}`
+
+/** What to do next with chibis, over the scene. */
+const CHIBI_HINTS = {
+  none: 'Drag a pose here, or pick one and tap',
+  picked: 'Tap where it should stand',
+  chosen: 'Drag a chibi, or tap to move it',
+}
+
+/** Lends the scene the mark round the chosen chibi. */
+const holdMark = (node: HTMLDivElement | null) => {
+  chibiStage.mark = node
+}
 
 type PhotoModeProps = {
   settings: PhotoSettings
@@ -74,6 +95,7 @@ type PhotoModeProps = {
  */
 export function PhotoMode({ settings, onSettings, locked, onUnlock, nodes, onTake, onProblem, dark, onDark, onClose }: PhotoModeProps) {
   const [tab, setTab] = useState<Tab>('frame')
+  const chibiStep = useChibiStep()
   /** Seconds left on the timer, while it runs. */
   const [left, setLeft] = useState<number | null>(null)
   const [busy, setBusy] = useState(false)
@@ -100,6 +122,8 @@ export function PhotoMode({ settings, onSettings, locked, onUnlock, nodes, onTak
     setLeft(null)
     setBusy(true)
     const result = await onTake(settings.size)
+    // A picture without them is better than none.
+    if (result) await stampStickers(result).catch(() => onProblem('Could not put the stickers on the picture.'))
     setBusy(false)
     if (!result) return onProblem('Could not take the picture. Try a smaller size, under Frame.')
     setTaken((n) => n + 1)
@@ -126,6 +150,7 @@ export function PhotoMode({ settings, onSettings, locked, onUnlock, nodes, onTak
       // Not heard by exploring, which it would end too.
       event.stopPropagation()
       if (left !== null) setLeft(null)
+      else if (getCast().picked) pickChibi(null)
       else onClose()
     }
     if (event.code === 'Space') {
@@ -161,10 +186,17 @@ export function PhotoMode({ settings, onSettings, locked, onUnlock, nodes, onTak
           style={{ '--ratio': ratio ?? 1 } as CSSProperties}
           data-testid="photo-mode-frame-content"
         >
+          <StickerBoard open={tab === 'sticker'} />
           {settings.grid && <div className="photo-mode__grid" />}
-          <p key={locked ? 'locked' : 'free'} className={locked ? 'photo-mode__hint photo-mode__hint--known' : 'photo-mode__hint'}>
-            Drag to aim, tap to focus
-          </p>
+          {tab === 'chibi' ? (
+            <p key={`chibi-${chibiStep}`} className={chibiStep === 'picked' ? 'photo-mode__hint photo-mode__hint--waiting' : 'photo-mode__hint'}>
+              {CHIBI_HINTS[chibiStep]}
+            </p>
+          ) : (
+            <p key={locked ? 'locked' : 'free'} className={locked ? 'photo-mode__hint photo-mode__hint--known' : 'photo-mode__hint'}>
+              Drag to aim, zoom in on anything, tap to focus
+            </p>
+          )}
           {left !== null && (
             <span key={left} className="photo-mode__countdown" role="timer" aria-live="assertive" data-testid="photo-mode-countdown-message">
               {left}
@@ -177,8 +209,9 @@ export function PhotoMode({ settings, onSettings, locked, onUnlock, nodes, onTak
         </div>
       </div>
       <div ref={nodes.focus} className="photo-mode__focus" aria-hidden="true">
-        <span key={locked ? 'locked' : 'free'} className={locked ? 'photo-mode__mark photo-mode__mark--locked' : 'photo-mode__mark'} />
+        {tab !== 'chibi' && tab !== 'sticker' && <span key={locked ? 'locked' : 'free'} className={locked ? 'photo-mode__mark photo-mode__mark--locked' : 'photo-mode__mark'} />}
       </div>
+      {tab === 'chibi' && <div ref={holdMark} className="photo-mode__chosen" aria-hidden="true" />}
 
       <div className="photo-mode__leave">
         <ToolButton label="Leave photo mode" icon={IconX} tipSide="right" data-testid="photo-mode-close-button" onClick={onClose} />
@@ -315,6 +348,8 @@ export function PhotoMode({ settings, onSettings, locked, onUnlock, nodes, onTak
               <PhotoSlider label="Grain" value={settings.grain} min={0} max={1} text={percent(settings.grain)} data-testid="photo-mode-grain-input" onValue={(value) => set('grain', value)} />
             </>
           )}
+          {tab === 'chibi' && <ChibiPicker />}
+          {tab === 'sticker' && <StickerPicker />}
         </div>
 
         <div className="photo-mode__tabs" role="tablist" aria-label="Photo settings">

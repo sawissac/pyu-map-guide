@@ -4,7 +4,7 @@
   overflow: hidden;
   background: var(--page);
   color: var(--ink);
-  font-family: 'Anuphan Variable', sans-serif;
+  font-family: var(--writing);
 }
 
 /* Settles slowly, like a camera coming to rest. */

@@ -9,6 +9,8 @@ export type PhotoView = {
   settings: PhotoSettings
   /** The point in focus. */
   focus: THREE.Vector3
+  /** Moves the focus to a spot and leaves it there. */
+  focusOn: (spot: THREE.Vector3) => void
   /** What will be in the picture, in CSS pixels from the top left of the canvas. */
   frame: { x: number; y: number; width: number; height: number }
   /** Where in the canvas to focus next, in the same pixels. Answered once a frame is drawn. */

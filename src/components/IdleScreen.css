@@ -1,0 +1,95 @@
+/* The map stays in sight behind it, standing still. */
+.idle-screen {
+  /* What a browser gives a popover. */
+  inset: 0;
+  width: auto;
+  height: auto;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 1.5rem;
+  border: 0;
+  overflow: hidden;
+
+  box-sizing: border-box;
+  place-items: center;
+  background: color-mix(in srgb, var(--page) 62%, transparent);
+  color: var(--ink);
+  font-family: var(--writing);
+  -webkit-backdrop-filter: blur(0.375rem);
+  backdrop-filter: blur(0.375rem);
+  opacity: 0;
+  /* On its way out it is in nobody's way. */
+  pointer-events: none;
+  transition:
+    opacity var(--steady) ease-out,
+    display var(--steady) allow-discrete,
+    overlay var(--steady) allow-discrete;
+}
+
+.idle-screen:popover-open {
+  display: grid;
+  opacity: 1;
+  pointer-events: auto;
+
+  @starting-style {
+    opacity: 0;
+  }
+}
+
+.idle-screen__nap {
+  display: grid;
+  justify-items: center;
+}
+
+/* They lean on the card, so they are narrower than the straight part of its top edge. */
+.idle-screen__sleepers {
+  position: relative;
+  display: block;
+  width: 15rem;
+  height: auto;
+  margin-bottom: -0.125rem;
+}
+
+.idle-screen__card {
+  display: grid;
+  justify-items: center;
+  box-sizing: border-box;
+  min-width: min(19rem, 100vw - 3rem);
+  max-width: 22rem;
+  padding: 1.5rem 2rem 1.625rem;
+  border-radius: 1.75rem;
+  background: var(--paper);
+  text-align: center;
+  box-shadow: var(--raise);
+}
+
+.idle-screen__sign {
+  width: 2.25rem;
+  height: 2.25rem;
+  color: var(--accent);
+}
+
+.idle-screen__title {
+  margin: 0.625rem 0 0;
+  font-family: var(--lettering);
+  font-size: 1.25rem;
+  font-weight: 700;
+  line-height: 1.35;
+  text-wrap: balance;
+}
+
+.idle-screen__text {
+  margin: 0.25rem 0 0;
+  color: var(--ink-soft);
+  font-size: 0.9375rem;
+  font-weight: 500;
+  line-height: 1.5;
+}
+
+/* A phone on its side. */
+@media (max-height: 22rem) {
+  .idle-screen__sleepers {
+    width: 10rem;
+  }
+}

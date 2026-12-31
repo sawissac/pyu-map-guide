@@ -13,7 +13,7 @@ One line per id: `<testid>` — Component / element.
 - `photo-mode-frame-content` — PhotoMode / what will be in the picture
 - `photo-mode-countdown-message` — PhotoMode / seconds left on the timer
 - `photo-mode-close-button` — PhotoMode / leaves photo mode
-- `photo-mode-<frame|focus|look|adjust>-tab-trigger` — PhotoMode / opens a group of settings
+- `photo-mode-<frame|focus|look|adjust|chibi|sticker>-tab-trigger` — PhotoMode / opens a group of settings
 - `photo-mode-ratio-<full|1-1|4-5|2-3|9-16|3-2|16-9>-button` — PhotoMode / shape of the picture
 - `photo-mode-size-<small|medium|large>-button` — PhotoMode / size of the file
 - `photo-mode-grid-<on|off>-button` — PhotoMode / grid of thirds
@@ -23,6 +23,31 @@ One line per id: `<testid>` — Component / element.
 - `photo-mode-<zoom|tilt|blur|spot|exposure|contrast|saturation|warmth|glow|vignette|grain>-input` — PhotoMode / sliders
 - `photo-mode-autofocus-button` — PhotoMode / focuses on the middle again
 - `photo-mode-timer-button`, `photo-mode-shutter-button`, `photo-mode-reset-button` — PhotoMode
+
+## ChibiPicker
+- `chibi-picker-hint-message` — ChibiPicker / what to do next
+- `chibi-picker-who-<boy|girl>-button` — ChibiPicker / who comes next, or who the chosen one is
+- `chibi-picker-kind-<solid|drawing>-button` — ChibiPicker / in 3D or as a drawing
+- `chibi-picker-view-<pose|style>-button` — ChibiPicker / what one in 3D does, or what it looks like
+- `chibi-picker-pose-list` — ChibiPicker / the poses
+- `chibi-picker-move-<idle|walk|run|dance|cheer|sit|lie|tummy>-button` — ChibiPicker / the same as a pose, for one in 3D
+- `chibi-picker-pose-<id>-button` — ChibiPicker / picks a pose for the next tap on the map, or changes the chosen one's; dragged onto the map it adds a chibi
+- `chibi-picker-size-input` — ChibiPicker / size of the chosen one
+- `chibi-picker-turn-input` — ChibiPicker / which way the chosen one in 3D faces
+- `chibi-picker-motion-<moving|held>-button` — ChibiPicker / whether the chosen one in 3D moves
+- `chibi-picker-moment-input` — ChibiPicker / where in its move it is held still
+- `chibi-picker-face-camera-button` — ChibiPicker / turns the chosen one in 3D to the camera
+- `chibi-picker-close-up-button` — ChibiPicker / takes the camera up to the chosen one, and back
+- `chibi-picker-add-button`, `chibi-picker-flip-button`, `chibi-picker-remove-button` — ChibiPicker
+- `chibi-picker-add-group-button` — ChibiPicker / adds ten around the chosen one
+- `chibi-picker-remove-all-button` — ChibiPicker / takes every chibi off the map
+
+## ChibiVariants
+- `chibi-variants-hair-<0|1|2>-button` — ChibiVariants / hairstyle
+- `chibi-variants-face-<smile|laugh|sleepy|surprised>-button` — ChibiVariants / face
+- `chibi-variants-colors-<n>-button` — ChibiVariants / set of colours
+- `chibi-variants-extra-button` — ChibiVariants / glasses or a bow
+- `chibi-variants-shuffle-button` — ChibiVariants / a look by chance
 
 ## PhotoReview
 - `photo-review-dialog` — PhotoReview / the picture just taken
@@ -71,13 +96,14 @@ The buttons that open a sidebar are listed with it.
 - `main-menu-content` — MainMenu / the menu
 - `main-menu-more-button` — MainMenu / opens the rest of the menu
 - `main-menu-more-content` — MainMenu / the rest of the menu
-- `app-character-button` — MoreMenu / puts the ball or bird on the map. MainMenu / leaves again
+- `app-character-button` — MoreMenu / puts the character on the map. MainMenu / leaves again
 - `shot-picker-above-button` — MoreMenu / looks at the model from above
 - `app-photo-button` — MoreMenu / opens photo mode
 - `more-menu-weather-<live|winter|summer|rainy>-button` — MoreMenu / the weather the map shows
 - `more-menu-credits-button` — MoreMenu / opens the credits
 - `more-menu-full-screen-button` — MoreMenu / full screen switch
 - `map-labels-codes-button` — MoreMenu / building codes on or off
+- `more-menu-top-menu-button` — MoreMenu / top menu shown or hidden, on phones and tablets
 - `app-theme-button` — MoreMenu / dark mode on or off
 - `drag-picker-<rotate|move>-button` — MoreMenu / what dragging does
 - `app-help-button` — MoreMenu / how to use the map, or how to move
@@ -107,6 +133,10 @@ The buttons that open a sidebar are listed with it.
 - `fps-counter-message` — FpsCounter / frames a second, or that the map is resting (development only)
 - `fps-counter-zoom-message` — FpsCounter / how far the map is zoomed (development only)
 
+## IdleScreen
+- `idle-screen-content` — IdleScreen / the whole screen, open while the page sleeps
+- `idle-screen-message` — IdleScreen / how to carry on
+
 ## PointMarker
 - `point-marker-item-<junction id>` — PointMarker / point to start from or go to
 
@@ -133,9 +163,11 @@ Ids come from the caller.
 - `roam-controls-boost-button` — RoamControls / hold to go faster
 - `roam-controls-rider-ball-button` — RoamControls / explore as the ball
 - `roam-controls-rider-bird-button` — RoamControls / explore as the bird
+- `roam-controls-rider-<boy|girl>-button` — RoamControls / explore as the boy or the girl
 - `roam-help-dialog` — RoamHelp / how to move
 - `roam-help-rider-ball-button` — RoamHelp / explore as the ball
 - `roam-help-rider-bird-button` — RoamHelp / explore as the bird
+- `roam-help-rider-<boy|girl>-button` — RoamHelp / explore as the boy or the girl
 - `roam-help-start-button` — RoamHelp / start exploring
 
 ## ActivityPanel
@@ -251,6 +283,7 @@ Ids come from the caller.
 - `campus-map-content` — CampusMap
 - `campus-map-home-button` — CampusMap
 - `campus-map-junction-item-<label>` — CampusMap
+- `campus-map-party-item-<id>` — CampusMap / the sign of a party on a road. `draft` while it is new
 - `campus-map-pin-content` — CampusMap
 - `campus-map-zoom-in-button` — CampusMap
 - `campus-map-zoom-out-button` — CampusMap
@@ -370,3 +403,33 @@ Ids come from the caller.
 - `routes-panel-shown-switch-<id>` — useRoutes / shows the route to students, or hides it
 - `routes-panel-list` — useRoutes
 - `routes-panel-…` — the shared part inside adds its own ending
+
+## useParties (dashboard)
+- `party-editor-active-input` — useParties / shows the party to students
+- `party-editor-length-button-<id>` — useParties / how much of the road it takes
+- `party-editor-remove-…` — the shared part inside adds its own ending
+- `party-editor-state-message` — useParties
+- `party-editor-submit-button` — useParties
+- `party-editor-theme-button-<id>` — useParties / one kind of party
+- `party-editor-…` — the shared part inside adds its own ending
+- `party-panel-item-<id>` — useParties
+- `party-panel-list` — useParties
+- `party-panel-shown-switch-<id>` — useParties / shows the party to students, or hides it
+- `party-panel-…` — the shared part inside adds its own ending
+
+## PartyPreview (dashboard)
+- `party-preview-content` — PartyPreview / the place in 3D
+- `party-stage-canvas` — PartyStage / its canvas
+
+## StickerBoard
+- `sticker-board-content` — StickerBoard / the stickers on the frame
+- `sticker-board-item-<id>` — StickerBoard / one sticker
+- `sticker-board-handle` — StickerBoard / sizes and turns the chosen one
+
+## StickerPicker
+- `sticker-picker-hint-message` — StickerPicker / what to do next
+- `sticker-picker-art-list` — StickerPicker / the drawn stickers
+- `sticker-picker-art-<id>-button` — StickerPicker / puts one on the frame
+- `sticker-picker-words-input`, `sticker-picker-words-button` — StickerPicker / a sticker with words of one's own
+- `sticker-picker-size-input`, `sticker-picker-turn-input` — StickerPicker / size and turn of the chosen one
+- `sticker-picker-front-button`, `sticker-picker-remove-button`, `sticker-picker-remove-all-button` — StickerPicker

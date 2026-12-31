@@ -46,7 +46,7 @@
 }
 
 .tower-marker__tag:focus-visible {
-  outline: 2px solid var(--amber);
+  outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
 
@@ -60,7 +60,7 @@
 }
 
 .tower-marker--active .tower-marker__tag {
-  background: var(--ink);
+  background: var(--accent);
   color: var(--paper);
 }
 
@@ -71,9 +71,10 @@
   inset: 0;
   z-index: -1;
   border-radius: inherit;
-  background: var(--ink);
+  background: var(--accent);
   pointer-events: none;
   animation: tower-marker-breathe var(--breath) var(--settle) infinite;
+  animation-play-state: var(--motion);
 }
 
 @keyframes tower-marker-breathe {
@@ -133,7 +134,7 @@
 
 .tower-marker--active .tower-marker__stem {
   height: 1.125rem;
-  background: var(--ink);
+  background: var(--accent);
 }
 
 /* MarkerProjector sets the visibility of the marker itself, so its parts are hidden instead. */

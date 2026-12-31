@@ -10,6 +10,7 @@ import { roadFences } from './fences'
 import { sampleGround } from './groundField'
 import { parkedCars } from './groundPaint'
 import { BUILDINGS } from './plainBuildings'
+import { partyInTheWay } from './parties'
 import { campusPlanting } from './planting'
 import { EAVES } from './roofGeometry'
 import { SCALE, mapOutline, pointInPolygon, toMap, toWorld } from './space'
@@ -84,6 +85,7 @@ export function blocked(x: number, z: number) {
   if (ground.building < BALL * 0.85) return true
   if (ground.water < BALL * 0.5 && bridgeHeight(x, z) === 0) return true
   if (addedPlots().some((plot) => onAddedPlot(plot, toMap(x, z), (BALL * 0.85) / SCALE, false))) return true
+  if (partyInTheWay(x, z, BALL * 0.8)) return true
   solids ??= layOut()
   return !!solids.get(`${Math.floor(x / CELL)},${Math.floor(z / CELL)}`)?.some((solid) => segmentDistance(x, z, solid) < solid.radius + BALL * 0.8)
 }

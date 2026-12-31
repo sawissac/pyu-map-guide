@@ -3,14 +3,14 @@ import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { useAddedPlots } from '../lib/campusData'
 import { clayUniforms } from '../lib/clayMaterial'
+import { POOL, POOL_LEVEL, POOL_LIGHT, POOL_SHARP } from '../lib/lampPool'
 import { campusPlanting } from '../lib/planting'
 import { clearOf } from './planted'
 
 /** Height of the glass above the foot of a lamp at size 1, in world units. */
 const GLASS_AT = 1.73
-/** Size of the light around the glass, and of the pool it throws on the ground, in world units. */
+/** Size of the light around the glass, in world units. */
 const HALO = 1.5
-const POOL = 6.4
 
 const FRAGMENT = /* glsl */ `
 varying vec2 vAt;
@@ -30,7 +30,7 @@ uniform float uGrass;
 void main() {
   vAt = position.xy;
   vec4 centre = modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
-  gl_Position = projectionMatrix * viewMatrix * vec4(centre.xyz + vec3(position.x, 0.0, -position.y) * ${POOL.toFixed(1)} + vec3(0.0, 0.1 + 0.35 * uGrass, 0.0), 1.0);
+  gl_Position = projectionMatrix * viewMatrix * vec4(centre.xyz + vec3(position.x, 0.0, -position.y) * ${POOL.toFixed(1)} + vec3(0.0, ${POOL_LEVEL}, 0.0), 1.0);
 }
 `
 
@@ -87,7 +87,7 @@ export function LampLight({ room }: { room: number }) {
     }
     return {
       square,
-      pools: make(lightMaterial(POOL_VERTEX, [5, 2.9, 1.25], 1.7, true)),
+      pools: make(lightMaterial(POOL_VERTEX, POOL_LIGHT, POOL_SHARP, true)),
       halos: make(lightMaterial(HALO_VERTEX, [1.1, 0.62, 0.24], 2.6, false)),
     }
   }, [lamps])

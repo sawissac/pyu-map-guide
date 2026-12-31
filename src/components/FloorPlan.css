@@ -36,7 +36,7 @@
 
 .floor-plan__input:focus-visible {
   border-color: transparent;
-  outline: 2px solid var(--amber);
+  outline: 2px solid var(--accent);
   outline-offset: -2px;
 }
 
@@ -65,7 +65,7 @@
 }
 
 .floor-plan__erase:focus-visible {
-  outline: 2px solid var(--amber);
+  outline: 2px solid var(--accent);
   outline-offset: -4px;
 }
 
@@ -135,8 +135,8 @@
 }
 
 .floor-plan__room--found {
-  background: var(--amber);
-  color: var(--on-amber);
+  background: var(--accent);
+  color: var(--on-accent);
   /* Once the sidebar is in place, it draws the eye. */
   animation: floor-plan-find var(--grand) var(--steady) var(--spring);
 }

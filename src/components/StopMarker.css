@@ -12,8 +12,9 @@
   border-radius: 0.75rem;
   background: var(--route);
   color: #ffffff;
-  font-family: 'Mitr', 'Anuphan Variable', sans-serif;
+  font-family: var(--lettering);
   font-size: 0.8125rem;
+  font-weight: 900;
   font-variant-numeric: slashed-zero;
   line-height: 1.35;
   white-space: nowrap;

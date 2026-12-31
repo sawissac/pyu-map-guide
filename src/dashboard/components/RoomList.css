@@ -35,7 +35,7 @@
 .room-list__floor--selected,
 .room-list__floor--selected:hover {
   border-radius: 0.75rem;
-  background: var(--ink);
+  background: var(--accent);
   color: var(--paper);
 }
 
@@ -81,8 +81,9 @@
 }
 
 .room-list__name {
-  font-family: 'Mitr', 'Anuphan Variable', sans-serif;
+  font-family: var(--lettering);
   font-size: 0.9375rem;
+  font-weight: 900;
   font-variant-numeric: slashed-zero;
 }
 
@@ -207,7 +208,7 @@
 .room-list__floor:focus-visible,
 .room-list__edit:focus-visible,
 .room-list__cancel:focus-visible {
-  outline: 2px solid var(--amber);
+  outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
 

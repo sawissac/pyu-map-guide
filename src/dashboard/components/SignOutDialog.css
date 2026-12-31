@@ -7,7 +7,7 @@
   background: var(--paper);
   color: var(--ink);
   box-shadow: var(--raise);
-  font-family: 'Anuphan Variable', sans-serif;
+  font-family: var(--writing);
   animation: sign-out-dialog-open var(--steady) var(--settle);
 }
 
@@ -24,9 +24,10 @@
 
 .sign-out-dialog__title {
   margin: 0 0 0.5rem;
-  font-family: 'Mitr', 'Anuphan Variable', sans-serif;
+  color: var(--accent);
+  font-family: var(--lettering);
   font-size: 1.375rem;
-  font-weight: 400;
+  font-weight: 900;
 }
 
 .sign-out-dialog__text,
@@ -72,8 +73,8 @@
 
 .sign-out-dialog__choice--final,
 .sign-out-dialog__choice--final:hover {
-  background: var(--amber);
-  color: var(--on-amber);
+  background: var(--accent);
+  color: var(--on-accent);
 }
 
 .sign-out-dialog__choice:disabled {
@@ -81,7 +82,7 @@
 }
 
 .sign-out-dialog__choice:focus-visible {
-  outline: 2px solid var(--amber);
+  outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
 

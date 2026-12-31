@@ -6,6 +6,7 @@ import { carSpots } from '../lib/character'
 import { CAR_KINDS, carPaint, createCarGeometry } from '../lib/carModels'
 import { clayUniforms, createClayMaterial } from '../lib/clayMaterial'
 import { sightOf } from '../lib/culling'
+import { closedRoads, usePartyKey } from '../lib/parties'
 import { createDriveRoutes } from '../lib/props'
 import { mulberry32 } from '../lib/space'
 
@@ -18,18 +19,19 @@ export function Cars() {
   const meshes = useRef<(THREE.InstancedMesh | null)[]>([])
   const geometries = useMemo(() => CAR_KINDS.map(createCarGeometry), [])
   const material = useMemo(() => createClayMaterial({ vertexColors: true, roughness: 0.42, dent: 0.5 }), [])
+  // Roads where a party is on are shut, and cars turn round before them.
+  const shut = usePartyKey()
   const cars = useMemo(() => {
     const random = mulberry32(77)
     // The kinds take turns, and each car has its place among those of its kind.
-    return createDriveRoutes().map((path, i) => ({
-      path,
-      kind: i % CAR_KINDS.length,
-      slot: Math.floor(i / CAR_KINDS.length),
-      length: path.getLength(),
-      start: random() * 2,
-      speed: SPEED * (0.7 + random() * 0.6),
-    }))
-  }, [])
+    const slots = CAR_KINDS.map(() => 0)
+    return createDriveRoutes(closedRoads()).flatMap((path, i) => {
+      const kind = i % CAR_KINDS.length
+      const [start, speed] = [random() * 2, SPEED * (0.7 + random() * 0.6)]
+      return path ? [{ path, kind, slot: slots[kind]++, length: path.getLength(), start, speed }] : []
+    })
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
+  }, [shut])
 
   const paints = useMemo(() => cars.map(({ kind }, i) => new THREE.Color(carPaint(CAR_KINDS[kind], PAINT[i % PAINT.length]))), [cars])
   // Set before the first frame, so that the shader is built to take colours.

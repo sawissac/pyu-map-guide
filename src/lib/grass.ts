@@ -24,6 +24,15 @@ export const reachFor = (height: number) => THREE.MathUtils.clamp(height * 0.9, 
 /** Most tufts drawn at once. The nearest go first, and there are fewer than this in any view so far. */
 export const MOST_TUFTS = 30_000
 
+/** Grass is no higher than this, in world units. */
+export const GRASS_HIGH = 0.4
+
+/** Whether grass can grow at a spot of the world, this far from every road, pond and pavement. Below 0 it hangs over their edges. */
+export function inGrass(x: number, z: number, from: number) {
+  const { road, water, paved } = sampleGround(...toMap(x, z))
+  return Math.min(road, water, paved) > from
+}
+
 export type TuftDetail = 'near' | 'far'
 
 /** Half the width of a leaf from its foot to its tip, as height along it and width. The end of a near one is half a circle. */
@@ -128,7 +137,7 @@ export function keepGrassOff(geometry: THREE.BufferGeometry) {
 /** How far a point is from anything in the way of the grass: 0 where it cannot grow, little at an edge, and 1 out on the lawn. */
 function room(x: number, z: number, px: number, py: number, edge: MapPoint[]) {
   const { road, water, building, paved } = sampleGround(px, py)
-  const free = Math.min(road, water - 0.5, building - 0.05, paved - 0.2)
+  const free = Math.min(road, water - 0.12, building - 0.05, paved - 0.2)
   if (free <= 0 || !pointInPolygon(px, py, edge)) return 0
   if ([[0, 0], [BESIDE, 0], [-BESIDE, 0], [0, BESIDE], [0, -BESIDE]].some(([dx, dz]) => taken[texelAt(x + dx, z + dz)])) return 0
   return Math.max(THREE.MathUtils.smoothstep(free, 0, 0.6), 0.001)

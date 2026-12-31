@@ -2,6 +2,7 @@ import { useMemo, useSyncExternalStore } from 'react'
 import { ACTIVITIES, type Activity } from '../data/activities'
 import { BUILDING_DETAILS, type BuildingDetail } from '../data/buildingDetails'
 import { CAMPUS_BUILDINGS, LANDMARKS, PLACES, type Landmark, type LandmarkUse } from '../data/campus'
+import { partyTheme, type PartyThemeId, type RoadSpot } from '../data/parties'
 import type { MapPoint } from '../data/types'
 import { plotsFor, type AddedPlot } from './addedPlots'
 import { findRoute, junctionAt, type Route } from './routes'
@@ -16,6 +17,9 @@ import { findRoute, junctionAt, type Route } from './routes'
 /** A walk that an admin chose for these two ends, past these junctions. */
 type SpecialRoute = { from: string; to: string; via: string[]; bothWays: boolean }
 
+/** A building or a stretch of road that an admin dressed up. `building` is the id of its landmark. */
+export type CampusParty = { id: string; theme: PartyThemeId; spot: RoadSpot | { building: string; at?: MapPoint; plot?: AddedPlot } }
+
 export type CampusData = {
   /** Everything that can be picked, buildings before places. */
   landmarks: Landmark[]
@@ -28,6 +32,7 @@ export type CampusData = {
   routes: SpecialRoute[]
   /** Hidden ones where work goes on. The map shows the work, but no name or marker, and they cannot be picked. */
   hiddenSites: Landmark[]
+  parties: CampusParty[]
   /** How many visitors gave each a heart. Left out when that is not known. */
   hearts?: Record<string, number>
 }
@@ -43,9 +48,11 @@ type Rows = {
   custom_route_stops: { route_id: string; position: number; point_id: string }[]
   /** Missing in copies kept from before there were any. */
   hidden_sites?: { slug: string; use: LandmarkUse; floors: number | null; created_at: string; x: number | null; y: number | null }[]
+  /** The same. */
+  parties?: { id: string; theme: string; building_id: string | null; road: string | null; x: number | null; y: number | null; length: number | null }[]
 }
 
-const BUILT_IN: CampusData = { landmarks: LANDMARKS, buildings: CAMPUS_BUILDINGS, places: PLACES, details: BUILDING_DETAILS, activities: ACTIVITIES, routes: [], hiddenSites: [] }
+const BUILT_IN: CampusData = { landmarks: LANDMARKS, buildings: CAMPUS_BUILDINGS, places: PLACES, details: BUILDING_DETAILS, activities: ACTIVITIES, routes: [], hiddenSites: [], parties: [] }
 
 /** Uses that put a new building among the places nearby. */
 const NEARBY: LandmarkUse[] = ['gate', 'stop', 'atm', 'store', 'sport']
@@ -178,9 +185,19 @@ function compose(rows: Rows, now = Date.now()): CampusData {
     // With a point gone from the map the walk would not be the one that was chosen.
     return from && to && via.length > 0 && via.every((id) => id !== undefined) ? [{ from, to, via, bothWays: r.both_ways }] : []
   })
+  const parties = (rows.parties ?? []).flatMap(({ id, theme, building_id, road, length, ...spot }): CampusParty[] => {
+    const known = partyTheme(theme)
+    if (!known) return []
+    if (building_id) {
+      const place = laid.find((l) => l.id === slugOf.get(building_id))
+      return place ? [{ id, theme: known.id, spot: { building: place.id, at: place.at, plot: place.plot } }] : []
+    }
+    const point = at(spot)
+    return road && point ? [{ id, theme: known.id, spot: { road, at: point, length } }] : []
+  })
   // A database that is not updated yet has no such column.
   const hearts = rows.buildings.every((b) => b.hearts !== undefined) ? Object.fromEntries(rows.buildings.map((b) => [b.slug, b.hearts ?? 0])) : undefined
-  return { landmarks: [...buildings, ...places], buildings, places, details, activities, routes, hiddenSites, hearts }
+  return { landmarks: [...buildings, ...places], buildings, places, details, activities, routes, hiddenSites, parties, hearts }
 }
 
 const STORE_KEY = 'campus-map-data-1'
@@ -212,8 +229,18 @@ async function readHiddenSites(): Promise<Rows['hidden_sites']> {
   return answer.ok ? ((await answer.json()) as Rows['hidden_sites']) : []
 }
 
+async function readParties(): Promise<Rows['parties']> {
+  try {
+    return await read('parties', 'id,theme,building_id,road,x,y,length')
+  } catch (error) {
+    // Nor does it know of these, and the rest of the campus is there without them.
+    if (error instanceof Error && error.message.endsWith(' 404')) return []
+    throw error
+  }
+}
+
 async function readAll(): Promise<Rows> {
-  const [buildings, building_codes, rooms, activities, activity_sessions, map_points, custom_routes, custom_route_stops, hidden_sites] = await Promise.all([
+  const [buildings, building_codes, rooms, activities, activity_sessions, map_points, custom_routes, custom_route_stops, hidden_sites, parties] = await Promise.all([
     // All of it, as asking for a column that a database not yet updated lacks would fail.
     read('buildings', '*'),
     read('building_codes', 'id,building_id,code,position'),
@@ -224,8 +251,9 @@ async function readAll(): Promise<Rows> {
     read('custom_routes', 'id,from_point_id,to_point_id,both_ways'),
     read('custom_route_stops', 'route_id,position,point_id', 'route_id,position'),
     readHiddenSites(),
+    readParties(),
   ])
-  return { buildings, building_codes, rooms, activities, activity_sessions, map_points, custom_routes, custom_route_stops, hidden_sites }
+  return { buildings, building_codes, rooms, activities, activity_sessions, map_points, custom_routes, custom_route_stops, hidden_sites, parties }
 }
 
 function lastCopy(): CampusData | null {

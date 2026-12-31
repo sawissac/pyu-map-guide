@@ -8,8 +8,8 @@
   padding: 0.5rem 1.375rem;
   border: 0;
   border-radius: 1.4375rem;
-  background: var(--amber);
-  color: var(--on-amber);
+  background: var(--accent);
+  color: var(--on-accent);
   font: inherit;
   font-size: 0.9375rem;
   font-weight: 640;
@@ -22,7 +22,7 @@
 }
 
 .save-button:hover {
-  background: color-mix(in srgb, var(--amber) 88%, var(--ink));
+  background: color-mix(in srgb, var(--accent) 88%, var(--ink));
 }
 
 .save-button:active {
@@ -30,7 +30,7 @@
 }
 
 .save-button:focus-visible {
-  outline: 2px solid var(--amber);
+  outline: 2px solid var(--accent);
   outline-offset: 3px;
 }
 
@@ -72,7 +72,7 @@
 }
 
 .save-button__text--shimmering {
-  background: linear-gradient(100deg, var(--on-amber) 35%, color-mix(in srgb, var(--on-amber) 40%, transparent) 50%, var(--on-amber) 65%) 100% 0 / 250% 100%;
+  background: linear-gradient(100deg, var(--on-accent) 35%, color-mix(in srgb, var(--on-accent) 40%, transparent) 50%, var(--on-accent) 65%) 100% 0 / 250% 100%;
   background-clip: text;
   color: transparent;
   animation: save-button-shimmer 1.3s linear infinite;

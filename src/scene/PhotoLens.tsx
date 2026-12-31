@@ -1,6 +1,7 @@
 import { useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useEffectEvent, useImperativeHandle, useRef, type Ref } from 'react'
 import * as THREE from 'three'
+import { chibiStage } from '../lib/chibis'
 import { LONG_SIDE, type PhotoHandle, type PhotoNodes, type PhotoSettings } from '../lib/photo'
 import { DRAG_LIMIT } from '../lib/space'
 import type { View } from './view'
@@ -60,13 +61,19 @@ export function PhotoLens({ ref, view, photo, still }: PhotoLensProps) {
     [invalidate, view],
   )
 
+  const holdOn = useEffectEvent((spot: THREE.Vector3) => {
+    if (!photo?.locked) photo?.onLock()
+    goal.current.copy(spot)
+    invalidate()
+  })
+
   useEffect(() => {
     if (!settings) return
     if (view.photo) view.photo.settings = settings
     else {
       goal.current.copy(view.focus)
       measured.current = 0
-      view.photo = { settings, focus: view.focus.clone(), frame: { x: 0, y: 0, width: 1, height: 1 }, aim: null, order: null }
+      view.photo = { settings, focus: view.focus.clone(), focusOn: (spot) => holdOn(spot), frame: { x: 0, y: 0, width: 1, height: 1 }, aim: null, order: null }
     }
     invalidate()
   }, [invalidate, settings, view])
@@ -100,6 +107,8 @@ export function PhotoLens({ ref, view, photo, still }: PhotoLensProps) {
     const x = event.clientX - box.left
     const y = event.clientY - box.top
     if (x < frame.x || y < frame.y || x > frame.x + frame.width || y > frame.y + frame.height) return
+    // While chibis are placed, a tap says where one goes.
+    if (chibiStage.tap?.(x, y)) return
     photo?.onLock()
     aimAt(x, y)
     invalidate()

@@ -4,7 +4,7 @@ export type Theme = 'light' | 'dark'
 
 const STORE_KEY = 'campus-map-theme'
 /** Page background per theme. Matches --page in index.css. */
-const PAGE: Record<Theme, string> = { light: '#dfe8ea', dark: '#0b0c0e' }
+const PAGE: Record<Theme, string> = { light: '#dbe8f0', dark: '#090d12' }
 const darkQuery = window.matchMedia('(prefers-color-scheme: dark)')
 const listeners = new Set<() => void>()
 

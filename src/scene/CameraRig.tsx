@@ -1,7 +1,8 @@
 import { OrbitControls } from '@react-three/drei'
 import { useFrame, useThree } from '@react-three/fiber'
-import { useEffect, useEffectEvent, useImperativeHandle, useMemo, useRef, type ComponentRef, type Ref } from 'react'
+import { useEffect, useEffectEvent, useImperativeHandle, useLayoutEffect, useMemo, useRef, type ComponentRef, type Ref } from 'react'
 import * as THREE from 'three'
+import { cameraRight, mixLens, NEAR, nearTurn, readPose, ROAM_BLUR, ROAM_LENS, setFov, setNear, spanOf, towardsCamera, type Pose } from '../lib/cameraPose'
 import { character } from '../lib/character'
 import { clayUniforms } from '../lib/clayMaterial'
 import { markerLayer } from '../lib/dragThrough'
@@ -16,14 +17,6 @@ import { PANEL_ROOM, PHONE_WIDTH, WORLD_D, WORLD_W } from '../lib/space'
 import { subjectFor, type Subject } from '../lib/subjects'
 import { pixelsDown, TWIST_START, watchTrackpad } from '../lib/trackpad'
 import type { CameraHandle, View } from './view'
-
-type Pose = {
-  target: THREE.Vector3
-  azimuth: number
-  elevation: number
-  distance: number
-  lens: Lens
-}
 
 /** The view of the model that the flat map was opened from, and what was asked for then. */
 type Before = { pose: Pose; shotId: ShotId; buildingId: string | null }
@@ -58,6 +51,8 @@ const MAX_DISTANCE = 720
 const MIN_DISTANCE = 48
 /** How long one press of a zoom button takes, in seconds. */
 const ZOOM_SECONDS = 0.4
+/** How long the camera takes back from photo mode, in seconds. */
+const BACK_SECONDS = 1.3
 /** Sky a tall screen may show beside the map's edge, so the tag of a building near it fits. In world units. */
 const EDGE_ROOM = 24
 
@@ -69,11 +64,6 @@ const PHONE_ROUTE_RISE = 0.1
 const PHONE_LIST_RISE = 0.5
 /** Width of the main campus on a phone while a place is being chosen, in world units. */
 const PHONE_CAMPUS = 158
-
-function cameraRight(azimuth: number) {
-  const a = THREE.MathUtils.degToRad(azimuth)
-  return new THREE.Vector3(Math.cos(a), 0, -Math.sin(a))
-}
 
 /** Ground a route covers: its middle, and its size in x and z. */
 export type RouteArea = { centre: THREE.Vector3; size: THREE.Vector3 }
@@ -143,21 +133,6 @@ function poseFor(shotId: ShotId, subject: Subject | null, area: RouteArea | null
   return { target, azimuth, elevation, distance, lens }
 }
 
-function readPose(camera: THREE.PerspectiveCamera, target: THREE.Vector3, lens: Lens): Pose {
-  const offset = camera.position.clone().sub(target)
-  const distance = offset.length()
-  return {
-    target: target.clone(),
-    azimuth: THREE.MathUtils.radToDeg(Math.atan2(offset.x, offset.z)),
-    elevation: THREE.MathUtils.radToDeg(Math.asin(offset.y / distance)),
-    distance,
-    lens: { ...lens },
-  }
-}
-
-/** Height of the picture where the camera looks, in world units. */
-const spanOf = (distance: number, fov: number) => 2 * distance * Math.tan(THREE.MathUtils.degToRad(fov) / 2)
-
 /** The view the page opens with: the main campus from nearby. The whole campus shows once it is asked for. */
 function openingPose(campus: Pose, aspect: number): Pose {
   const distance = OPENING_SPAN / spanOf(1, verticalFov(campus.lens.focalLength, aspect))
@@ -165,19 +140,6 @@ function openingPose(campus: Pose, aspect: number): Pose {
 }
 
 const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2)
-
-function mixLens(a: Lens, b: Lens, t: number): Lens {
-  const mix = (key: keyof Lens) => THREE.MathUtils.lerp(a[key], b[key], t)
-  return {
-    focalLength: mix('focalLength'),
-    tStop: mix('tStop'),
-    iso: mix('iso'),
-    shutter: mix('shutter'),
-    diffusion: mix('diffusion'),
-    exposure: mix('exposure'),
-    tilt: mix('tilt'),
-  }
-}
 
 /** The other button, or a second finger, does the other thing. */
 const DRAG_BUTTONS = {
@@ -211,18 +173,19 @@ const KEY_GRIP = 9
 /** How quickly the sharp zone comes and goes. */
 const ZONE_SPEED = 6
 
-/** The lens behind the ball: wider, and sharp most of the way. No shutter, whose smear would shake what moves along. */
-const ROAM_LENS: Lens = { focalLength: 35, tStop: 8, iso: 100, shutter: 0, diffusion: 0.12, exposure: 1.18, tilt: 0 }
-/** Share of that lens's blur that shows: enough to set the ball off from the distance, with the way ahead still clear. */
-const ROAM_BLUR = 0.1
 /** How the camera starts behind the ball: degrees above it, and world units back. */
 const BEHIND = { pitch: 22, distance: 10 }
 const PITCH: [number, number] = [8, 70]
 const REACH: [number, number] = [6, 34]
+/**
+ * The same for the boy and the girl, who are smaller and have a face: how the camera starts, and how near it comes. From
+ * `low` units off, it no longer looks at a point over their head, but lower the nearer it is, down to their face.
+ */
+const FOOT_BEHIND = { pitch: 16, distance: 5 }
+const FOOT_REACH: [number, number] = [1.6, 34]
+const FACE = { low: 7, down: 0.44 }
 /** Degrees the view turns and tips for each pixel dragged. */
 const DRAG = { turn: 0.2, pitch: 0.12 }
-/** The near plane, for the map and for close behind the ball. */
-const NEAR = { map: 5, roam: 0.5 }
 /** Slides the camera and what it looks at, up to the edge of the map, or the camera would go on without its target. */
 function slideOver(camera: THREE.Camera, target: THREE.Vector3, by: THREE.Vector3) {
   // On a phone the target may already lie past the near edge. See `spare` below.
@@ -260,12 +223,16 @@ type CameraRigProps = {
   still: boolean
   /** Whether the camera follows the ball. */
   roaming: boolean
+  /** Whether that is on foot, as the boy or the girl. */
+  walking: boolean
+  /** Whether photo mode has the camera. It comes back here afterwards, to where it was. */
+  lent: boolean
   /** Whether the set can be seen yet. The opening move waits for it. */
   revealed: boolean
   onReframe: () => void
 }
 
-export function CameraRig({ ref, view, shotId, buildingId, area, dragMode, take, still, roaming, revealed, onReframe }: CameraRigProps) {
+export function CameraRig({ ref, view, shotId, buildingId, area, dragMode, take, still, roaming, walking, lent, revealed, onReframe }: CameraRigProps) {
   const camera = useThree((state) => state.camera) as THREE.PerspectiveCamera
   const size = useThree((state) => state.size)
   const invalidate = useThree((state) => state.invalidate)
@@ -290,6 +257,9 @@ export function CameraRig({ ref, view, shotId, buildingId, area, dragMode, take,
   const room = useRef(openRoom())
   /** The camera on its way to its place behind the ball. */
   const follow = useRef<(Pose & { age: number }) | null>(null)
+  /** Where the camera was before it was lent, and whether it is on its way back there. */
+  const home = useRef<Pose | null>(null)
+  const returning = useRef(false)
   /** What the camera answered last: the request, the size of the window, and whether the set could be seen. */
   const answered = useRef({ take: -1, shotId, buildingId, width: 0, height: 0, revealed: false })
   const flat = shotId === 'flat'
@@ -297,13 +267,7 @@ export function CameraRig({ ref, view, shotId, buildingId, area, dragMode, take,
 
   const apply = useMemo(
     () => (pose: Pose) => {
-      const az = THREE.MathUtils.degToRad(pose.azimuth)
-      const el = THREE.MathUtils.degToRad(pose.elevation)
-      camera.position.set(
-        pose.target.x + Math.sin(az) * Math.cos(el) * pose.distance,
-        pose.target.y + Math.sin(el) * pose.distance,
-        pose.target.z + Math.cos(az) * Math.cos(el) * pose.distance,
-      )
+      camera.position.copy(pose.target).addScaledVector(towardsCamera(pose.azimuth, pose.elevation), pose.distance)
       camera.lookAt(pose.target)
       view.lens = pose.lens
       view.focus.copy(pose.target)
@@ -384,7 +348,7 @@ export function CameraRig({ ref, view, shotId, buildingId, area, dragMode, take,
       const target = controls.current?.target ?? view.focus
       const from = readPose(camera, target, view.lens)
       // Take the short way round.
-      from.azimuth = goal.azimuth + THREE.MathUtils.euclideanModulo(from.azimuth - goal.azimuth + 180, 360) - 180
+      from.azimuth = nearTurn(from.azimuth, goal.azimuth)
       move.current = { from, to: goal, elapsed: 0, duration: 1.7 }
     }
     invalidate()
@@ -396,23 +360,36 @@ export function CameraRig({ ref, view, shotId, buildingId, area, dragMode, take,
     if (!roaming) return
     move.current = null
     follow.current = null
-    look.current = { ...BEHIND }
     room.current = openRoom()
     camera.near = NEAR.roam
     camera.updateProjectionMatrix()
     view.dragging = false
+    return () => {
+      follow.current = null
+      camera.near = NEAR.map
+      camera.updateProjectionMatrix()
+    }
+  }, [camera, roaming, view])
 
+  useEffect(() => {
+    if (!roaming) return
+    look.current = { ...(walking ? FOOT_BEHIND : BEHIND) }
+    invalidate()
+  }, [invalidate, roaming, walking])
+
+  useEffect(() => {
+    if (!roaming || lent) return
     const fingers = new Map<number, { x: number; y: number }>()
     const spread = () => {
       const [a, b] = [...fingers.values()]
       return Math.hypot(b.x - a.x, b.y - a.y)
     }
     const further = (by: number) => {
-      look.current.distance = THREE.MathUtils.clamp(look.current.distance * by, ...REACH)
+      look.current.distance = THREE.MathUtils.clamp(look.current.distance * by, ...(walking ? FOOT_REACH : REACH))
       invalidate()
     }
     const lookBy = (dx: number, dy: number) => {
-      // The ball turns with the view, so that ahead stays ahead.
+      // Ahead stays ahead in the picture. On foot they do not turn with it, so they can be seen from all sides.
       character.heading -= THREE.MathUtils.degToRad(dx * DRAG.turn)
       look.current.pitch = THREE.MathUtils.clamp(look.current.pitch + dy * DRAG.pitch, ...PITCH)
       invalidate()
@@ -456,14 +433,34 @@ export function CameraRig({ ref, view, shotId, buildingId, area, dragMode, take,
       window.removeEventListener('pointermove', slide)
       window.removeEventListener('pointerup', lift)
       window.removeEventListener('pointercancel', lift)
-      camera.near = NEAR.map
-      camera.updateProjectionMatrix()
     }
-  }, [camera, canvas, invalidate, roaming, view])
+  }, [canvas, invalidate, lent, roaming, walking])
+
+  // Before the next frame, in which the photo camera has it already.
+  useLayoutEffect(() => {
+    if (!lent) return
+    // Where it was going counts, if it was still on its way.
+    home.current = move.current?.to ?? readPose(camera, controls.current?.target ?? view.focus, view.lens)
+    return () => {
+      const from = readPose(camera, view.focus, view.lens)
+      const to = home.current
+      home.current = null
+      // The ball takes it back by itself, gently.
+      if (follow.current) {
+        follow.current = { ...from, age: 0 }
+        setNear(camera, NEAR.roam)
+      } else if (to) {
+        from.azimuth = nearTurn(from.azimuth, to.azimuth)
+        move.current = { from, to, elapsed: 0, duration: BACK_SECONDS }
+        returning.current = true
+      }
+      invalidate()
+    }
+  }, [camera, invalidate, lent, view])
 
   useEffect(() => {
     // Behind the ball, the keys roll it instead.
-    if (!revealed || roaming) return
+    if (!revealed || roaming || lent) return
     keys.current.clear()
     glide.current.set(0, 0)
     return watchMoveKeys(keys.current, () => {
@@ -471,11 +468,11 @@ export function CameraRig({ ref, view, shotId, buildingId, area, dragMode, take,
       onReframe()
       invalidate()
     })
-  }, [invalidate, onReframe, revealed, roaming])
+  }, [invalidate, lent, onReframe, revealed, roaming])
 
   // Two fingers turn the map as they would a sheet of paper. The controls only follow the point between them.
   useEffect(() => {
-    if (roaming || flat) return
+    if (roaming || lent || flat) return
     const fingers = new Map<number, { x: number; y: number }>()
     let last = 0
     let twisted = 0
@@ -525,7 +522,7 @@ export function CameraRig({ ref, view, shotId, buildingId, area, dragMode, take,
       window.removeEventListener('pointerup', lift)
       window.removeEventListener('pointercancel', lift)
     }
-  }, [camera, canvas, flat, invalidate, roaming])
+  }, [camera, canvas, flat, invalidate, lent, roaming])
 
   // On a trackpad two fingers slide the map, a pinch zooms where the pointer is, and a twist turns it. With Shift held,
   // the slide turns and tips it instead, as only Safari tells of a twist. The controls take a mouse's wheel.
@@ -533,7 +530,7 @@ export function CameraRig({ ref, view, shotId, buildingId, area, dragMode, take,
   const reframe = useEffectEvent(() => onReframe())
   const isFlat = useEffectEvent(() => flat)
   useEffect(() => {
-    if (!revealed || roaming) return
+    if (!revealed || roaming || lent) return
     let rest = 0
     /** Takes the camera in hand, unless this is the run-out of a swipe from before the camera set off somewhere. */
     const grab = (fresh: boolean) => {
@@ -598,7 +595,7 @@ export function CameraRig({ ref, view, shotId, buildingId, area, dragMode, take,
       window.clearTimeout(rest)
       view.dragging = false
     }
-  }, [camera, canvas, invalidate, revealed, roaming, view])
+  }, [camera, canvas, invalidate, lent, revealed, roaming, view])
 
   /** Keeps the camera behind the ball and a little above it. */
   const chase = (delta: number) => {
@@ -608,10 +605,11 @@ export function CameraRig({ ref, view, shotId, buildingId, area, dragMode, take,
     if (easeRoom(room.current, azimuth, pitch, distance, step)) invalidate()
     const { rise, opening } = room.current
     clayUniforms.uOpening.value.set(character.x, character.eye - BELOW, character.z, opening)
-    const target = new THREE.Vector3(character.x + room.current.x, character.eye, character.z + room.current.z)
 
     follow.current ??= { ...readPose(camera, controls.current?.target ?? view.focus, view.lens), age: 0 }
     const now = follow.current
+    const down = walking ? FACE.down * (1 - THREE.MathUtils.smoothstep(now.distance, FOOT_REACH[0], FACE.low)) : 0
+    const target = new THREE.Vector3(character.x + room.current.x, character.eye - down, character.z + room.current.z)
     now.age += step
     // Gently at first, on the way down from the map, then close behind.
     const t = still ? 1 : 1 - Math.exp(-step * THREE.MathUtils.lerp(2.5, 7, Math.min(1, now.age / 1.5)))
@@ -630,10 +628,7 @@ export function CameraRig({ ref, view, shotId, buildingId, area, dragMode, take,
     if (unsettled > 0.01) invalidate()
 
     const fov = verticalFov(view.lens.focalLength * view.zoom, aspect)
-    if (Math.abs(camera.fov - fov) > 1e-4) {
-      camera.fov = fov
-      camera.updateProjectionMatrix()
-    }
+    setFov(camera, fov)
     view.zone = null
     view.zoneStrength = 0
     view.lensBlur = ROAM_BLUR
@@ -641,7 +636,18 @@ export function CameraRig({ ref, view, shotId, buildingId, area, dragMode, take,
   }
 
   useFrame((_, delta) => {
+    if (lent) {
+      move.current = null
+      return
+    }
     if (roaming) return chase(delta)
+    if (returning.current) {
+      setNear(camera, THREE.MathUtils.clamp(camera.position.distanceTo(view.focus) * 0.08, 0.05, NEAR.map))
+      if (!move.current) {
+        returning.current = false
+        setNear(camera, NEAR.map)
+      }
+    }
     const current = move.current
     if (current) {
       current.elapsed += Math.min(delta, 1 / 24)
@@ -690,10 +696,7 @@ export function CameraRig({ ref, view, shotId, buildingId, area, dragMode, take,
     }
 
     const fov = verticalFov(view.lens.focalLength * view.zoom, aspect)
-    if (Math.abs(camera.fov - fov) > 1e-4) {
-      camera.fov = fov
-      camera.updateProjectionMatrix()
-    }
+    setFov(camera, fov)
 
     // The zone of another house has to fade before its own can show.
     const wanted = zone.current
@@ -720,7 +723,7 @@ export function CameraRig({ ref, view, shotId, buildingId, area, dragMode, take,
     <OrbitControls
       ref={controls}
       makeDefault
-      enabled={!roaming}
+      enabled={!roaming && !lent}
       mouseButtons={flat ? FLAT_BUTTONS : DRAG_BUTTONS[dragMode]}
       touches={flat ? FLAT_TOUCHES : DRAG_TOUCHES[dragMode]}
       enableRotate={!flat}

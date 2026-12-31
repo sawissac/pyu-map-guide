@@ -48,7 +48,7 @@
   width: 3rem;
   height: 3rem;
   border-radius: 50%;
-  background: var(--ink);
+  background: var(--accent);
   box-shadow: var(--float);
   pointer-events: none;
 }
@@ -82,8 +82,8 @@
 }
 
 .roam-controls__button:active {
-  background: var(--amber);
-  color: var(--on-amber);
+  background: var(--accent);
+  color: var(--on-accent);
   scale: 0.92;
 }
 

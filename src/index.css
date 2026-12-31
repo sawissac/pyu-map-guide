@@ -1,39 +1,48 @@
-/* Typed, so a change of theme fades from one colour to the other everywhere at once. */
-@property --page { syntax: '<color>'; inherits: true; initial-value: #dfe8ea; }
-@property --paper { syntax: '<color>'; inherits: true; initial-value: #f6f9fa; }
-@property --ink { syntax: '<color>'; inherits: true; initial-value: #1d3a42; }
-@property --ink-soft { syntax: '<color>'; inherits: true; initial-value: #4b6670; }
-@property --mist { syntax: '<color>'; inherits: true; initial-value: #e4eef0; }
-@property --mist-deep { syntax: '<color>'; inherits: true; initial-value: #c9dade; }
-@property --marker { syntax: '<color>'; inherits: true; initial-value: #f6f9fa; }
-@property --amber { syntax: '<color>'; inherits: true; initial-value: #b9530d; }
-@property --on-amber { syntax: '<color>'; inherits: true; initial-value: #ffffff; }
-@property --alert { syntax: '<color>'; inherits: true; initial-value: #a8321f; }
-@property --shade { syntax: '<color>'; inherits: true; initial-value: rgb(29 58 66 / 0.16); }
+/* The signs that Zen Maru Gothic sets as wide as a Japanese character. They come from Anuphan. */
+@font-face {
+  font-family: 'Narrow Signs';
+  font-display: swap;
+  font-weight: 100 700;
+  src: url('@fontsource-variable/anuphan/files/anuphan-latin-wght-normal.woff2') format('woff2');
+  unicode-range: U+B0, U+2014, U+2026;
+}
 
-/* Every neutral is the same blue-green hue, from the page to the shadows. */
+/* Typed, so a change of theme fades from one colour to the other everywhere at once. */
+@property --page { syntax: '<color>'; inherits: true; initial-value: #dbe8f0; }
+@property --paper { syntax: '<color>'; inherits: true; initial-value: #fafdff; }
+@property --ink { syntax: '<color>'; inherits: true; initial-value: #143447; }
+@property --ink-soft { syntax: '<color>'; inherits: true; initial-value: #456475; }
+@property --mist { syntax: '<color>'; inherits: true; initial-value: #e3eef5; }
+@property --mist-deep { syntax: '<color>'; inherits: true; initial-value: #c5d9e5; }
+@property --marker { syntax: '<color>'; inherits: true; initial-value: #fafdff; }
+@property --accent { syntax: '<color>'; inherits: true; initial-value: #097aba; }
+@property --on-accent { syntax: '<color>'; inherits: true; initial-value: #ffffff; }
+@property --alert { syntax: '<color>'; inherits: true; initial-value: #a8321f; }
+@property --shade { syntax: '<color>'; inherits: true; initial-value: rgb(16 52 78 / 0.16); }
+
+/* One blue, #097aba, for titles, buttons and what is picked. Every neutral has its hue, from the page to the shadows. */
 :root {
   /* A sideways swipe on a trackpad must not leave the page, nor pull it about. */
   overscroll-behavior: none;
 
   /* Off-white, so large areas do not dazzle. */
-  --page: #dfe8ea;
-  --paper: #f6f9fa;
-  --ink: #1d3a42;
-  --ink-soft: #4b6670;
-  --mist: #e4eef0;
-  --mist-deep: #c9dade;
+  --page: #dbe8f0;
+  --paper: #fafdff;
+  --ink: #143447;
+  --ink-soft: #456475;
+  --mist: #e3eef5;
+  --mist-deep: #c5d9e5;
   /* Icons lying on the map itself. */
-  --marker: #f6f9fa;
-  --amber: #b9530d;
-  --on-amber: #ffffff;
+  --marker: #fafdff;
+  --accent: #097aba;
+  --on-accent: #ffffff;
   --alert: #a8321f;
   --route: #1a73e8;
-  --shade: rgb(29 58 66 / 0.16);
-  /* The campus drawn flat, while the model is on its way. */
-  --land: #b9d99a;
-  --water: #6fb9de;
-  --street: #ffffff;
+  --shade: rgb(16 52 78 / 0.16);
+
+  /* Zen Maru Gothic has no Thai. Anuphan does. */
+  --lettering: 'Narrow Signs', 'Zen Maru Gothic', 'Anuphan Variable', sans-serif;
+  --writing: 'Narrow Signs', 'Zen Maru Gothic', 'Anuphan Variable', system-ui, sans-serif;
 
   --float: 0 1px 2px var(--shade), 0 4px 16px var(--shade);
   --raise: 0 2px 6px var(--shade), 0 14px 44px var(--shade);
@@ -50,30 +59,29 @@
   --grand: 0.7s;
   --stagger: 0.04s;
   --breath: 2.8s;
+  /* For the play state of what never stops moving by itself. */
+  --motion: running;
 
   color-scheme: light;
   transition:
-    --page var(--grand), --paper var(--grand), --ink var(--grand), --ink-soft var(--grand), --mist var(--grand), --mist-deep var(--grand), --marker var(--grand), --amber var(--grand),
-    --on-amber var(--grand), --alert var(--grand), --shade var(--grand);
+    --page var(--grand), --paper var(--grand), --ink var(--grand), --ink-soft var(--grand), --mist var(--grand), --mist-deep var(--grand), --marker var(--grand), --accent var(--grand),
+    --on-accent var(--grand), --alert var(--grand), --shade var(--grand);
 }
 
 :root[data-theme='dark'] {
-  /* Noir: charcoal greys, as the set is at night, with one amber accent like its lit windows. */
-  --page: #0b0c0e;
-  --paper: #191b1f;
-  --ink: #f2efe9;
-  --ink-soft: #aaa8a2;
-  --mist: #2a2d32;
-  --mist-deep: #43474e;
-  --marker: #34373d;
-  --amber: #ffab52;
-  --on-amber: #201408;
+  /* The same hue at night. The accent is a lighter tint, as #097aba is too dim to read on the dark. */
+  --page: #090d12;
+  --paper: #141b23;
+  --ink: #edf3f7;
+  --ink-soft: #a3b1bc;
+  --mist: #222c37;
+  --mist-deep: #3b4957;
+  --marker: #2d3945;
+  --accent: #4fb4ea;
+  --on-accent: #04202f;
   --alert: #ff9c86;
   --route: #5aa2ff;
   --shade: rgb(0 0 0 / 0.55);
-  --land: #2c4a3a;
-  --water: #1f4d73;
-  --street: #6b7280;
   color-scheme: dark;
 }
 
@@ -82,6 +90,11 @@
   background: var(--page);
   hanging-punctuation: first last;
   -webkit-font-smoothing: antialiased;
+}
+
+/* Set by src/lib/idle.ts. */
+:root[data-asleep] {
+  --motion: paused;
 }
 
 @media (prefers-reduced-motion: reduce) {

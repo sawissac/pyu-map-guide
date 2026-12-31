@@ -635,7 +635,12 @@ function onto(plot: Plot, [x, y]: MapPoint): Point {
 /** Where the two big names stand: by the lake, and towards the highway. */
 const LAKE_NAME: MapPoint = [1226, -26]
 const ROAD_NAME: MapPoint = [1134, -191]
-/** The hut with a roof of leaves by the car park, and the wooden platform on the lake. */
+/** The walk out to the wooden platform on the lake, and the platform. */
+export const LAKE_DECKS: MapPoint[][] = [
+  [[1230, 0], [1230, 4], [1249, 6], [1249, 2]],
+  [[1247, -6], [1262, -4], [1259, 14], [1244, 12]],
+]
+/** The hut with a roof of leaves by the car park, and that platform. */
 const grounds: Build = (model) => {
   const [hx, hz] = onto(V_LUMDEE, [1064, -6])
   for (const dx of [-0.36, 0.36]) for (const dz of [-0.3, 0.3]) model.post(hx + dx, hz + dz, 0, 0.62, 0.045, PLANK)
@@ -653,8 +658,7 @@ const grounds: Build = (model) => {
     sheet(model, corners.map((p) => lake(p, 0.17)), PLANK, WOOD, WOOD)
     for (const p of corners) model.post(lake(p, 0).x, lake(p, 0).z, -0.3, 0.3, 0.07, WOOD)
   }
-  deck([[1230, 0], [1230, 4], [1249, 6], [1249, 2]])
-  deck([[1247, -6], [1262, -4], [1259, 14], [1244, 12]])
+  for (const corners of LAKE_DECKS) deck(corners)
   sheet(model, [lake([1248, -4], 0.82), lake([1261, -2], 0.82), lake([1259, 7], 0.72), lake([1246, 5], 0.72)], SAND_EDGE, SHEET)
   for (const p of [[1249, -3], [1260, -1], [1258, 6], [1247, 4]] as MapPoint[]) model.post(lake(p, 0).x, lake(p, 0).z, 0.17, 0.78, 0.04, SAND_EDGE)
 }

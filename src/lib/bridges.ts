@@ -3,7 +3,9 @@ import { ROADS } from '../data/roads'
 import type { MapPoint } from '../data/types'
 import { sampleGround } from './groundField'
 import { Model, UP, V } from './model'
-import { SCALE, toWorld } from './space'
+import { SCALE, toMap, toWorld } from './space'
+import { LAKE_DECKS } from './vCommunity'
+import { WATER_DROP } from './waterGlsl'
 
 /*
  * A bridge wherever a road or a footpath crosses water: humped stone under roads, and planks on piles for footpaths.
@@ -119,6 +121,10 @@ function build(model: Model, bridge: Bridge) {
   }
 }
 
+const PILE = 0.08
+/** How many gaps there are between the posts of a wooden bridge. */
+const postsOf = ({ long }: Bridge) => Math.max(2, Math.round(long / 0.9))
+
 /** Boards across two bearers, on piles that stand in the water, with a rail on both sides. */
 function buildWooden(model: Model, bridge: Bridge) {
   const { from, along, long, wide } = bridge
@@ -132,7 +138,7 @@ function buildWooden(model: Model, bridge: Bridge) {
     const y = (s: number) => deck(bridge, s) + 0.04
     model.flat([at(a, -wide / 2, y(a)), at(b, -wide / 2, y(b)), at(b, wide / 2, y(b)), at(a, wide / 2, y(a))], UP, PLANKS[(i * 7) % 3 ? 0 : 1])
   }
-  const posts = Math.max(2, Math.round(long / 0.9))
+  const posts = postsOf(bridge)
   for (const way of [-1, 1]) {
     const edge = (way * wide) / 2
     for (let i = 0; i < PIECES; i++) {
@@ -143,7 +149,7 @@ function buildWooden(model: Model, bridge: Bridge) {
     for (let i = 0; i <= posts; i++) {
       const s = i / posts
       const foot = at(s, edge, 0)
-      model.post(foot.x, foot.z, 0, deck(bridge, s) + 0.4, 0.08, WOOD)
+      model.post(foot.x, foot.z, 0, deck(bridge, s) + 0.4, PILE, WOOD)
     }
   }
 }
@@ -152,5 +158,25 @@ function buildWooden(model: Model, bridge: Bridge) {
 export function createBridges(): THREE.BufferGeometry {
   const model = new Model(0)
   for (const bridge of BRIDGES) (bridge.wooden ? buildWooden : build)(model, bridge)
+  return model.build(0, 0)
+}
+
+/** What the wooden bridges and the platform on the lake stand on, from the lawn's height down to the water. */
+export function createPiles(): THREE.BufferGeometry {
+  const model = new Model(0)
+  const stand = (x: number, z: number) => {
+    if (sampleGround(...toMap(x, z)).water < 0) model.post(x, z, -WATER_DROP, 0, PILE, WOOD)
+  }
+  for (const bridge of BRIDGES.filter(({ wooden }) => wooden)) {
+    const { from, along, long, wide } = bridge
+    const posts = postsOf(bridge)
+    for (const across of [-wide / 2, wide / 2]) {
+      for (let i = 0; i <= posts; i++) {
+        const far = (long * i) / posts
+        stand(from[0] + along[0] * far - along[1] * across, from[1] + along[1] * far + along[0] * across)
+      }
+    }
+  }
+  for (const corner of LAKE_DECKS.flat()) stand(...toWorld(corner))
   return model.build(0, 0)
 }

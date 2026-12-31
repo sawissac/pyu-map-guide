@@ -87,7 +87,7 @@
 }
 
 .photo-review__caption:focus-visible {
-  border-color: var(--amber);
+  border-color: var(--accent);
   outline: none;
 }
 
@@ -118,8 +118,8 @@
 }
 
 .photo-review__button--primary {
-  background: var(--amber);
-  color: var(--on-amber);
+  background: var(--accent);
+  color: var(--on-accent);
 }
 
 .photo-review__button:active {

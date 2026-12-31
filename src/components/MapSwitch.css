@@ -28,7 +28,7 @@
   left: 0.25rem;
   width: calc((100% - 0.625rem) / 2);
   border-radius: 1.375rem;
-  background: var(--ink);
+  background: var(--accent);
   transition: translate var(--steady) var(--settle);
 }
 
@@ -64,7 +64,7 @@
 }
 
 .map-switch__option:focus-visible {
-  outline: 2px solid var(--amber);
+  outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
 
