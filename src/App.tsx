@@ -51,8 +51,8 @@ const ZOOM_STEP = 1.5
 /** Below this the sidebar comes up over the model, so it folds once a building is picked. */
 const narrowQuery = window.matchMedia('(max-width: 720px)')
 
-/** The frame counter is for checking speed while developing. The built site leaves it out. */
-const SHOWS_FPS = import.meta.env.DEV
+/** The frame counter and the view of the polygons are for checking the model while developing. The built site leaves them out. */
+const DEVELOPING = import.meta.env.DEV
 
 /** Wide enough for the whole map beside an open panel. */
 const roomyQuery = window.matchMedia('(min-width: 1080px) and (orientation: landscape)')
@@ -106,6 +106,8 @@ export default function App() {
   /** Bumped on every request, so asking for the current shot again re-frames it. */
   const [take, setTake] = useState(0)
   const [showCodes, setShowCodes] = useState(true)
+  /** Whether the model shows the polygons it is built of. */
+  const [polygons, setPolygons] = useState(false)
   /** On a phone, the building sidebar folds down to the picked building. */
   const [listFolded, setListFolded] = useState(false)
   const [panel, setPanel] = useState<Panel | null>(null)
@@ -487,6 +489,7 @@ export default function App() {
               towersPressable={!flat && !routing}
               route={route}
               theme={theme}
+              polygons={polygons}
               onPressBuilding={press}
               onHoverBuilding={(id) => setHoveredId(id && !photographing && isShown(id) ? id : null)}
               onReframe={() => setFolded(true)}
@@ -591,9 +594,9 @@ export default function App() {
                       <WeatherCard />
                     </div>
                   )}
-                  {SHOWS_FPS && (
+                  {DEVELOPING && (
                     <div className="app__readings">
-                      <FpsCounter />
+                      <FpsCounter polygons={polygons && !flat} />
                     </div>
                   )}
                 </Tuck>
@@ -713,6 +716,8 @@ export default function App() {
                         onTopMenu={setTopMenu}
                         dark={theme === 'dark'}
                         onDark={(dark) => setTheme(dark ? 'dark' : 'light')}
+                        polygons={DEVELOPING ? polygons : null}
+                        onPolygons={setPolygons}
                         dragMode={dragMode}
                         onDragMode={setDragMode}
                         onClose={close}

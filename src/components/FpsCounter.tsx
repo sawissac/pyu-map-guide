@@ -8,14 +8,21 @@ const SAMPLE = 1000
 const RESTING = 1
 /** The same for the zoom, which has to keep up with the hand. */
 const ZOOM_SAMPLE = 100
+/** And for the triangles. */
+const LOAD_SAMPLE = 250
+
+/** Such as 1.2M, as the last digits change all the time and say nothing. */
+const short = new Intl.NumberFormat('en', { notation: 'compact', maximumSignificantDigits: 3 })
 
 /**
  * Frames drawn in the last second, and how far the map is zoomed. Says so when the map is resting, since next to nothing
  * is drawn then. The zoom is the height of the picture in world units, so it can be held against `GONE_AT` and the like.
+ * With the polygons in view, also how many triangles are drawn, and in how many draw calls.
  */
-export function FpsCounter() {
+export function FpsCounter({ polygons }: { polygons: boolean }) {
   const [fps, setFps] = useState<number | null>(null)
   const [zoom, setZoom] = useState(0)
+  const [load, setLoad] = useState({ triangles: 0, draws: 0 })
 
   useEffect(() => {
     let from = performance.now()
@@ -33,6 +40,12 @@ export function FpsCounter() {
     }
   }, [])
 
+  useEffect(() => {
+    if (!polygons) return
+    const timer = setInterval(() => setLoad({ triangles: frameCount.triangles, draws: frameCount.draws }), LOAD_SAMPLE)
+    return () => clearInterval(timer)
+  }, [polygons])
+
   return (
     <div className="fps-counter">
       <p className="fps-counter__reading" data-testid="fps-counter-message">
@@ -47,6 +60,16 @@ export function FpsCounter() {
       <p className="fps-counter__reading" data-testid="fps-counter-zoom-message">
         Zoom <span className="fps-counter__number fps-counter__number--long">{zoom || '–'}</span>
       </p>
+      {polygons && (
+        <>
+          <p className="fps-counter__reading" data-testid="fps-counter-triangles-message">
+            <span className="fps-counter__number fps-counter__number--long">{load.triangles ? short.format(load.triangles) : '–'}</span> tris
+          </p>
+          <p className="fps-counter__reading" data-testid="fps-counter-draws-message">
+            <span className="fps-counter__number fps-counter__number--long">{load.draws || '–'}</span> draws
+          </p>
+        </>
+      )}
     </div>
   )
 }

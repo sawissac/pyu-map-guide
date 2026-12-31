@@ -9,6 +9,13 @@
   visibility: hidden;
 }
 
+/* On a handheld each is kept as a picture of its own, which is moved without being drawn again. */
+@media (hover: none) and (pointer: coarse) {
+  .tower-marker {
+    will-change: transform;
+  }
+}
+
 .tower-marker__tag {
   position: relative;
   display: flex;

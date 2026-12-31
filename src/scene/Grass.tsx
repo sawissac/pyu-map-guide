@@ -7,7 +7,7 @@ import { getCast, type Chibi } from '../lib/chibis'
 import { clayUniforms, createClayMaterial } from '../lib/clayMaterial'
 import { sightOf, type Culler } from '../lib/culling'
 import { HANDHELD } from '../lib/frameRate'
-import { createTuft, levelFor, MOST_TUFTS, reachFor, sow, SQUARE, type Level, type Sown, type TuftDetail } from '../lib/grass'
+import { createTuft, levelFor, MOST_TUFTS, reachFor, sow, SQUARE, TUFT_DETAILS, type Level, type Sown, type TuftDetail } from '../lib/grass'
 import { partyFloors, usePartyKey } from '../lib/parties'
 import { PHONE_WIDTH } from '../lib/space'
 import { clearOf } from './planted'
@@ -20,6 +20,9 @@ import type { View } from './view'
 const GROWS_UP_TO = { wide: 40, phone: 120 }
 /** Seconds the grass takes to grow or to go, however fast the zoom goes past that height. */
 const GROW_SECONDS = 1.3
+/** Once the picture is this many times that high, a tuft is a pixel or two, so it goes this many times as fast. */
+const WELL_PAST = 1.2
+const HURRY = 5
 /** Shares of that time: until the ground is as smooth as the grass, and from when on the tufts come up. */
 const SMOOTH = 0.4
 const TUFTS_FROM = 0.3
@@ -109,7 +112,7 @@ export function Grass({ view, culler, roaming, still }: GrassProps) {
     return { clear, squares: new Map<string, Sown>(), drawn: '', seen: new THREE.Matrix4(), whole: false, feet: NOBODY }
     // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [plots, parties])
-  const layers = useMemo(() => ({ near: createLayer('near'), far: createLayer('far') }), [])
+  const layers = useMemo(() => ({ near: createLayer('near'), far: createLayer('far'), speck: createLayer('speck') }), [])
   const material = useMemo(() => {
     const clay = createClayMaterial({ variant: 'grass', roughness: 0.9, dent: 0.42 })
     clay.side = THREE.DoubleSide
@@ -120,11 +123,12 @@ export function Grass({ view, culler, roaming, still }: GrassProps) {
   useFrame(({ camera, size: screen }, delta) => {
     if (!group.current) return
     const now = grown.current
-    const growing = culler.span < GROWS_UP_TO[HANDHELD || screen.width <= PHONE_WIDTH ? 'phone' : 'wide']
+    const limit = GROWS_UP_TO[HANDHELD || screen.width <= PHONE_WIDTH ? 'phone' : 'wide']
+    const growing = culler.span < limit
     const goal = growing ? 1 : 0
     if (now.share !== goal) {
       // At once when the loading screen lifts, since the view behind it was another.
-      const step = still || now.all ? 1 : Math.min(delta, 1 / 20) / GROW_SECONDS
+      const step = still || now.all ? 1 : (Math.min(delta, 1 / 20) / GROW_SECONDS) * (culler.span > limit * WELL_PAST ? HURRY : 1)
       now.share = goal > now.share ? Math.min(goal, now.share + step) : Math.max(goal, now.share - step)
       invalidate()
     }
@@ -186,14 +190,13 @@ export function Grass({ view, culler, roaming, still }: GrassProps) {
     if (drawn === field.drawn && field.feet === feet) return
     field.drawn = drawn
     field.feet = feet
-    for (const detail of ['near', 'far'] as const) fill(layers[detail], ready.filter((square) => square.detail === detail), feet)
+    for (const detail of TUFT_DETAILS) fill(layers[detail], ready.filter((square) => square.detail === detail), feet)
   }, 0.6)
 
   useEffect(
     () => () => {
       clayUniforms.uGrass.value = clayUniforms.uGrassUp.value = 0
-      layers.near.dispose()
-      layers.far.dispose()
+      for (const layer of Object.values(layers)) layer.dispose()
       material.dispose()
     },
     [layers, material],
@@ -202,8 +205,9 @@ export function Grass({ view, culler, roaming, still }: GrassProps) {
   // It casts no shadow, which would only darken the flat greens and be drawn twice more.
   return (
     <group ref={group}>
-      <mesh geometry={layers.near} material={material} receiveShadow frustumCulled={false} />
-      <mesh geometry={layers.far} material={material} receiveShadow frustumCulled={false} />
+      {TUFT_DETAILS.map((detail) => (
+        <mesh key={detail} geometry={layers[detail]} material={material} receiveShadow frustumCulled={false} />
+      ))}
     </group>
   )
 }

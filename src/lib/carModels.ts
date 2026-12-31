@@ -25,8 +25,8 @@ const TRIM = '#3a4044'
 const HEADLIGHT = '#fff1bd'
 const TAILLIGHT = '#c0392b'
 
-/** A car has two models: one for close up, and one with a tenth of the faces for when it is only a few pixels long. */
-export type CarDetail = 'near' | 'far'
+/** A car has three models: one for close up, one with a tenth of the faces, and a few blocks for when it is only some pixels long. */
+export type CarDetail = 'near' | 'far' | 'speck'
 /** The one that is being made. */
 let detail: CarDetail = 'near'
 
@@ -101,10 +101,38 @@ function songthaew() {
 
 const SHAPES = { sedan, pickup, songthaew }
 
+/** What is dark under and around a car, its wheels and bumpers, in one block. Without it, a full car park would look brighter from afar. */
+const under = () => box([1.6, 0.26, 0.76], [0, 0.15, 0], TRIM)
+
+/** The same three as blocks, with no more than their paint and their windows. */
+const SPECKS = {
+  sedan: () => [under(), box([1.5, 0.28, 0.7], [0, 0.42, 0], PAINTED), box([0.8, 0.28, 0.64], [-0.06, 0.69, 0], GLASS), box([0.64, 0.09, 0.66], [-0.08, 0.87, 0], PAINTED)],
+  pickup: () => [
+    under(),
+    box([0.86, 0.3, 0.7], [0.33, 0.43, 0], PAINTED),
+    box([0.56, 0.28, 0.64], [0.18, 0.69, 0], GLASS),
+    box([0.42, 0.09, 0.66], [0.16, 0.87, 0], PAINTED),
+    box([0.66, 0.3, 0.72], [-0.44, 0.44, 0], PAINTED),
+    box([0.58, 0.02, 0.6], [-0.44, 0.6, 0], TRIM),
+  ],
+  songthaew: () => [
+    under(),
+    box([1.52, 0.29, 0.72], [0, 0.43, 0], RED),
+    box([0.46, 0.28, 0.64], [0.33, 0.69, 0], GLASS),
+    box([0.94, 0.42, 0.6], [-0.3, 0.77, 0], TRIM),
+    box([1, 0.09, 0.74], [-0.3, 1, 0], RED),
+    // The rack on its roof.
+    box([0.9, 0.055, 0.22], [-0.3, 1.09, 0], HUB),
+    box([0.32, 0.09, 0.66], [0.31, 0.87, 0], RED),
+  ],
+}
+
 /** Height of the picture, in world units, up to which the fine model shows. */
 export const CAR_NEAR_UP_TO = 42
+/** And up to which it is more than a few blocks. */
+export const CAR_FAR_UP_TO = 125
 
 export function createCarGeometry(kind: CarKind, wanted: CarDetail): THREE.BufferGeometry {
   detail = wanted
-  return merged([...SHAPES[kind](), ...wheels(), ...ends()])
+  return merged(detail === 'speck' ? SPECKS[kind]() : [...SHAPES[kind](), ...wheels(), ...ends()])
 }

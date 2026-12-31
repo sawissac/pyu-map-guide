@@ -1,4 +1,5 @@
 import type { MapPoint } from '../data/types'
+import { HANDHELD } from './frameRate'
 import type { MarkerNodes } from './markerNodes'
 import { JUNCTIONS, junctionsAlong, type Route } from './routes'
 import { PHONE_WIDTH } from './space'
@@ -65,6 +66,12 @@ const EDGE = 8
 
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value))
 
+/** On whole pixels of the screen, or the letters of something that is moved as a picture would blur. */
+const snap = (value: number) => {
+  const sharp = window.devicePixelRatio || 1
+  return Math.round(value * sharp) / sharp
+}
+
 /** Where a spot falls on the stage, in pixels, and whether it is in sight. */
 export type ScreenSpot = { x: number; y: number; seen: boolean }
 
@@ -121,7 +128,7 @@ export function placeMarkers<A extends MarkerTraits>(nodes: MarkerNodes, anchors
       // Without its label, a marker belongs right over its stem.
       node.style.removeProperty('--label-shift')
     }
-    node.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`
+    node.style.transform = HANDHELD ? `translate(${snap(x)}px, ${snap(y)}px)` : `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`
   }
   return taken
 }
@@ -174,7 +181,6 @@ export function placeNames<A extends { id: string; /** Its building. */ of: stri
     for (const { id } of names) nodes.get(id)?.style.setProperty('opacity', '0')
     return
   }
-  const sharp = window.devicePixelRatio || 1
   const tag = stage > PHONE_WIDTH ? 15 : 13
   const rooms = [...taken]
   for (const name of names) {
@@ -201,8 +207,7 @@ export function placeNames<A extends { id: string; /** Its building. */ of: stri
     // One that goes away fades where it was.
     const [left, top] = places[place < 0 ? Math.max(0, own.place) : place]
     own.place = place
-    // On whole pixels of the screen, or the letters would blur.
-    node.style.transform = `translate(${Math.round(left * sharp) / sharp}px, ${Math.round(top * sharp) / sharp}px)`
+    node.style.transform = `translate(${snap(left)}px, ${snap(top)}px)`
     if (place >= 0) rooms.push({ west: left, north: top, east: left + width, south: top + height })
   }
 }

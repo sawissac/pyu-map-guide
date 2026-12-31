@@ -3,11 +3,13 @@ import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js'
 import { clayUniforms } from './clayMaterial'
 import { FILM_GLSL, filmExposure, filmUniforms } from './film'
 import type { Zone } from './focusZone'
+import { frameCount } from './frameCount'
 import { HANDHELD } from './frameRate'
 import { NOISE_GLSL, SHAFT_GLSL } from './glsl'
 import { ROOM_GLSL } from './roomLight'
 import { blurScale, blurWidth, type Lens } from './lens'
 import { PLAIN_PRINT, type Print } from './photo'
+import { drawTwice } from './polygons'
 import { mulberry32 } from './space'
 
 const QUAD_VERTEX = /* glsl */ `
@@ -335,6 +337,25 @@ void main() {
 }
 `
 
+/** The model behind its polygons, dark enough for them to stand out. */
+const FACES_FRAGMENT = /* glsl */ `
+varying vec2 vUv;
+uniform sampler2D tInput;
+uniform float uExposure;
+void main() {
+  gl_FragColor = vec4(min(texture(tInput, vUv).rgb * uExposure, vec3(1.0)) * 0.3, 1.0);
+}
+`
+
+/** The edges of the polygons, all in one colour whatever the light. How much of a pixel they cover is in the alpha. */
+const EDGES_FRAGMENT = /* glsl */ `
+varying vec2 vUv;
+uniform sampler2D tInput;
+void main() {
+  gl_FragColor = vec4(0.42, 0.90, 1.0, min(texture(tInput, vUv).a, 1.0) * 0.6);
+}
+`
+
 /** How deep the picture is at one spot, spread over three bytes. */
 const DEPTH_FRAGMENT = /* glsl */ `
 uniform sampler2D tDepth;
@@ -412,7 +433,7 @@ export type FrameSettings = {
   zoneStrength: number
   /** Scales the blur of the lens, from 0 to 1. */
   lensBlur: number
-  /** Leaves out the motion blur and most of the lens blur's samples, for a handheld that is being dragged. */
+  /** Leaves out the motion blur and most of the lens blur's samples, for a handheld whose camera moves. */
   light: boolean
   /** Seconds since the last rendered frame. */
   delta: number
@@ -423,6 +444,8 @@ export type FrameSettings = {
    * film grade, so that the colours of a drawing come through true.
    */
   plain: number
+  /** Shows the edges of every triangle over a darkened model, without lens, haze or film, for a look at how it is built. */
+  polygons?: boolean
   /** What photo mode makes of it. Left out, the lens alone counts. */
   print?: Print
   /** The part of the view that photo mode keeps, in shares of it from the bottom left: a corner, then the size. */
@@ -440,7 +463,7 @@ type Exposure = {
 const ALL = new THREE.Vector4(0, 0, 1, 1)
 /** The haze is worked out at the picture's size halved this many times. It has no detail to lose, and each pixel of it is a lot of work. */
 const HAZE_HALVED = HANDHELD ? 2 : 1
-/** Samples of the blur: for each frame, for one while a handheld is dragged, for one that is aimed with, and for a picture that is kept. */
+/** Samples of the blur: for each frame, for one while the camera of a handheld moves, for one that is aimed with, and for a picture that is kept. */
 const BLUR_SAMPLES = { frame: HANDHELD ? 48 : 78, light: 30, aimed: HANDHELD ? 78 : 180, kept: 260 }
 
 /** Renders the set through a simulated tilt lens, haze and film grade. */
@@ -507,6 +530,8 @@ export class CinemaPipeline {
   private readonly upPass: THREE.ShaderMaterial
   private readonly gradePass: THREE.ShaderMaterial
   private readonly depthPass: THREE.ShaderMaterial
+  private readonly facesPass: THREE.ShaderMaterial
+  private readonly edgesPass: THREE.ShaderMaterial
   private readonly probe = new THREE.WebGLRenderTarget(1, 1, { depthBuffer: false })
 
   constructor(renderer: THREE.WebGLRenderer) {
@@ -604,6 +629,8 @@ export class CinemaPipeline {
       uGrainSize: { value: 1 },
     })
     this.depthPass = pass(DEPTH_FRAGMENT, { tDepth: s.tDepth, uAt: { value: new THREE.Vector2() } })
+    this.facesPass = pass(FACES_FRAGMENT, { tInput: { value: this.scene.texture }, uExposure: { value: 1 } })
+    this.edgesPass = pass(EDGES_FRAGMENT, { tInput: { value: this.scene.texture } }, { transparent: true })
 
     const random = mulberry32(4242)
     const seed = new Float32Array(DUST_COUNT * 4)
@@ -689,7 +716,7 @@ export class CinemaPipeline {
 
   /** Draws a frame on the canvas, or on `sheet`. */
   render(scene: THREE.Scene, camera: THREE.PerspectiveCamera, settings: FrameSettings, sheet: THREE.WebGLRenderTarget | null = null) {
-    const { lens, focus, zone, zoneStrength, lensBlur, delta, time, light, plain, print = PLAIN_PRINT, kept = ALL } = settings
+    const { lens, focus, zone, zoneStrength, lensBlur, delta, time, light, plain, polygons, print = PLAIN_PRINT, kept = ALL } = settings
     const { renderer, shared, taking } = this
     /** Size of the whole view. A picture that is taken may be a part of it, and must look the same. */
     const whole = taking ?? { width: this.width, height: this.height }
@@ -751,6 +778,15 @@ export class CinemaPipeline {
 
     // The backdrop is painted for a neutral print, so cancel out each lens's brightness.
     scene.backgroundIntensity = 1 / lens.exposure
+    if (polygons && !this.bare) {
+      this.drawPolygons(scene, camera, lens.exposure)
+      grade.tFrame.value = this.composed.texture
+      grade.uPlain.value = 1
+      this.draw(this.gradePass, sheet)
+      this.hasPrevious = false
+      return
+    }
+
     renderer.setRenderTarget(this.scene)
     renderer.clear()
     filmExposure.value = lens.exposure
@@ -801,6 +837,36 @@ export class CinemaPipeline {
 
     this.prevViewProj.copy(this.viewProj)
     this.hasPrevious = true
+  }
+
+  /** Puts the model and the edges of its triangles together, and counts what the model alone takes. */
+  private drawPolygons(scene: THREE.Scene, camera: THREE.PerspectiveCamera, exposure: number) {
+    const { renderer } = this
+    const { autoClear } = renderer
+    const clearAlpha = renderer.getClearAlpha()
+    drawTwice(
+      scene,
+      () => {
+        renderer.setRenderTarget(this.scene)
+        renderer.clear()
+        renderer.render(scene, camera)
+        frameCount.triangles = renderer.info.render.triangles
+        frameCount.draws = renderer.info.render.calls
+        this.facesPass.uniforms.uExposure.value = exposure
+        this.draw(this.facesPass, this.composed)
+      },
+      () => {
+        // How far off the faces are stays, so that they hide the edges behind them.
+        renderer.autoClear = false
+        renderer.setClearAlpha(0)
+        renderer.setRenderTarget(this.scene)
+        renderer.clear(true, false, false)
+        renderer.render(scene, camera)
+        this.draw(this.edgesPass, this.composed)
+        renderer.setClearAlpha(clearAlpha)
+        renderer.autoClear = autoClear
+      },
+    )
   }
 
   /** The spot in the world that shows at a point of the frame drawn last, in shares of it from the bottom left. */
@@ -896,6 +962,8 @@ export class CinemaPipeline {
       this.upPass,
       this.gradePass,
       this.depthPass,
+      this.facesPass,
+      this.edgesPass,
       this.dust.material,
     ]) m.dispose()
     this.dust.geometry.dispose()

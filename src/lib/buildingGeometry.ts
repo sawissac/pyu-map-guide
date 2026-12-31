@@ -253,7 +253,7 @@ function buildOne(building: PlainBuilding, order: number): Built {
 /** Every building on the map in one mesh, of which each can be left out. */
 export function createBuildingParts(): Parts {
   const built = BUILDINGS.map((building, order) => buildOne(building, order))
-  return joinParts(built.filter(({ soft, crisp }) => soft.length + crisp.length > 0).map(joined))
+  return joinParts(built.filter(({ soft, crisp }) => soft.length + crisp.length > 0).map(joined), true)
 }
 
 /** One building by itself, or null when it is not on the map. */

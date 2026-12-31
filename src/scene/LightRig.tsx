@@ -26,6 +26,11 @@ const DISTANCE = 340
 const SHADOW_REACH = 186
 /** Detail of the shadows. Two of these are drawn again every few frames, which weighs on a handheld. */
 const SHADOW_MAP = HANDHELD ? 2048 : 4096
+/**
+ * Least time between two drawings of shadows while the camera of a handheld moves, in milliseconds. Things come and go
+ * with every frame then, and a shadow that is a little late is not seen, but a late frame is.
+ */
+const SHADOW_REST = 180
 
 /** The sun swings to one side, back, then to the other, in this many seconds. */
 const SUN_LAP = 260
@@ -73,8 +78,8 @@ export function LightRig({ view, theme, still }: LightRigProps) {
   const fill = useRef<THREE.HemisphereLight>(null)
   /** How far into the night it is, before easing. */
   const night = useRef(theme === 'dark' ? 1 : 0)
-  /** Which light drew its shadows last. */
-  const turn = useRef(0)
+  /** Which light drew its shadows last and when, and how many of the two have yet to learn of something that came or went. */
+  const shade = useRef({ turn: 0, at: 0, owed: 0 })
   const invalidate = useThree((state) => state.invalidate)
   const gl = useThree((state) => state.gl)
 
@@ -128,16 +133,23 @@ export function LightRig({ view, theme, still }: LightRigProps) {
   }, -1)
 
   // Right before the frame is drawn. The two lights take turns, as drawing both at once makes for one long frame among
-  // short ones. When something has come or gone, though, both have to know at once.
+  // short ones. Only at first, and where frames are few, do they not.
   useFrame(() => {
-    const both = gl.shadowMap.needsUpdate
-    if (!both && !view.shadowDue) return
+    const lights = [key.current, sun.current]
+    const s = shade.current
+    if (gl.shadowMap.needsUpdate) s.owed = lights.length
+    const now = performance.now()
+    const wait = HANDHELD && view.moving && now - s.at < SHADOW_REST
+    gl.shadowMap.needsUpdate = !wait && (s.owed > 0 || view.shadowDue)
+    if (!gl.shadowMap.needsUpdate) return
+    const both = still || lights.some((light) => !light?.shadow.map)
     view.shadowDue = false
-    turn.current = 1 - turn.current
-    ;[key.current, sun.current].forEach((light, i) => {
-      if (light) light.shadow.autoUpdate = both || i === turn.current
+    s.turn = 1 - s.turn
+    s.at = now
+    s.owed = both ? 0 : Math.max(0, s.owed - 1)
+    lights.forEach((light, i) => {
+      if (light) light.shadow.autoUpdate = both || i === s.turn
     })
-    gl.shadowMap.needsUpdate = true
   }, 0.9)
 
   const shadow = {

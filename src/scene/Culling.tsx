@@ -16,10 +16,10 @@ type CullingProps = {
 
 /** Sorts out what to draw, after the camera has moved and before the frame is drawn. */
 export function Culling({ view, culler, revealed }: CullingProps) {
-  useFrame(({ camera, gl, clock }) => {
+  useFrame(({ camera, gl, clock, size, viewport }) => {
     culler.finer = view.photo ? PHOTO_FINER : 1
     const sun = clayUniforms.uSunDir.value
-    const added = culler.update(camera as PerspectiveCamera, view.focus, sun, clock.elapsedTime, !revealed)
+    const added = culler.update(camera as PerspectiveCamera, view.focus, sun, size.height * viewport.dpr, clock.elapsedTime, !revealed)
     if (added) gl.shadowMap.needsUpdate = true
   }, 0.5)
 

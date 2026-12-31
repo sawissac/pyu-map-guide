@@ -26,15 +26,20 @@ export function CulledParts({ culler, parts, material, height }: CulledPartsProp
     return culler.add({
       boxes: ranges.map(({ box }) => box),
       height,
+      trims: ranges.some(({ kept }) => kept),
       show: (seen, casting) => {
         const sorted = drawOrder(seen, casting)
         inPicture = inShadow = 0
         sorted.order.forEach((part, place) => {
-          const { start, count } = ranges[part]
-          for (let i = 0; i < count; i++) index.array[inShadow + i] = start + i
+          const { start, count: all, order, kept } = ranges[part]
+          const count = kept?.[culler.trim] ?? all
+          for (let i = 0; i < count; i++) index.array[inShadow + i] = start + (order ? order[i] : i)
           inShadow += count
           if (place < sorted.inPicture) inPicture = inShadow
         })
+        // Only what is drawn goes to the graphics card.
+        index.clearUpdateRanges()
+        index.addUpdateRange(0, inShadow)
         index.needsUpdate = true
         target.visible = inShadow > 0
       },

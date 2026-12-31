@@ -1,4 +1,4 @@
-import { IconBallFootball, IconCamera, IconCopyright, IconHelp, IconLayoutNavbar, IconMaximize, IconMoon, IconStackFront, IconTag, type TablerIcon } from '@tabler/icons-react'
+import { IconBallFootball, IconCamera, IconCopyright, IconHelp, IconLayoutNavbar, IconMaximize, IconMoon, IconPolygon, IconStackFront, IconTag, type TablerIcon } from '@tabler/icons-react'
 import { CAN_FILL_SCREEN, setFullScreen, useFullScreen } from '../lib/fullScreen'
 import type { DragMode } from '../lib/shots'
 import { setSeason, useSeason, type Season } from '../lib/weather'
@@ -35,6 +35,9 @@ type MoreMenuProps = {
   onTopMenu: (show: boolean) => void
   dark: boolean
   onDark: (dark: boolean) => void
+  /** Whether the model shows the polygons it is built of. Null where that cannot be asked for. */
+  polygons: boolean | null
+  onPolygons: (show: boolean) => void
   dragMode: DragMode
   onDragMode: (mode: DragMode) => void
   /** Called before anything that leads away from the menu. Settings leave it open. */
@@ -56,6 +59,8 @@ export function MoreMenu({
   onTopMenu,
   dark,
   onDark,
+  polygons,
+  onPolygons,
   dragMode,
   onDragMode,
   onClose,
@@ -97,6 +102,7 @@ export function MoreMenu({
         {topMenu !== null && setting('Top menu', IconLayoutNavbar, 'more-menu-top-menu-button', topMenu, onTopMenu)}
         {setting('Dark mode', IconMoon, 'app-theme-button', dark, onDark)}
         {CAN_FILL_SCREEN && setting('Full screen', IconMaximize, 'more-menu-full-screen-button', fullScreen, setFullScreen)}
+        {polygons !== null && !flat && setting('Polygons', IconPolygon, 'more-menu-polygons-button', polygons, onPolygons)}
       </div>
       {/* The flat map has no weather, and only slides. */}
       {!flat && (

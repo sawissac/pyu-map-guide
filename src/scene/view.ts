@@ -32,10 +32,14 @@ export type View = {
   flatness: number
   /** Whether someone is dragging the map. Drawing gets lighter meanwhile, so it keeps up with the hand. */
   dragging: boolean
+  /** Whether the camera moves over the map, by hand or by itself. Not while exploring or in photo mode. */
+  moving: boolean
   /** Whether a handheld draws fewer frames, because nobody has touched the map for a while. */
   idle: boolean
   /** Whether the next frame draws the shadows of one of the two lights again. Set by AnimationClock, cleared by LightRig. */
   shadowDue: boolean
+  /** Whether the polygons of the model show, which takes about twice the work. Written by CinemaRenderer. */
+  polygons: boolean
   /** How much longer photo mode makes the lens. 1 outside it. */
   zoom: number
   /** How far photo mode tips the camera over sideways, in degrees. */
@@ -53,8 +57,10 @@ export function createView(): View {
     lensBlur: 1,
     flatness: 0,
     dragging: false,
+    moving: false,
     idle: false,
     shadowDue: false,
+    polygons: false,
     zoom: 1,
     roll: 0,
     photo: null,

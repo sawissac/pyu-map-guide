@@ -34,8 +34,9 @@ export function SpeedGuard({ view, onSharpness }: SpeedGuardProps) {
     const gap = now - g.last
     g.last = now
     // Browsers hold back a page behind another window, and the map itself slows down while nobody touches it.
-    // Neither says anything about the device, nor does the flat map about how it copes with the model.
-    if (gap > PAUSE || view.idle || view.flatness > 0 || !document.hasFocus()) {
+    // Neither says anything about the device, nor does the flat map about how it copes with the model, or the model with
+    // its polygons.
+    if (gap > PAUSE || view.idle || view.polygons || view.flatness > 0 || !document.hasFocus()) {
       g.from = Math.max(g.from, now + 1000)
       g.frames = 0
       g.slow = 0

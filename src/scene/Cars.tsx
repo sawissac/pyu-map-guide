@@ -3,13 +3,13 @@ import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { bridgeHeight } from '../lib/bridges'
 import { carSpots } from '../lib/character'
-import { CAR_KINDS, CAR_NEAR_UP_TO, carPaint, createCarGeometry, type CarDetail } from '../lib/carModels'
+import { CAR_KINDS, carPaint, createCarGeometry, type CarDetail } from '../lib/carModels'
 import { clayUniforms, createClayMaterial } from '../lib/clayMaterial'
 import { sightOf, type Culler } from '../lib/culling'
 import { closedRoads, usePartyKey } from '../lib/parties'
 import { createDriveRoutes } from '../lib/props'
 import { mulberry32 } from '../lib/space'
-import { useClose } from './detail'
+import { useCarDetail } from './detail'
 
 const PAINT = ['#c9622a', '#d8d2c4', '#3c6f78', '#8d9698', '#c9622a', '#2f4a52']
 const SPEED = 5.2
@@ -17,11 +17,11 @@ const SPEED = 5.2
 const LANE_OFFSET = 0.3
 
 export function Cars({ culler }: { culler: Culler }) {
-  const close = useClose(culler, CAR_NEAR_UP_TO)
+  const detail = useCarDetail(culler)
   const meshes = useRef<(THREE.InstancedMesh | null)[]>([])
   const shapes = useMemo(() => {
-    const all = (detail: CarDetail) => CAR_KINDS.map((kind) => createCarGeometry(kind, detail))
-    return { near: all('near'), far: all('far') }
+    const all = (wanted: CarDetail) => CAR_KINDS.map((kind) => createCarGeometry(kind, wanted))
+    return { near: all('near'), far: all('far'), speck: all('speck') }
   }, [])
   const material = useMemo(() => createClayMaterial({ vertexColors: true, roughness: 0.42, dent: 0.5 }), [])
   // Roads where a party is on are shut, and cars turn round before them.
@@ -85,13 +85,13 @@ export function Cars({ culler }: { culler: Culler }) {
 
   useEffect(
     () => () => {
-      for (const geometry of [...shapes.near, ...shapes.far]) geometry.dispose()
+      for (const geometry of Object.values(shapes).flat()) geometry.dispose()
       material.dispose()
     },
     [shapes, material],
   )
 
-  return shapes[close ? 'near' : 'far'].map((geometry, kind) => (
+  return shapes[detail].map((geometry, kind) => (
     <instancedMesh
       key={CAR_KINDS[kind]}
       ref={(mesh) => {
@@ -100,7 +100,8 @@ export function Cars({ culler }: { culler: Culler }) {
       args={[undefined, undefined, cars.filter((car) => car.kind === kind).length]}
       geometry={geometry}
       material={material}
-      castShadow
+      // From afar shadows are drawn less often, and would trail behind.
+      castShadow={detail !== 'speck'}
       frustumCulled={false}
     />
   ))

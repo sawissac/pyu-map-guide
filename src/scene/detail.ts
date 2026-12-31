@@ -1,5 +1,6 @@
 import { useFrame } from '@react-three/fiber'
 import { useState } from 'react'
+import { CAR_FAR_UP_TO, CAR_NEAR_UP_TO, type CarDetail } from '../lib/carModels'
 import type { Culler } from '../lib/culling'
 
 /**
@@ -14,4 +15,11 @@ export function useClose(culler: Culler, upTo: number): boolean {
     if (next !== close) setClose(next)
   }, 0.6)
   return close
+}
+
+/** The model that cars are drawn with. */
+export function useCarDetail(culler: Culler): CarDetail {
+  const near = useClose(culler, CAR_NEAR_UP_TO)
+  const far = useClose(culler, CAR_FAR_UP_TO)
+  return near ? 'near' : far ? 'far' : 'speck'
 }

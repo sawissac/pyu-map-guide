@@ -3,9 +3,10 @@ import { useEffect, useEffectEvent } from 'react'
 import { Matrix4 } from 'three'
 import { character } from '../lib/character'
 import { clayUniforms } from '../lib/clayMaterial'
+import { frameCount } from '../lib/frameCount'
 import { HANDHELD, MAX_FPS, SWIFT_FPS } from '../lib/frameRate'
 import { isAsleep } from '../lib/idle'
-import { Pace } from '../lib/pace'
+import { Pace, type Sight } from '../lib/pace'
 import type { View } from './view'
 
 const STEP = 1000 / MAX_FPS
@@ -14,6 +15,10 @@ const SWIFT_STEP = 1000 / SWIFT_FPS
 const LONGEST = 0.1
 /** Least time between two drawings of shadows, in milliseconds. The lights take turns, and shadows creep, so nobody sees it. */
 const SHADOW_STEP = 60
+/** Height of the picture, in world units, from which the map counts as seen from afar. */
+const AFAR = 130
+/** That time on a handheld from there on. Whatever moves is a dot then, and shadows creep by less than a pixel. */
+const SHADOW_STEP_AFAR = 160
 /** How long the camera counts as moving after its last move, in milliseconds. */
 const MOVING = 120
 /** The least turn that counts as a move, and as a share of how far off it is, the least step. Both are about a pixel. */
@@ -97,8 +102,11 @@ export function AnimationClock({ view, still, routed }: { view: View; still: boo
       const laid = view.flatness === 1 && !view.photo && !isRouted() && Math.min(quiet, now - moved) > LAID_AFTER
       view.idle = drawn > SETTLED && (laid || (HANDHELD && quiet > IDLE_AFTER) || (character.resting && quiet > REST_IDLE_AFTER))
       // Under a finger, a map that keeps up with the screen is what feels smooth.
-      const swift = HANDHELD && !view.photo && character.rider === null && now - moved < MOVING && pace.keepsUp(view.flatness > 0)
-      if (swift) pace.drew(now, view.flatness > 0)
+      const afar = frameCount.span > AFAR
+      const sight: Sight = view.flatness > 0 ? 'flat' : afar ? 'far' : 'near'
+      view.moving = !view.photo && character.rider === null && now - moved < MOVING
+      const swift = HANDHELD && view.moving && !view.polygons && pace.keepsUp(sight)
+      if (swift) pace.drew(now, sight)
       due = Math.max(due + (view.idle ? (laid ? LAID_STEP : IDLE_STEP) : swift ? SWIFT_STEP : STEP), now)
       const passed = Math.min(Math.max(0, now - last) / 1000, LONGEST)
       last = now
@@ -107,7 +115,7 @@ export function AnimationClock({ view, still, routed }: { view: View; still: boo
       // On the flat map there is next to nothing that casts one.
       if (now >= shadeFrom && !view.dragging && (view.flatness < 1 || view.idle)) {
         view.shadowDue = true
-        shadeFrom = now + SHADOW_STEP
+        shadeFrom = now + (HANDHELD && afar ? SHADOW_STEP_AFAR : SHADOW_STEP)
       }
       drawn += 1
       advance(clock.elapsedTime + passed)

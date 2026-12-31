@@ -32,8 +32,8 @@ export const BIRD_KINDS = [
 
 type BirdKind = (typeof BIRD_KINDS)[number]
 
-const egg = (radius: number, stretch: Point3, at: Point3, color: string, tilt = 0) =>
-  tinted(new THREE.SphereGeometry(radius, 10, 7).scale(...stretch).rotateZ(tilt).translate(...at), color)
+const egg = (radius: number, stretch: Point3, at: Point3, color: string, tilt = 0, sides = 10) =>
+  tinted(new THREE.SphereGeometry(radius, sides, Math.ceil(sides * 0.7)).scale(...stretch).rotateZ(tilt).translate(...at), color)
 
 /** A flat feathery shape, lying level. Its outline is in x and z. */
 const flat = (outline: [x: number, z: number][], y: number, color: string) => {
@@ -82,6 +82,21 @@ function body(kind: BirdKind) {
     fan([[-long + 0.12, 0.075], [-long + 0.06, 0.11], [-long + 0.075, 0.075], [-long + 0.015, 0.055], [-long + 0.035, 0.022], [-long + 0.005, 0]], -0.023, kind.tip),
   ]
 }
+
+/** One seen from afar, a few pixels long: a body, a head and a tail. In the air it has wings as well, and on the ground it needs none. */
+export const createBirdSpeck = (kind: BirdKind): THREE.BufferGeometry =>
+  merged([
+    egg(0.13, [1.7, 1, 0.95], [0.02, 0, 0], kind.body, 0.3, 5),
+    egg(0.09, [1, 1.1, 1], [0.19, 0.15, 0], kind.head, 0, 4),
+    tinted(new THREE.BoxGeometry(kind.long - 0.1, 0.02, 0.16).translate(-(kind.long + 0.1) / 2, -0.028, 0), kind.tail),
+  ])
+
+/** A wing to go with it. */
+export const createWingSpeck = ({ mid, flight }: BirdKind): THREE.BufferGeometry =>
+  merged([
+    tinted(new THREE.PlaneGeometry(0.28, 0.32).rotateX(-Math.PI / 2).translate(-0.02, 0.04, 0.2), mid),
+    tinted(new THREE.PlaneGeometry(0.2, 0.26).rotateX(-Math.PI / 2).translate(-0.03, 0.04, 0.48), flight),
+  ])
 
 /** A bird in the air, but for its wings. */
 export const createBirdBody = (kind: BirdKind): THREE.BufferGeometry => merged(body(kind))

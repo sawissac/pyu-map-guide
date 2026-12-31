@@ -46,8 +46,13 @@ export function CulledInstances({ culler, geometry, material, instances, height,
         inPicture = sorted.inPicture
         inShadow = sorted.order.length
         target.visible = inShadow > 0
-        target.instanceMatrix.needsUpdate = true
-        if (target.instanceColor) target.instanceColor.needsUpdate = true
+        // Only what is drawn goes to the graphics card.
+        for (const [attribute, each] of [[target.instanceMatrix, 16], [target.instanceColor, 3]] as const) {
+          if (!attribute) continue
+          attribute.clearUpdateRanges()
+          attribute.addUpdateRange(0, inShadow * each)
+          attribute.needsUpdate = true
+        }
       },
     })
   }, [boxes, culler, height, instances])

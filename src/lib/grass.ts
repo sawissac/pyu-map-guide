@@ -33,14 +33,17 @@ export function inGrass(x: number, z: number, from: number) {
   return Math.min(road, water, paved) > from
 }
 
-export type TuftDetail = 'near' | 'far'
+export const TUFT_DETAILS = ['near', 'far', 'speck'] as const
+export type TuftDetail = (typeof TUFT_DETAILS)[number]
 
 /** Half the width of a leaf from its foot to its tip, as height along it and width. The end of a near one is half a circle. */
 const LEAF: Record<TuftDetail, [number, number][]> = {
   near: [[0, 0.055], [0.45, 0.105], [0.76, 0.095], [0.93, 0.06], [1, 0]],
   far: [[0, 0.075], [0.65, 0.12], [1, 0.05]],
+  // As much green as the one before, in half the faces.
+  speck: [[0, 0.1], [1, 0.09]],
 }
-const LEAVES: Record<TuftDetail, number> = { near: 7, far: 5 }
+const LEAVES: Record<TuftDetail, number> = { near: 7, far: 5, speck: 5 }
 
 /** How a square is drawn: with which tufts, and how many quarters of them. */
 export type Level = { detail: TuftDetail; quarters: 1 | 2 | 3 | 4 }
@@ -52,7 +55,7 @@ const LEVELS: (Level & { upTo: number })[] = [
   { upTo: 30, detail: 'far', quarters: 3 },
   // A phone shows grass from further up, where a tuft is only a few pixels wide.
   { upTo: HANDHELD ? 70 : 110, detail: 'far', quarters: 2 },
-  { upTo: Infinity, detail: 'far', quarters: 1 },
+  { upTo: Infinity, detail: HANDHELD ? 'speck' : 'far', quarters: 1 },
 ]
 
 /** The lightest level that looks the same as all of it, where the picture is `height` world units high. */

@@ -10,6 +10,13 @@
   visibility: hidden;
 }
 
+/* On a handheld each is kept as a picture of its own, which is moved without being drawn again. */
+@media (hover: none) and (pointer: coarse) {
+  .building-marker {
+    will-change: transform;
+  }
+}
+
 .building-marker__tag {
   position: relative;
   display: flex;

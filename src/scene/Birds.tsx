@@ -1,24 +1,35 @@
 import { useFrame } from '@react-three/fiber'
 import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
-import { BIRD_KINDS, STAND, createBirdBody, FLYING_SIZE, createBirdWing, createFlocks, createPerched, createStandingBird } from '../lib/birds'
+import { BIRD_KINDS, STAND, createBirdBody, createBirdSpeck, FLYING_SIZE, createBirdWing, createFlocks, createPerched, createStandingBird, createWingSpeck } from '../lib/birds'
 import { clayUniforms, createClayMaterial } from '../lib/clayMaterial'
 import { sightOf, type Culler } from '../lib/culling'
 import { useClose } from './detail'
 
 /** A flying one is about a third as long as a car. */
 const STANDING = 0.4
-/** Height of the picture, in world units, up to which their shadows are more than a dot. */
-const SHADOW_UP_TO = 60
+/** Height of the picture, in world units, up to which they are more than a few pixels long. From there on they are much simpler and cast no shadow. */
+const CLOSE_UP_TO = 60
+/** And up to which they are drawn at all. */
+const SEEN_UP_TO = 230
 
 /** Flocks of birds flapping round and round, and others pecking on the lawns. */
 export function Birds({ culler }: { culler: Culler }) {
-  const casts = useClose(culler, SHADOW_UP_TO)
+  const close = useClose(culler, CLOSE_UP_TO)
+  const there = useClose(culler, SEEN_UP_TO)
   const bodies = useRef<(THREE.InstancedMesh | null)[]>([])
   const wings = useRef<(THREE.InstancedMesh | null)[]>([])
   const stands = useRef<(THREE.InstancedMesh | null)[]>([])
   const shapes = useMemo(
-    () => BIRD_KINDS.map((kind) => ({ id: kind.id, body: createBirdBody(kind), wing: createBirdWing(kind), stand: createStandingBird(kind) })),
+    () =>
+      BIRD_KINDS.map((kind) => {
+        const speck = createBirdSpeck(kind)
+        return {
+          id: kind.id,
+          near: { body: createBirdBody(kind), wing: createBirdWing(kind), stand: createStandingBird(kind) },
+          far: { body: speck, wing: createWingSpeck(kind), stand: speck },
+        }
+      }),
     [],
   )
   const birds = useMemo(() => createFlocks(), [])
@@ -31,6 +42,7 @@ export function Birds({ culler }: { culler: Culler }) {
   const scratch = useMemo(() => ({ dummy: new THREE.Object3D(), flap: new THREE.Matrix4(), mirror: new THREE.Matrix4(), wing: new THREE.Matrix4() }), [])
 
   useFrame(({ camera }) => {
+    if (!there) return
     const time = clayUniforms.uStepTime.value
     const { dummy, flap, mirror, wing } = scratch
     const seen = sightOf(camera)
@@ -86,42 +98,45 @@ export function Birds({ culler }: { culler: Culler }) {
 
   useEffect(
     () => () => {
-      for (const { body, wing, stand } of shapes) {
-        body.dispose()
-        wing.dispose()
-        stand.dispose()
-      }
+      for (const { near, far } of shapes) for (const shape of [...Object.values(near), ...Object.values(far)]) shape.dispose()
       material.dispose()
     },
     [shapes, material],
   )
 
-  return shapes.map(({ id, body, wing, stand }, kind) => {
+  return shapes.map(({ id, near, far }, kind) => {
     const count = birds.filter((bird) => bird.kind === kind).length
+    const { body, wing, stand } = close ? near : far
     return (
-      <group key={id}>
+      <group key={id} visible={there}>
         <instancedMesh
           ref={(mesh) => {
             bodies.current[kind] = mesh
           }}
-          args={[body, material, count]}
-          castShadow={casts}
+          args={[undefined, undefined, count]}
+          geometry={body}
+          material={material}
+          castShadow={close}
           frustumCulled={false}
         />
         <instancedMesh
           ref={(mesh) => {
             wings.current[kind] = mesh
           }}
-          args={[wing, material, count * 2]}
-          castShadow={casts}
+          args={[undefined, undefined, count * 2]}
+          geometry={wing}
+          material={material}
+          castShadow={close}
           frustumCulled={false}
         />
         <instancedMesh
           ref={(mesh) => {
             stands.current[kind] = mesh
           }}
-          args={[stand, material, perched.filter((bird) => bird.kind === kind).length]}
-          castShadow={casts}
+          args={[undefined, undefined, perched.filter((bird) => bird.kind === kind).length]}
+          geometry={stand}
+          material={material}
+          castShadow={close}
           frustumCulled={false}
         />
       </group>

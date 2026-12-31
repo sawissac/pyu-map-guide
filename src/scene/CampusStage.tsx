@@ -109,6 +109,8 @@ type CampusStageProps = {
   towersPressable: boolean
   route: Route | null
   theme: Theme
+  /** Whether the model shows the polygons it is built of. */
+  polygons: boolean
   /** Told of towers and points as well. */
   onPressBuilding: (id: string) => void
   onHoverBuilding: (id: string | null) => void
@@ -142,6 +144,7 @@ export default function CampusStage({
   towersPressable,
   route,
   theme,
+  polygons,
   onPressBuilding,
   onHoverBuilding,
   onReframe,
@@ -266,7 +269,7 @@ export default function CampusStage({
         onReframe={onReframe}
       />
       <Culling view={view} culler={culler} revealed={revealed} />
-      <CinemaRenderer view={view} />
+      <CinemaRenderer view={view} polygons={polygons} />
       <MarkerProjector view={view} nodes={markers} anchors={anchors} names={names} />
       {!revealed && <RouteWarmUp />}
       {route && <RouteLine route={route} still={still} />}

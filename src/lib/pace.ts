@@ -9,20 +9,24 @@ const PAUSE = 100
 /** How many measurements in a row have to be late. */
 const TWICE = 2
 
-/** Finds out whether the device keeps up with SWIFT_FPS, for the model and for the flat map, which is far less work. */
+/** What the map shows: the model from nearby, the model from afar, or the flat map. Each is a different amount of work. */
+export type Sight = 'near' | 'far' | 'flat'
+
+/** Finds out whether the device keeps up with SWIFT_FPS. */
 export class Pace {
   private readonly tries = {
-    model: { last: 0, frames: 0, time: 0, late: 0 },
+    near: { last: 0, frames: 0, time: 0, late: 0 },
+    far: { last: 0, frames: 0, time: 0, late: 0 },
     flat: { last: 0, frames: 0, time: 0, late: 0 },
   }
 
-  keepsUp(flat: boolean) {
-    return this.tries[flat ? 'flat' : 'model'].late < TWICE
+  keepsUp(sight: Sight) {
+    return this.tries[sight].late < TWICE
   }
 
   /** Told of every frame that is drawn at that pace. */
-  drew(now: number, flat: boolean) {
-    const at = this.tries[flat ? 'flat' : 'model']
+  drew(now: number, sight: Sight) {
+    const at = this.tries[sight]
     const gap = now - at.last
     at.last = now
     if (gap > PAUSE) return
