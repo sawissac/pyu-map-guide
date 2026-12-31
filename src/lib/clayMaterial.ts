@@ -1,4 +1,6 @@
 import * as THREE from 'three'
+import { bakedNoise } from './bakedNoise'
+import { HANDHELD } from './frameRate'
 import { LAWN_GLSL, NOISE_GLSL, SHAFT_GLSL } from './glsl'
 import { groundFieldTexture } from './groundField'
 import { TILE_COURSE, TILE_PITCH } from './roofGeometry'
@@ -214,9 +216,9 @@ ${FOOTPRINT_GLSL}
 float woodGrain(vec2 p) {
   float plank = floor(p.y / 62.0);
   vec2 q = vec2(p.x * 0.012 + plank * 7.3, p.y * 0.11);
-  float bend = clayNoise(vec3(q * vec2(1.0, 0.6), plank + 0.5)).x;
+  float bend = clayValue(vec3(q * vec2(1.0, 0.6), plank + 0.5));
   float rings = 0.5 + 0.5 * sin((q.y + bend * 5.5) * 5.2);
-  float fibre = clayNoise(vec3(p.x * 0.05, p.y * 1.9, plank)).x;
+  float fibre = clayValue(vec3(p.x * 0.05, p.y * 1.9, plank));
   return rings * 0.55 + fibre * 0.45;
 }
 #endif
@@ -316,7 +318,7 @@ if (uOpening.w > 0.0) {
     if (uWet > 0.0) {
       // Darker, and roads shine where water stands on them.
       float paved = (1.0 - wet) * (1.0 - smoothstep(-aa, aa, min(fd.x, fd.y)));
-      float puddle = smoothstep(0.42, 0.62, clayNoise(vec3(gp * 0.7, 13.0)).x);
+      float puddle = smoothstep(0.42, 0.62, clayValue(vec3(gp * 0.7, 13.0)));
       base *= mix(1.0, mix(0.80, mix(0.66, 0.46, puddle), paved), uWet * (1.0 - wet));
       clayGloss = max(clayGloss, uWet * paved * mix(0.35, 0.8, puddle));
       // Too small to see from far off.
@@ -349,7 +351,7 @@ if (uOpening.w > 0.0) {
     }
   } else {
     // Cut face of the slab: hand-rolled layers of clay.
-    float wobble = clayNoise(vec3(gp * 0.09, 5.0)).x * 1.3 + clayNoise(vec3(gp * 0.5, 1.0)).x * 0.25;
+    float wobble = clayValue(vec3(gp * 0.09, 5.0)) * 1.3 + clayValue(vec3(gp * 0.5, 1.0)) * 0.25;
     float depth = -vClayPos.y + wobble - 0.7;
     vec3 turf = vec3(0.150, 0.270, 0.075);
     vec3 loam = vec3(0.330, 0.190, 0.105);
@@ -440,7 +442,7 @@ if (uOpening.w > 0.0) {
     float fired = clayHash(vec3(floor(t.x / PITCH + 0.2), floor(row), 4.0));
     diffuseColor.rgb *= mix(1.0, mix(0.95, 1.05, fired), seen);
     // Weathering: darker towards each row's foot, with the odd stained patch.
-    float stain = clayNoise(vClayPos * vec3(0.42, 0.42, 0.42) + 60.0).x;
+    float stain = clayValue(vClayPos * vec3(0.42, 0.42, 0.42) + 60.0);
     diffuseColor.rgb *= mix(1.03, 0.94, smoothstep(0.45, 0.85, stain));
     // Wet tiles are deeper in colour, and shine.
     diffuseColor.rgb *= 1.0 - 0.24 * uWet;
@@ -468,7 +470,7 @@ if (uOpening.w > 0.0) {
     clayGlow += diffuseColor.rgb * vec3(1.0, 0.56, 0.22) * mix(0.12, 1.3, uNight) * mix(1.0, 1.25, isChosen);
   } else if (vWall.x < -2.5) {
     // Boards under the eaves, grain along their length.
-    diffuseColor.rgb *= mix(0.74, 1.12, clayNoise(vClayPos * vec3(0.7, 11.0, 0.7) + 5.0).x);
+    diffuseColor.rgb *= mix(0.74, 1.12, clayValue(vClayPos * vec3(0.7, 11.0, 0.7) + 5.0));
   }
   if (vWall.x >= 0.0) {
     vec2 cell = floor(vWall.xy);
@@ -516,15 +518,15 @@ const FRAGMENT_NORMAL = /* glsl */ `
   // Each octave is sampled on its own rotated grid, or the lattice shows in raking light.
   const mat3 turnA = mat3(0.36, 0.48, -0.80, -0.80, 0.60, 0.00, 0.48, 0.64, 0.60);
   const mat3 turnB = mat3(0.60, 0.00, 0.80, 0.48, 0.80, -0.36, -0.64, 0.60, 0.48);
-  vec3 g = clayNoise(turnA * vClayPos * 0.62).yzw * turnA * 0.20;
-  g += clayNoise(turnB * vClayPos * 1.35).yzw * turnB * 0.13;
-  if (footprint < 0.26) g += clayNoise(turnA * vClayPos * 3.1).yzw * turnA * 0.17 * (1.0 - smoothstep(0.08, 0.26, footprint));
+  vec3 g = claySlope(turnA * vClayPos * 0.62) * turnA * 0.20;
+  g += claySlope(turnB * vClayPos * 1.35) * turnB * 0.13;
+  if (footprint < 0.26) g += claySlope(turnA * vClayPos * 3.1) * turnA * 0.17 * (1.0 - smoothstep(0.08, 0.26, footprint));
 
   // Fingerprints: whorled ridges in scattered patches, only when close.
   float near = 1.0 - smoothstep(0.018, 0.06, footprint);
   if (near > 0.0) {
     vec4 swirl = clayNoise(vClayPos * 0.55 + 21.0);
-    float patchMask = smoothstep(0.52, 0.70, clayNoise(vClayPos * 0.38 + 40.0).x);
+    float patchMask = smoothstep(0.52, 0.70, clayValue(vClayPos * 0.38 + 40.0));
     float phase = swirl.x * 62.0 + dot(vClayPos, vec3(5.0, 7.0, 4.0));
     g += normalize(swirl.yzw + 0.0001) * cos(phase) * 0.30 * patchMask * near;
   }
@@ -534,7 +536,7 @@ const FRAGMENT_NORMAL = /* glsl */ `
   // A thin frost on whatever faces the sky, in patches. The model is out in the cold, the desk is not.
   if (uCold > 0.0 && vClayPos.y > -0.6 && all(lessThan(abs(vClayPos.xz), uWorldSize * 0.5))) {
     #if !defined(CLAY_WOOD) && !defined(CLAY_HERO)
-    float rime = smoothstep(0.25, 0.75, clayNoise(vClayPos * 0.32 + 80.0).x * 0.6 + clayNoise(vClayPos * 1.9 + 9.0).x * 0.4);
+    float rime = smoothstep(0.25, 0.75, clayValue(vClayPos * 0.32 + 80.0) * 0.6 + clayValue(vClayPos * 1.9 + 9.0) * 0.4);
     float frost = uCold * smoothstep(0.35, 0.85, worldNormal.y) * mix(0.05, 0.30, rime) * (1.0 - clayWater);
     diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.75, 0.74, 0.68), frost);
     #endif
@@ -643,6 +645,8 @@ export function createClayMaterial({
 }: ClayOptions = {}): THREE.MeshStandardMaterial {
   const material = new THREE.MeshStandardMaterial({ color, roughness, metalness: 0, vertexColors })
   material.emissive.set(color).multiplyScalar(glow)
+  // Reading its noise from a texture is faster on phones and tablets, whose graphics cards have little power to spare.
+  if (HANDHELD) material.defines = { ...material.defines, CLAY_BAKED: '' }
   if (hero) material.defines = { ...material.defines, CLAY_HERO: '' }
 
   if (opens) material.defines = { ...material.defines, CLAY_OPENS: '' }
@@ -668,6 +672,7 @@ export function createClayMaterial({
       uWorldSize: { value: new THREE.Vector2(WORLD_W, WORLD_D) },
       uDent: { value: dent },
     })
+    if (HANDHELD) Object.assign(shader.uniforms, bakedNoise())
     if (opens) shader.uniforms.uOpening = clayUniforms.uOpening
     if (variant === 'ground' || variant === 'sunk') shader.uniforms.uField = { value: groundFieldTexture }
     if (variant === 'ground') shader.uniforms.uGrass = clayUniforms.uGrass

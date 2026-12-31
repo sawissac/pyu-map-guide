@@ -14,7 +14,7 @@ const float WATER_DROP = ${WATER_DROP.toFixed(3)};
 float waterEdge(vec4 f) { return f.z; }
 // Tufts of grass over the edge.
 float bankTufts(vec2 p) {
-  return (clayNoise(vec3(p * 2.4, 4.0)).x - 0.5) * 0.20 + (clayNoise(vec3(p * 6.5, 9.0)).x - 0.5) * 0.13;
+  return (clayValue(vec3(p * 2.4, 4.0)) - 0.5) * 0.20 + (clayValue(vec3(p * 6.5, 9.0)) - 0.5) * 0.13;
 }
 // A net of light: the borders between cells that never hold still. It is thin in places, and gone in others.
 float lightNet(vec2 p, float time, float soft) {
@@ -100,7 +100,7 @@ if (wet > 0.0) {
     if (far > 0.0) net += far * lightNet(wp * 0.95 + 5.0, uStepTime * WATER_PACE, foot * 1.0) * mix(0.75, 0.12, smoothstep(0.08, 0.45, foot));
     // Faint, and fainter from further off, and never quite even, or it looks like a grid.
     net *= mix(0.56, 0.27, smoothstep(0.006, 0.030, foot));
-    net *= mix(0.65, 1.0, smoothstep(0.20, 0.80, clayNoise(vec3(wp * 0.21, uStepTime * 0.05 * WATER_PACE + 50.0)).x));
+    net *= mix(0.65, 1.0, smoothstep(0.20, 0.80, clayValue(vec3(wp * 0.21, uStepTime * 0.05 * WATER_PACE + 50.0))));
     paint += vec3(0.080, 0.420, 0.400) * net * mix(1.0, 0.8, deep);
     // The light that the faint net does not add.
     paint += vec3(0.008, 0.050, 0.050) * smoothstep(0.004, 0.10, foot);
@@ -109,7 +109,7 @@ if (wet > 0.0) {
 
     // The bank shades the water at its foot, and a pale line runs where the two meet.
     paint *= mix(0.62, 1.0, smoothstep(0.0, 0.75, inside)) * mix(0.5, 1.0, smoothstep(-0.35, 0.1, below.x));
-    float lap = 0.075 + 0.035 * sin(uStepTime * 0.9 * WATER_PACE + clayNoise(vec3(wp * 0.7, 3.0)).x * 14.0);
+    float lap = 0.075 + 0.035 * sin(uStepTime * 0.9 * WATER_PACE + clayValue(vec3(wp * 0.7, 3.0)) * 14.0);
     float line = (1.0 - smoothstep(lap * 0.5, lap + aa, inside)) * (1.0 - smoothstep(0.2, 0.6, foot));
     paint = mix(paint, vec3(0.300, 0.560, 0.530), line * 0.6);
   }
@@ -127,12 +127,12 @@ if (wet > 0.0) {
     );
     back /= max(length(back), 0.001);
     // Warm earth in rough layers, or stone below a bridge.
-    float grit = clayNoise(vec3(hit * 2.2, down * 2.6)).x;
+    float grit = clayValue(vec3(hit * 2.2, down * 2.6));
     vec3 earth = mix(vec3(0.430, 0.200, 0.085), vec3(0.225, 0.100, 0.060), smoothstep(0.25, 0.95, down + (grit - 0.5) * 0.35));
     earth *= 0.86 + 0.28 * grit;
     earth = mix(earth, vec3(0.330, 0.300, 0.260) * (0.85 + 0.3 * grit), 1.0 - step(0.12, there.x));
     // Grass hangs down over it.
-    float fringe = 0.16 + 0.34 * clayNoise(vec3(hit * 5.5, 12.0)).x;
+    float fringe = 0.16 + 0.34 * clayValue(vec3(hit * 5.5, 12.0));
     earth = mix(earth, base * mix(0.95, 0.60, down / fringe), 1.0 - smoothstep(fringe - 0.05, fringe + 0.05 + aa, down));
     paint = mix(paint, earth, wall);
     // It faces the water, not the sky.

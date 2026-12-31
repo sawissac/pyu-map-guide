@@ -1,4 +1,7 @@
-/** Shared GLSL. Value noise with analytic derivatives (after Inigo Quilez). */
+/**
+ * Shared GLSL. Value noise with analytic derivatives (after Inigo Quilez). A shader that needs only its value or only
+ * its slope asks for that, which with CLAY_BAKED is one look into a texture. See bakedNoise.ts.
+ */
 export const NOISE_GLSL = /* glsl */ `
 float clayHash(vec3 p) {
   p = fract(p * vec3(0.1031, 0.1030, 0.0973));
@@ -35,8 +38,21 @@ vec4 clayNoise(vec3 x) {
     )
   );
 }
+#ifdef CLAY_BAKED
+uniform sampler3D uNoiseValues;
+uniform sampler3D uNoiseSlopes;
+float clayValue(vec3 x) {
+  vec3 i = floor(x);
+  vec3 w = x - i;
+  return texture(uNoiseValues, (i + 0.5 + w * w * w * (w * (w * 6.0 - 15.0) + 10.0)) / 64.0).x;
+}
+vec3 claySlope(vec3 x) { return texture(uNoiseSlopes, x / 16.0 + 0.5 / 64.0).xyz * 4.0 - 2.0; }
+#else
+float clayValue(vec3 x) { return clayNoise(x).x; }
+vec3 claySlope(vec3 x) { return clayNoise(x).yzw; }
+#endif
 // How evenly the paint of a surface took, as patches of a hand and of a thumb.
-float clayGrainy(vec3 p) { return clayNoise(p * 0.55 + 11.0).x * 0.6 + clayNoise(p * 2.3).x * 0.4; }
+float clayGrainy(vec3 p) { return clayValue(p * 0.55 + 11.0) * 0.6 + clayValue(p * 2.3) * 0.4; }
 `
 
 /**
@@ -51,8 +67,8 @@ float shaftMask(vec3 p, float time) {
   vec3 up = cross(uShaftDir, side);
   vec2 q = vec2(dot(p, side), dot(p, up));
   // Hardly any change with height, so each ray stays whole when looked at through the air.
-  float n = clayNoise(vec3(q.x * 0.052 + time * 0.006, q.y * 0.012, 3.7)).x * 0.68
-          + clayNoise(vec3(q.x * 0.15, q.y * 0.008, 9.1 + time * 0.01)).x * 0.32;
+  float n = clayValue(vec3(q.x * 0.052 + time * 0.006, q.y * 0.012, 3.7)) * 0.68
+          + clayValue(vec3(q.x * 0.15, q.y * 0.008, 9.1 + time * 0.01)) * 0.32;
   return smoothstep(0.40, 0.66, n);
 }
 `
@@ -65,8 +81,8 @@ float shaftMask(vec3 p, float time) {
 export const LAWN_GLSL = /* glsl */ `
 const float LAWN_GREENS = 5.0;
 vec3 lawnPaint(vec2 p) {
-  float broad = clayNoise(vec3(p * 0.04, 2.0)).x;
-  float small = clayNoise(vec3(p * 0.27, 7.0)).x;
+  float broad = clayValue(vec3(p * 0.04, 2.0));
+  float small = clayValue(vec3(p * 0.27, 7.0));
   float level = smoothstep(0.18, 0.82, broad * 0.75 + small * 0.25) * LAWN_GREENS;
   float tone = (floor(level) + fract(level) * 0.3) / LAWN_GREENS;
   vec3 deep = vec3(0.092, 0.244, 0.045);
