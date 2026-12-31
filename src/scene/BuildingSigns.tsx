@@ -1,11 +1,14 @@
-import { useThree } from '@react-three/fiber'
-import { useEffect, useMemo } from 'react'
+import { useFrame, useThree } from '@react-three/fiber'
+import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
+import type { Culler } from '../lib/culling'
 import type { Sign } from '../lib/facade'
 import { SIGNS } from '../lib/photoModels'
 
 /** Pixels to one world unit. */
 const SHARPNESS = 340
+/** Lines lower than this, in CSS pixels, are only a smudge on the wall, and left out. Each sign takes a draw call. */
+const SMALLEST = 2.5
 
 /** Letters on nothing, to lie on the clay behind them. */
 function createLettering({ wide, high }: Sign) {
@@ -42,8 +45,14 @@ function write(texture: THREE.CanvasTexture, { lines, ink, seal }: Sign) {
   texture.needsUpdate = true
 }
 
+type BuildingSignsProps = {
+  culler: Culler
+  signs?: Sign[]
+}
+
 /** Lettering on buildings. Unless told otherwise, the names of those that are modelled after photographs. */
-export function BuildingSigns({ signs = SIGNS }: { signs?: Sign[] }) {
+export function BuildingSigns({ culler, signs = SIGNS }: BuildingSignsProps) {
+  const group = useRef<THREE.Group>(null)
   const invalidate = useThree((state) => state.invalidate)
   const boards = useMemo(
     () =>
@@ -52,6 +61,8 @@ export function BuildingSigns({ signs = SIGNS }: { signs?: Sign[] }) {
         return {
           sign,
           map,
+          /** Height of its largest line, or of its seal, in world units. */
+          tallest: sign.high * Math.max(sign.seal ? 0.54 : 0, ...sign.lines.map(({ size }) => size)),
           plane: new THREE.PlaneGeometry(sign.wide, sign.high),
           material: new THREE.MeshStandardMaterial({
             map,
@@ -94,7 +105,20 @@ export function BuildingSigns({ signs = SIGNS }: { signs?: Sign[] }) {
     [boards],
   )
 
-  return boards.map(({ sign, plane, material }, i) => (
-    <mesh key={i} geometry={plane} material={material} position={sign.at} rotation-y={sign.turn} />
-  ))
+  // Once the camera has moved.
+  useFrame(({ size }) => {
+    // While the map loads the span is 0, and all of them show.
+    const lowest = (SMALLEST * culler.span) / (size.height * culler.finer)
+    group.current?.children.forEach((board, i) => {
+      board.visible = boards[i].tallest >= lowest
+    })
+  }, 0.6)
+
+  return (
+    <group ref={group}>
+      {boards.map(({ sign, plane, material }, i) => (
+        <mesh key={i} geometry={plane} material={material} position={sign.at} rotation-y={sign.turn} />
+      ))}
+    </group>
+  )
 }

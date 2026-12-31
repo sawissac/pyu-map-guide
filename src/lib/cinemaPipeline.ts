@@ -207,6 +207,7 @@ uniform sampler2D tBokeh;
 uniform sampler2D tHaze;
 uniform float uAir;
 uniform vec2 uTexel;
+uniform vec2 uHazeTexel;
 uniform mat4 uPrevViewProj;
 uniform float uShutter;
 ${WORLD_GLSL}
@@ -234,7 +235,7 @@ void main() {
 
   vec4 haze = vec4(0.0);
   for (int i = 0; i < 4; i++) {
-    vec2 o = (vec2(float(i & 1), float(i >> 1)) * 2.0 - 1.0) * uTexel * 2.6;
+    vec2 o = (vec2(float(i & 1), float(i >> 1)) * 2.0 - 1.0) * uHazeTexel * 1.3;
     haze += texture(tHaze, vUv + o) * 0.25;
   }
   gl_FragColor = vec4(mix(color, color * haze.a + haze.rgb, uAir), 1.0);
@@ -437,8 +438,10 @@ type Exposure = {
 
 /** The whole picture. */
 const ALL = new THREE.Vector4(0, 0, 1, 1)
+/** The haze is worked out at the picture's size halved this many times. It has no detail to lose, and each pixel of it is a lot of work. */
+const HAZE_HALVED = HANDHELD ? 2 : 1
 /** Samples of the blur: for each frame, for one while a handheld is dragged, for one that is aimed with, and for a picture that is kept. */
-const BLUR_SAMPLES = { frame: 78, light: 30, aimed: HANDHELD ? 78 : 180, kept: 260 }
+const BLUR_SAMPLES = { frame: HANDHELD ? 48 : 78, light: 30, aimed: HANDHELD ? 78 : 180, kept: 260 }
 
 /** Renders the set through a simulated tilt lens, haze and film grade. */
 export class CinemaPipeline {
@@ -469,6 +472,8 @@ export class CinemaPipeline {
   private width = 1
   private height = 1
   private pixelRatio = 1
+  /** Whether frames are printed as they are drawn, without lens, haze or glow. */
+  private bare = false
   /** What setSize was last given. */
   private sized: [number, number, number] = [1, 1, 1]
   /** While a picture is taken: the size the whole view would have beside it, and how much finer than the screen it is. */
@@ -490,6 +495,7 @@ export class CinemaPipeline {
     uSunDir: clayUniforms.uSunDir,
     uTexel: { value: new THREE.Vector2() },
     uHalfTexel: { value: new THREE.Vector2() },
+    uHazeTexel: { value: new THREE.Vector2() },
     uResolution: { value: new THREE.Vector2() },
   }
 
@@ -563,6 +569,7 @@ export class CinemaPipeline {
       tHaze: { value: this.haze.texture },
       uAir: { value: 1 },
       uTexel: s.uTexel,
+      uHazeTexel: s.uHazeTexel,
       uPrevViewProj: { value: this.prevViewProj },
       uShutter: { value: 0 },
     })
@@ -635,23 +642,44 @@ export class CinemaPipeline {
     this.dustScene.add(this.dust)
   }
 
+  /**
+   * Prints frames just as they are drawn from now on, or puts them through the lens again. A flat map needs no more, and
+   * the time and memory this saves go to a sharper picture.
+   */
+  setBare(bare: boolean) {
+    if (bare === this.bare) return
+    this.bare = bare
+    this.setSize(...this.sized)
+  }
+
   setSize(cssWidth: number, cssHeight: number, pixelRatio: number) {
     this.sized = [cssWidth, cssHeight, pixelRatio]
     this.pixelRatio = pixelRatio
     this.width = Math.max(2, Math.floor(cssWidth * pixelRatio))
     this.height = Math.max(2, Math.floor(cssHeight * pixelRatio))
-    const halfW = Math.max(1, this.width >> 1)
-    const halfH = Math.max(1, this.height >> 1)
+    // What a bare frame does not use takes no room meanwhile.
+    const halfW = this.bare ? 1 : Math.max(1, this.width >> 1)
+    const halfH = this.bare ? 1 : Math.max(1, this.height >> 1)
+    // Fine pixels need less smoothing of their edges.
+    const samples = this.bare && pixelRatio >= 2 ? 2 : 4
+    if (samples !== this.scene.samples) {
+      this.scene.samples = samples
+      this.scene.dispose()
+    }
+    this.scene.resolveDepthBuffer = !this.bare
     this.scene.setSize(this.width, this.height)
-    this.composed.setSize(this.width, this.height)
-    this.haze.setSize(halfW, halfH)
+    this.composed.setSize(this.bare ? 1 : this.width, this.bare ? 1 : this.height)
+    const hazeSide = (side: number) => (this.bare ? 1 : Math.max(1, side >> (this.taking ? 1 : HAZE_HALVED)))
+    this.haze.setSize(hazeSide(this.width), hazeSide(this.height))
+    this.shared.uHazeTexel.value.set(1 / this.haze.width, 1 / this.haze.height)
     this.prepared.setSize(halfW, halfH)
     this.bokeh.setSize(halfW, halfH)
     // As large as on the screen, or the glow in a picture would not reach as far around the lights.
     const finer = this.taking?.finer ?? 1
     this.shared.uFiner.value = finer
     this.glow.forEach((target, i) => {
-      target.setSize(Math.max(1, Math.round(this.width / finer) >> (i + 1)), Math.max(1, Math.round(this.height / finer) >> (i + 1)))
+      const smaller = (side: number) => (this.bare ? 1 : Math.max(1, Math.round(side / finer) >> (i + 1)))
+      target.setSize(smaller(this.width), smaller(this.height))
     })
     this.shared.uTexel.value.set(1 / this.width, 1 / this.height)
     this.shared.uHalfTexel.value.set(1 / halfW, 1 / halfH)
@@ -728,6 +756,14 @@ export class CinemaPipeline {
     filmExposure.value = lens.exposure
     renderer.render(scene, camera)
     filmExposure.value = 0
+
+    grade.tFrame.value = this.bare ? this.scene.texture : this.composed.texture
+    if (this.bare) {
+      grade.uPlain.value = 1
+      this.draw(this.gradePass, sheet)
+      this.hasPrevious = false
+      return
+    }
 
     this.composePass.uniforms.uAir.value = 1 - plain
     this.gradePass.uniforms.uPlain.value = plain

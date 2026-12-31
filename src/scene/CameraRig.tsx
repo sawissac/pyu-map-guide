@@ -118,7 +118,10 @@ function poseFor(shotId: ShotId, subject: Subject | null, area: RouteArea | null
   }
   if (routed && area) {
     target.copy(area.centre)
-    target.x += panelShare * distance * halfV * aspect
+    const halfWidth = distance * halfV * aspect
+    // On an upright tablet the camera cannot back off far enough for both. Then the panel may cover a little, but nothing
+    // is pushed over the other edge.
+    target.x += Math.max(0, Math.min(panelShare * halfWidth, halfWidth - (area.size.x * 1.24 + 30) / 2))
     if (width <= PHONE_WIDTH) target.z += (PHONE_ROUTE_RISE * distance * halfV) / Math.sin(THREE.MathUtils.degToRad(shot.elevation))
   }
   if (shotId === 'closeup' && subject) {

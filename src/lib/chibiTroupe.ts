@@ -26,10 +26,12 @@ export type ChibiFigure = {
 }
 
 type Most = { near: number; middle: number }
-/** The most that are drawn in full, and with half of the detail. The rest are a few hundred triangles each. */
+/** The most that are drawn in full, and with half of the detail. The rest are much simpler. */
 const MOST: Most = HANDHELD ? { near: 2, middle: 8 } : { near: 6, middle: 36 }
 /** How many pixels of the page one has to be high for that. */
 const HIGH = HANDHELD ? { near: 170, middle: 70 } : { near: 130, middle: 44 }
+/** One that is lower than this in the picture, in pixels of the page, is only roughed out. */
+const SPECK = 16
 /** It keeps its level until it is this much smaller, so that nobody flickers between two. */
 const HOLD = 0.85
 /** Room for a shadow to fall into the picture from outside it, in world units. */
@@ -56,6 +58,7 @@ export class ChibiTroupe {
   private readonly slots = new Map<string, Slot>()
   private readonly levels: ChibiLevel[]
   private readonly most: Most
+  private casts = true
   private readonly spare = new THREE.Vector3()
   private readonly stance = new THREE.Matrix4()
   private readonly way = new THREE.Quaternion()
@@ -77,7 +80,7 @@ export class ChibiTroupe {
     for (const who of WHO) {
       for (let hair = 0; hair < CHIBI_HAIR; hair++) {
         const count = looks.filter((look) => look.who === who && look.hair === hair).length
-        if (count) for (const level of CHIBI_LEVELS) this.add(who, hair, level, level === 'far' ? count : Math.min(count, most[level]))
+        if (count) for (const level of CHIBI_LEVELS) this.add(who, hair, level, level === 'near' || level === 'middle' ? Math.min(count, most[level]) : count)
       }
     }
   }
@@ -168,11 +171,18 @@ export class ChibiTroupe {
     this.shade.setMatrixAt(place, this.stance.compose(spare, this.way.setFromAxisAngle(UP, turn), scale))
   }
 
+  /** Whether they cast shadows, besides the soft shade under them. Two more drawings of each are a lot for a dot. */
+  cast(on: boolean) {
+    this.casts = on
+    for (const [key, { mesh }] of this.slots) mesh.castShadow = on && key.endsWith(' far')
+  }
+
   /**
    * Draws them as they are now. They have to come in the order their looks were given in. `sees` tells whether something is
-   * in the picture, and `high` is the height of that picture in pixels of the page.
+   * in the picture, and `high` is the height of that picture in pixels of the page. With `keen` they get the detail of
+   * someone that many times as large.
    */
-  show(figures: ChibiFigure[], camera: THREE.PerspectiveCamera, high: number, sees: (at: THREE.Vector3, radius: number) => boolean) {
+  show(figures: ChibiFigure[], camera: THREE.PerspectiveCamera, high: number, sees: (at: THREE.Vector3, radius: number) => boolean, keen = 1) {
     for (const slot of this.slots.values()) slot.seen = slot.casting = 0
     const scale = high / (2 * Math.tan(THREE.MathUtils.degToRad(camera.getEffectiveFOV()) / 2))
     const { spare } = this
@@ -197,21 +207,16 @@ export class ChibiTroupe {
       const level = (['near', 'middle'] as const).find((l) => {
         const slot = this.slots.get(`${look.who} ${look.hair} ${l}`)
         const kept = before === l || (l === 'middle' && before === 'near')
-        return left[l] > 0 && slot && slot.seen < slot.mesh.instanceMatrix.count && pixels > HIGH[l] * (kept ? HOLD : 1)
-      })
-      this.levels[i] = level ?? 'far'
-      if (!level) {
-        const slot = this.slots.get(`${look.who} ${look.hair} far`)
-        if (slot) this.put(slot, slot.seen++, figures[i])
-        continue
-      }
-      left[level] -= 1
+        return left[l] > 0 && slot && slot.seen < slot.mesh.instanceMatrix.count && pixels * keen > HIGH[l] * (kept ? HOLD : 1)
+      }) ?? (pixels > SPECK * (before === 'speck' ? 1 : HOLD) ? 'far' : 'speck')
+      this.levels[i] = level
+      if (level === 'near' || level === 'middle') left[level] -= 1
       const slot = this.slots.get(`${look.who} ${look.hair} ${level}`)
       if (slot) this.put(slot, slot.seen++, figures[i])
-      simple.push(i)
+      if (level !== 'far') simple.push(i)
     }
     for (const slot of this.slots.values()) slot.casting = slot.seen
-    for (const i of [...simple, ...beside]) {
+    for (const i of this.casts ? [...simple, ...beside] : []) {
       const { look } = figures[i]
       const slot = this.slots.get(`${look.who} ${look.hair} far`)
       if (slot) this.put(slot, slot.casting++, figures[i])

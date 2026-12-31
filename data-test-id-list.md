@@ -129,6 +129,9 @@ The buttons that open a sidebar are listed with it.
 ## BuildingMarker
 - `building-marker-item-<building id>` — BuildingMarker / codes or icon over a building
 
+## MapName
+- `map-name-item-<building id>` — MapName / name of a building on the 2D map
+
 ## FpsCounter
 - `fps-counter-message` — FpsCounter / frames a second, or that the map is resting (development only)
 - `fps-counter-zoom-message` — FpsCounter / how far the map is zoomed (development only)

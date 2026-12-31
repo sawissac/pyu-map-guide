@@ -58,6 +58,8 @@ export function CinemaRenderer({ view }: { view: View }) {
       light: view.dragging && (HANDHELD || size.width <= PHONE_WIDTH),
       ...(photo && photoSettings(photo, view, size)),
     }
+    // A photo of the flat map can still have a blur and colours of its own.
+    pipeline.setBare(view.flatness === 1 && !photo)
     pipeline.render(scene, camera, settings)
     if (!photo) return
 

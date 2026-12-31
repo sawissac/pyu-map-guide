@@ -4,11 +4,12 @@ import * as THREE from 'three'
 import { LANDMARKS } from '../data/campus'
 import type { MapPoint } from '../data/types'
 import { onFoot, type Rider } from '../lib/character'
+import { useCampusData } from '../lib/campusData'
 import { Culler } from '../lib/culling'
 import { markerAnchors } from '../lib/markerLayout'
 import type { MarkerNodes } from '../lib/markerNodes'
 import { BUILDINGS } from '../lib/plainBuildings'
-import { EXPLORE_DPR, MAX_DPR } from '../lib/frameRate'
+import { EXPLORE_DPR, flatDpr, MAX_DPR } from '../lib/frameRate'
 import type { PhotoHandle } from '../lib/photo'
 import type { Route } from '../lib/routes'
 import type { DragMode, ShotId } from '../lib/shots'
@@ -59,6 +60,7 @@ import { FrameTally } from './FrameTally'
 import { SpeedGuard } from './SpeedGuard'
 import { SportField } from './SportField'
 import { Stores } from './Stores'
+import { Surroundings } from './Surroundings'
 import { TowerPressAreas } from './TowerPressAreas'
 import { Towers } from './Towers'
 import { Trees } from './Trees'
@@ -152,6 +154,9 @@ export default function CampusStage({
   const [culler] = useState(() => new Culler())
   // Kept here, because the Canvas goes back to the sharpness it is given each time this renders.
   const [sharpness, setSharpness] = useState(() => Math.min(MAX_DPR, window.devicePixelRatio))
+  /** Whether the map has become all flat, which it is a while after it was picked. */
+  const [laid, setLaid] = useState(false)
+  const { landmarks } = useCampusData()
 
   const anchors = useMemo(
     () => [
@@ -172,6 +177,15 @@ export default function CampusStage({
     [markedIds, pointIds, route, showStops],
   )
 
+  const names = useMemo(
+    () =>
+      landmarks.flatMap(({ id, codes }) => {
+        const at = subjectFor(id)?.roof
+        return codes?.length && at ? [{ id: `name-${id}`, of: id, at }] : []
+      }),
+    [landmarks],
+  )
+
   // What a view from above is framed on: the walk, or on the flat map without one, a building or the main campus.
   const area = useMemo(() => {
     const points = route ? [route.start, ...route.line, route.end] : flat ? MAIN_CAMPUS : null
@@ -188,19 +202,21 @@ export default function CampusStage({
       frameloop={still ? 'demand' : 'never'}
       shadows="percentage"
       flat
-      dpr={roaming ? Math.min(sharpness, EXPLORE_DPR) : sharpness}
+      dpr={roaming ? Math.min(sharpness, EXPLORE_DPR) : flat && laid && !photo ? Math.max(sharpness, flatDpr()) : sharpness}
       // The whole room is in sight.
       camera={{ fov: 20, near: 5, far: 2700, position: [0, 200, 300] }}
       gl={{ antialias: false, alpha: false, powerPreference: 'high-performance' }}
     >
       <Weather revealed={revealed} still={still} />
-      <LightRig theme={theme} still={still} />
-      <Backdrop />
-      <Room />
-      <Desk />
+      <LightRig view={view} theme={theme} still={still} />
+      <Surroundings revealed={revealed}>
+        <Backdrop />
+        <Room />
+        <Desk />
+      </Surroundings>
       <Ground />
-      <Flattening view={view} flat={flat} still={still} />
-      <PaperMap view={view} theme={theme} flat={flat} revealed={revealed} />
+      <Flattening view={view} flat={flat} still={still} onLaid={setLaid} />
+      <PaperMap view={view} theme={theme} flat={flat} named={photo !== null} revealed={revealed} />
       {/* Never drawn, so they answer presses on the flat map too. */}
       <BuildingPressAreas onPress={onPressBuilding} onHover={onHoverBuilding} />
       {towersPressable && <TowerPressAreas onPress={onPressBuilding} onHover={onHoverBuilding} />}
@@ -214,8 +230,8 @@ export default function CampusStage({
         <Meadow culler={culler} />
         <Grass view={view} culler={culler} roaming={roaming} still={still} />
         <Buildings culler={culler} selectedId={highlighted ? buildingId : null} roaming={roaming} />
-        <AddedBuildings roaming={roaming} />
-        <BuildingSigns />
+        <AddedBuildings culler={culler} roaming={roaming} />
+        <BuildingSigns culler={culler} />
         <ConstructionSites />
         <Parties culler={culler} still={still} />
         <Trees culler={culler} />
@@ -223,14 +239,14 @@ export default function CampusStage({
         <Fences culler={culler} />
         <Flagpole />
         <Bridges />
-        <Cars />
+        <Cars culler={culler} />
         <ParkedCars culler={culler} />
         <Clouds view={view} />
         <Rain view={view} />
-        <Birds />
+        <Birds culler={culler} />
       </Scenery>
       <Character rider={rider} roaming={roaming} view={view} />
-      <AnimationClock view={view} still={still} />
+      <AnimationClock view={view} still={still} routed={route !== null} />
       {photo && <Chibis view={view} still={still} />}
       {photo && <PhotoCamera view={view} flat={shotId === 'flat' && !roaming} still={still} />}
       <PhotoLens ref={photographer} view={view} photo={photo} still={still} />
@@ -251,7 +267,7 @@ export default function CampusStage({
       />
       <Culling view={view} culler={culler} revealed={revealed} />
       <CinemaRenderer view={view} />
-      <MarkerProjector view={view} nodes={markers} anchors={anchors} />
+      <MarkerProjector view={view} nodes={markers} anchors={anchors} names={names} />
       {!revealed && <RouteWarmUp />}
       {route && <RouteLine route={route} still={still} />}
       {!still && <SpeedGuard view={view} onSharpness={setSharpness} />}

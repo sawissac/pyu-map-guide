@@ -25,18 +25,24 @@ const TRIM = '#3a4044'
 const HEADLIGHT = '#fff1bd'
 const TAILLIGHT = '#c0392b'
 
+/** A car has two models: one for close up, and one with a tenth of the faces for when it is only a few pixels long. */
+export type CarDetail = 'near' | 'far'
+/** The one that is being made. */
+let detail: CarDetail = 'near'
+
 /** Even the smallest parts have their edges pressed round, like clay. */
-const box = (size: Point3, at: Point3, color: string) => tinted(new RoundedBoxGeometry(...size, 1, Math.min(...size) * 0.4).translate(...at), color)
-const soft = (size: Point3, at: Point3, round: number, color: string) => tinted(new RoundedBoxGeometry(...size, 2, round).translate(...at), color)
+const box = (size: Point3, at: Point3, color: string) =>
+  tinted((detail === 'near' ? new RoundedBoxGeometry(...size, 1, Math.min(...size) * 0.4) : new THREE.BoxGeometry(...size)).translate(...at), color)
+const soft = (size: Point3, at: Point3, round: number, color: string) => tinted(new RoundedBoxGeometry(...size, detail === 'near' ? 2 : 1, round).translate(...at), color)
 /** A disc on an axle that runs across the car. */
 const disc = (radius: number, thick: number, at: Point3, color: string) =>
-  tinted(new THREE.CylinderGeometry(radius, radius, thick, 16).rotateX(Math.PI / 2).translate(...at), color)
+  tinted(new THREE.CylinderGeometry(radius, radius, thick, detail === 'near' ? 16 : 8).rotateX(Math.PI / 2).translate(...at), color)
 
 /** Fat rolled tyres that stand out from the body, with a bright hub each. */
 const wheels = () =>
   [-0.48, 0.48].flatMap((x) =>
     [-1, 1].flatMap((side) => [
-      tinted(new THREE.TorusGeometry(0.126, 0.068, 8, 16).translate(x, 0.19, side * 0.37), TYRE),
+      detail === 'near' ? tinted(new THREE.TorusGeometry(0.126, 0.068, 8, 16).translate(x, 0.19, side * 0.37), TYRE) : disc(0.194, 0.136, [x, 0.19, side * 0.37], TYRE),
       disc(0.09, 0.15, [x, 0.19, side * 0.37], HUB),
     ]),
   )
@@ -95,6 +101,10 @@ function songthaew() {
 
 const SHAPES = { sedan, pickup, songthaew }
 
-export function createCarGeometry(kind: CarKind): THREE.BufferGeometry {
+/** Height of the picture, in world units, up to which the fine model shows. */
+export const CAR_NEAR_UP_TO = 42
+
+export function createCarGeometry(kind: CarKind, wanted: CarDetail): THREE.BufferGeometry {
+  detail = wanted
   return merged([...SHAPES[kind](), ...wheels(), ...ends()])
 }

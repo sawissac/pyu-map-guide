@@ -34,6 +34,8 @@ export type View = {
   dragging: boolean
   /** Whether a handheld draws fewer frames, because nobody has touched the map for a while. */
   idle: boolean
+  /** Whether the next frame draws the shadows of one of the two lights again. Set by AnimationClock, cleared by LightRig. */
+  shadowDue: boolean
   /** How much longer photo mode makes the lens. 1 outside it. */
   zoom: number
   /** How far photo mode tips the camera over sideways, in degrees. */
@@ -52,6 +54,7 @@ export function createView(): View {
     flatness: 0,
     dragging: false,
     idle: false,
+    shadowDue: false,
     zoom: 1,
     roll: 0,
     photo: null,

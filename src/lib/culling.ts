@@ -57,6 +57,8 @@ export class Culler {
   private tidied = 0
   /** Height of the area in the picture, in world units. Small when zoomed in, and 0 while everything is drawn. */
   span = 0
+  /** How many times as fine as the screen the picture may come out, for which small things need more detail. */
+  finer = 1
 
   /** Starts sorting a set of things. Returns a function that stops it. */
   add(culled: Culled) {

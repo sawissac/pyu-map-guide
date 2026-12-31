@@ -8,6 +8,13 @@ import type { Theme } from './theme'
 
 /** Pixels across the drawing. Every handheld can hold a picture this wide. */
 const WIDTH = 4096
+/** How sharp the whole drawing is, in its pixels per reference pixel. */
+export const SHEET_DENSITY = WIDTH / MAP_W
+/** Most pixels a part of it may take. */
+const PATCH_PIXELS = 5_000_000
+
+/** A part of the map, in reference pixels from its top left corner. */
+export type Patch = { x: number; y: number; width: number; height: number }
 
 const PALETTES = {
   light: {
@@ -99,17 +106,17 @@ function writeNames(ctx: CanvasRenderingContext2D, landmarks: Landmark[], ink: s
   }
 }
 
-/** The campus drawn flat, in the manner of a street map on a phone. Drawn in reference pixels. */
-export function createPaperMap(theme: Theme, landmarks: Landmark[]): THREE.CanvasTexture {
+/** What the map shows. */
+export type Drawn = {
+  theme: Theme
+  landmarks: Landmark[]
+  /** Whether the names are part of the drawing. The page writes them over it otherwise, always at a size that can be read. */
+  named: boolean
+}
+
+/** Draws the campus flat, in the manner of a street map on a phone. All sizes are in reference pixels. */
+function draw(ctx: CanvasRenderingContext2D, { theme, landmarks, named }: Drawn) {
   const colour = PALETTES[theme]
-  const scale = WIDTH / MAP_W
-  const canvas = document.createElement('canvas')
-  canvas.width = WIDTH
-  canvas.height = Math.round(MAP_H * scale)
-  const ctx = canvas.getContext('2d')
-  if (!ctx) throw new Error('2D canvas is unavailable')
-  ctx.scale(scale, scale)
-  ctx.translate(-MAP_X, -MAP_Y)
   ctx.lineCap = ctx.lineJoin = 'round'
 
   const fill = (points: MapPoint[], paint: string) => {
@@ -166,10 +173,36 @@ export function createPaperMap(theme: Theme, landmarks: Landmark[]): THREE.Canva
     fill(points, colour.building)
     ctx.stroke()
   }
-  writeNames(ctx, landmarks, colour.label, colour.halo)
+  if (named) writeNames(ctx, landmarks, colour.label, colour.halo)
+}
 
+/** A sheet with a part of the map on it. */
+function sheetOf({ x, y, width, height }: Patch, density: number, drawn: Drawn): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas')
+  canvas.width = Math.round(width * density)
+  canvas.height = Math.round(height * density)
+  const ctx = canvas.getContext('2d')
+  if (!ctx) throw new Error('2D canvas is unavailable')
+  ctx.scale(canvas.width / width, canvas.height / height)
+  ctx.translate(-x, -y)
+  draw(ctx, drawn)
   const texture = new THREE.CanvasTexture(canvas)
   texture.colorSpace = THREE.SRGBColorSpace
+  return texture
+}
+
+/** The whole map. */
+export function createPaperMap(drawn: Drawn): THREE.CanvasTexture {
+  const texture = sheetOf({ x: MAP_X, y: MAP_Y, width: MAP_W, height: MAP_H }, SHEET_DENSITY, drawn)
   texture.anisotropy = 8
+  return texture
+}
+
+/** A part of the map, as sharp as the screen shows it, for when it is nearer than the whole drawing is made for. */
+export function createPatch(drawn: Drawn, patch: Patch, density: number): THREE.CanvasTexture {
+  const texture = sheetOf(patch, Math.min(density, Math.sqrt(PATCH_PIXELS / (patch.width * patch.height))), drawn)
+  // Shown at its own size, so it needs no smaller copies of itself.
+  texture.generateMipmaps = false
+  texture.minFilter = THREE.LinearFilter
   return texture
 }

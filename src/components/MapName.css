@@ -1,0 +1,41 @@
+/* Written by the page and not on the map itself, so it is as sharp as the screen, and as large from afar as close by. */
+.map-name {
+  --halo: light-dark(#ffffff, #1b2431);
+
+  display: block;
+  width: max-content;
+  max-width: 7.5rem;
+  color: light-dark(#2f353c, #e6ebf2);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1.1;
+  text-align: center;
+  text-wrap: balance;
+  /* A hard rim, so it reads on roads and water too. */
+  text-shadow:
+    1.5px 0 var(--halo),
+    -1.5px 0 var(--halo),
+    0 1.5px var(--halo),
+    0 -1.5px var(--halo),
+    1px 1px var(--halo),
+    -1px 1px var(--halo),
+    1px -1px var(--halo),
+    -1px -1px var(--halo);
+  opacity: 0;
+  /* Moved without drawing the letters again. */
+  will-change: transform;
+  transition: opacity var(--quick);
+}
+
+@media (max-width: 720px) {
+  .map-name {
+    max-width: 5.75rem;
+    font-size: 0.6875rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .map-name {
+    transition: none;
+  }
+}

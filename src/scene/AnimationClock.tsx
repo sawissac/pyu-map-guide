@@ -1,21 +1,34 @@
 import { useThree } from '@react-three/fiber'
-import { useEffect } from 'react'
+import { useEffect, useEffectEvent } from 'react'
+import { Matrix4 } from 'three'
 import { character } from '../lib/character'
 import { clayUniforms } from '../lib/clayMaterial'
-import { HANDHELD, MAX_FPS } from '../lib/frameRate'
+import { HANDHELD, MAX_FPS, SWIFT_FPS } from '../lib/frameRate'
 import { isAsleep } from '../lib/idle'
+import { Pace } from '../lib/pace'
 import type { View } from './view'
 
 const STEP = 1000 / MAX_FPS
+const SWIFT_STEP = 1000 / SWIFT_FPS
 /** Longest jump the set makes at once, in seconds. After a pause it carries on instead of leaping ahead. */
 const LONGEST = 0.1
-/** The map is redrawn this many times for each time its shadows are. They creep, so nobody sees the difference. */
-const SHADOW_EVERY = 3
+/** Least time between two drawings of shadows, in milliseconds. The lights take turns, and shadows creep, so nobody sees it. */
+const SHADOW_STEP = 60
+/** How long the camera counts as moving after its last move, in milliseconds. */
+const MOVING = 120
+/** The least turn that counts as a move, and as a share of how far off it is, the least step. Both are about a pixel. */
+const LEAST_MOVE = 0.001
 /** A handheld that nobody touches cools down by drawing fewer frames. The first touch brings them all back. */
 const IDLE_STEP = 1000 / 20
 const IDLE_AFTER = 10000
 /** The same, out exploring and standing about. */
 const REST_IDLE_AFTER = 2500
+/**
+ * The flat map has nothing on it that moves by itself, but for the light along a route. Once the camera and the hand have
+ * been still this long, it is only drawn once in a while.
+ */
+const LAID_AFTER = 1500
+const LAID_STEP = 1000
 /** How long the set keeps moving in a window that is not in use, after the last touch, in milliseconds. */
 const REST_AFTER = 3000
 /** Frames drawn before the set may rest. Counted in frames, so a slow start still gets past the loading screen. */
@@ -23,16 +36,23 @@ const SETTLED = 8 * MAX_FPS
 /** Signs that someone is at the map, even in a window without focus. */
 const TOUCHES = ['pointermove', 'pointerdown', 'wheel', 'keydown', 'resize', 'focus'] as const
 
+/** Whether a camera has gone from one pose to another, and not just crept as it comes to rest. */
+function hasMoved({ elements: from }: Matrix4, { elements: to }: Matrix4, distance: number) {
+  return to.some((value, i) => Math.abs(value - from[i]) > LEAST_MOVE * (i < 12 ? 1 : distance))
+}
+
 /**
- * Draws every frame, never more than MAX_FPS a second. In a window that is not in use the set stands still, so a second
+ * Draws every frame, never more than MAX_FPS a second, or SWIFT_FPS while a finger moves the map. In a window that is not in use the set stands still, so a second
  * copy of the map costs nothing. The same goes for behind the idle screen. With `still` nothing moves by itself, so the
  * canvas draws on demand instead.
  */
-export function AnimationClock({ view, still }: { view: View; still: boolean }) {
+export function AnimationClock({ view, still, routed }: { view: View; still: boolean; /** Whether a route shows. */ routed: boolean }) {
   const advance = useThree((state) => state.advance)
   const invalidate = useThree((state) => state.invalidate)
   const clock = useThree((state) => state.clock)
   const gl = useThree((state) => state.gl)
+  const get = useThree((state) => state.get)
+  const isRouted = useEffectEvent(() => routed)
 
   useEffect(() => {
     gl.shadowMap.autoUpdate = false
@@ -48,6 +68,10 @@ export function AnimationClock({ view, still }: { view: View; still: boolean }) 
     let last = performance.now()
     let awakeUntil = last
     let touched = last
+    let moved = last
+    let shadeFrom = 0
+    const pose = new Matrix4()
+    const pace = new Pace()
     const wake = () => {
       awakeUntil = Math.max(awakeUntil, performance.now() + REST_AFTER)
     }
@@ -55,8 +79,8 @@ export function AnimationClock({ view, still }: { view: View; still: boolean }) 
       touched = performance.now()
       wake()
     }
-    // The theme can change from outside, with the device's own.
-    const themeWatch = new MutationObserver(wake)
+    // The light fades from one theme to the other, which takes a while.
+    const themeWatch = new MutationObserver(touch)
     themeWatch.observe(document.documentElement, { attributeFilter: ['data-theme'] })
     for (const sign of TOUCHES) window.addEventListener(sign, touch, { capture: true, passive: true })
 
@@ -70,15 +94,28 @@ export function AnimationClock({ view, still }: { view: View; still: boolean }) 
       if (document.hasFocus() || view.photo?.order) wake()
       else if (drawn > SETTLED && now > awakeUntil) return
       const quiet = now - touched
-      view.idle = drawn > SETTLED && ((HANDHELD && quiet > IDLE_AFTER) || (character.resting && quiet > REST_IDLE_AFTER))
-      due = Math.max(due + (view.idle ? IDLE_STEP : STEP), now)
+      const laid = view.flatness === 1 && !view.photo && !isRouted() && Math.min(quiet, now - moved) > LAID_AFTER
+      view.idle = drawn > SETTLED && (laid || (HANDHELD && quiet > IDLE_AFTER) || (character.resting && quiet > REST_IDLE_AFTER))
+      // Under a finger, a map that keeps up with the screen is what feels smooth.
+      const swift = HANDHELD && !view.photo && character.rider === null && now - moved < MOVING && pace.keepsUp(view.flatness > 0)
+      if (swift) pace.drew(now, view.flatness > 0)
+      due = Math.max(due + (view.idle ? (laid ? LAID_STEP : IDLE_STEP) : swift ? SWIFT_STEP : STEP), now)
       const passed = Math.min(Math.max(0, now - last) / 1000, LONGEST)
       last = now
       clayUniforms.uStepTime.value += passed
       // Shadows wait while the map is dragged, which halves the work of a frame that draws them.
-      if (drawn % SHADOW_EVERY === 0 && !view.dragging) gl.shadowMap.needsUpdate = true
+      // On the flat map there is next to nothing that casts one.
+      if (now >= shadeFrom && !view.dragging && (view.flatness < 1 || view.idle)) {
+        view.shadowDue = true
+        shadeFrom = now + SHADOW_STEP
+      }
       drawn += 1
       advance(clock.elapsedTime + passed)
+      const { matrixWorld, position } = get().camera
+      if (hasMoved(pose, matrixWorld, position.distanceTo(view.focus))) {
+        pose.copy(matrixWorld)
+        moved = now
+      }
     }
     request = requestAnimationFrame(tick)
     return () => {
@@ -86,7 +123,7 @@ export function AnimationClock({ view, still }: { view: View; still: boolean }) 
       themeWatch.disconnect()
       for (const sign of TOUCHES) window.removeEventListener(sign, touch, { capture: true })
     }
-  }, [advance, clock, gl, invalidate, still, view])
+  }, [advance, clock, get, gl, invalidate, still, view])
 
   return null
 }

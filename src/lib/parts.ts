@@ -15,6 +15,29 @@ export function tinted(geometry: THREE.BufferGeometry, color: THREE.ColorReprese
   return plain
 }
 
+/** Cuts a flat, wide mesh without an index into squares of this side, so that those outside the picture are not drawn. */
+export function inTiles(geometry: THREE.BufferGeometry, side: number): THREE.BufferGeometry[] {
+  const at = geometry.getAttribute('position').array
+  const tiles = new Map<string, number[]>()
+  for (let i = 0; i < at.length; i += 9) {
+    const key = `${Math.floor((at[i] + at[i + 3] + at[i + 6]) / 3 / side)},${Math.floor((at[i + 2] + at[i + 5] + at[i + 8]) / 3 / side)}`
+    const faces = tiles.get(key)
+    if (faces) faces.push(i)
+    else tiles.set(key, [i])
+  }
+  const cut = [...tiles.values()].map((faces) => {
+    const tile = new THREE.BufferGeometry()
+    for (const [name, { array }] of Object.entries(geometry.attributes)) {
+      const part = new Float32Array(faces.length * 9)
+      faces.forEach((from, place) => part.set(array.subarray(from, from + 9), place * 9))
+      tile.setAttribute(name, new THREE.BufferAttribute(part, 3))
+    }
+    return tile
+  })
+  geometry.dispose()
+  return cut
+}
+
 /** Round bar from one point to another. */
 export function bar(from: Point3, to: Point3, radius: number, color: THREE.ColorRepresentation, sides = 6) {
   const a = new THREE.Vector3(...from)

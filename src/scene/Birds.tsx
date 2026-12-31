@@ -3,13 +3,17 @@ import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { BIRD_KINDS, STAND, createBirdBody, FLYING_SIZE, createBirdWing, createFlocks, createPerched, createStandingBird } from '../lib/birds'
 import { clayUniforms, createClayMaterial } from '../lib/clayMaterial'
-import { sightOf } from '../lib/culling'
+import { sightOf, type Culler } from '../lib/culling'
+import { useClose } from './detail'
 
 /** A flying one is about a third as long as a car. */
 const STANDING = 0.4
+/** Height of the picture, in world units, up to which their shadows are more than a dot. */
+const SHADOW_UP_TO = 60
 
 /** Flocks of birds flapping round and round, and others pecking on the lawns. */
-export function Birds() {
+export function Birds({ culler }: { culler: Culler }) {
+  const casts = useClose(culler, SHADOW_UP_TO)
   const bodies = useRef<(THREE.InstancedMesh | null)[]>([])
   const wings = useRef<(THREE.InstancedMesh | null)[]>([])
   const stands = useRef<(THREE.InstancedMesh | null)[]>([])
@@ -101,7 +105,7 @@ export function Birds() {
             bodies.current[kind] = mesh
           }}
           args={[body, material, count]}
-          castShadow
+          castShadow={casts}
           frustumCulled={false}
         />
         <instancedMesh
@@ -109,7 +113,7 @@ export function Birds() {
             wings.current[kind] = mesh
           }}
           args={[wing, material, count * 2]}
-          castShadow
+          castShadow={casts}
           frustumCulled={false}
         />
         <instancedMesh
@@ -117,7 +121,7 @@ export function Birds() {
             stands.current[kind] = mesh
           }}
           args={[stand, material, perched.filter((bird) => bird.kind === kind).length]}
-          castShadow
+          castShadow={casts}
           frustumCulled={false}
         />
       </group>

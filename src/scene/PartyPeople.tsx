@@ -9,12 +9,15 @@ import { sightOf, type Culler } from '../lib/culling'
 import { HANDHELD } from '../lib/frameRate'
 import { WayMaker } from '../lib/makeWay'
 import { figureOf, moveGuest, type Guest } from '../lib/partyPeople'
+import { useClose } from './detail'
 import { FINE_UP_TO } from './PartyPieces'
 
 /** The most that are drawn in full, and with half of the detail. That is nearly a whole party, but fewer in full on a phone. */
-const MOST = HANDHELD ? { near: 10, middle: 60 } : { near: 80, middle: 160 }
-/** They are drawn as if this many times as large, so that they look the same as whoever is out exploring among them. */
-const KEEN = 4
+const MOST = HANDHELD ? { near: 4, middle: 16 } : { near: 80, middle: 160 }
+/** They are drawn with the detail of someone this many times as large, so that they look the same as whoever is out exploring among them. */
+const KEEN = HANDHELD ? 2.5 : 4
+/** Height of the picture, in world units, up to which their shadows are more than a dot. */
+const SHADOW_UP_TO = 60
 
 type PartyPeopleProps = {
   guests: Guest[]
@@ -46,6 +49,12 @@ export function PartyPeople({ guests, culler, still }: PartyPeopleProps) {
     }
   }, [gl, invalidate, troupe])
 
+  const casts = useClose(culler, SHADOW_UP_TO)
+  useEffect(() => {
+    troupe?.cast(casts)
+    gl.shadowMap.needsUpdate = true
+  }, [casts, gl, troupe])
+
   // After the camera has moved.
   useFrame(({ camera, size }, delta) => {
     if (!troupe || !models) return
@@ -57,7 +66,7 @@ export function PartyPeople({ guests, culler, still }: PartyPeopleProps) {
     if (!visible) return
     if (!still) for (const [i, guest] of guests.entries()) moveGuest(guest, figures[i], clayUniforms.uStepTime.value, models)
     if (wayMaker.update(figures, character.rider, Math.min(delta, 1 / 24), !still)) invalidate()
-    troupe.show(figures, camera as THREE.PerspectiveCamera, size.height * KEEN, sightOf(camera))
+    troupe.show(figures, camera as THREE.PerspectiveCamera, size.height * culler.finer, sightOf(camera), KEEN / culler.finer)
   }, 0.6)
 
   return troupe && <primitive object={troupe.group} />

@@ -5,10 +5,13 @@ import type { Landmark } from '../data/campus'
 import { addedSign, createAddedHouse } from '../lib/addedHouse'
 import type { AddedPlot } from '../lib/addedPlots'
 import { useCampusData } from '../lib/campusData'
+import type { Culler } from '../lib/culling'
 import { useBuildingMaterial } from './buildingMaterial'
 import { BuildingSigns } from './BuildingSigns'
 
-function AddedBuilding({ landmark, plot, material }: { landmark: Landmark; plot: AddedPlot; material: THREE.Material }) {
+type AddedBuildingProps = { landmark: Landmark; plot: AddedPlot; material: THREE.Material; culler: Culler }
+
+function AddedBuilding({ landmark, plot, material, culler }: AddedBuildingProps) {
   const invalidate = useThree((state) => state.invalidate)
   const gl = useThree((state) => state.gl)
   // By what it is made from, as the data is read anew now and then.
@@ -36,14 +39,16 @@ function AddedBuilding({ landmark, plot, material }: { landmark: Landmark; plot:
   return (
     <>
       <mesh geometry={geometry} material={material} castShadow receiveShadow />
-      {signs.length > 0 && <BuildingSigns signs={signs} />}
+      {signs.length > 0 && <BuildingSigns culler={culler} signs={signs} />}
     </>
   )
 }
 
 /** A small building for each that was added in the dashboard. One under construction shows its frame instead. */
-export function AddedBuildings({ roaming }: { roaming: boolean }) {
+export function AddedBuildings({ culler, roaming }: { culler: Culler; roaming: boolean }) {
   const { landmarks } = useCampusData()
   const material = useBuildingMaterial(roaming)
-  return landmarks.map((l) => l.plot && !l.underConstruction && <AddedBuilding key={l.id} landmark={l} plot={l.plot} material={material} />)
+  return landmarks.map(
+    (l) => l.plot && !l.underConstruction && <AddedBuilding key={l.id} landmark={l} plot={l.plot} material={material} culler={culler} />,
+  )
 }

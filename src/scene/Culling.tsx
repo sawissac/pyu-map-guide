@@ -4,6 +4,9 @@ import { clayUniforms } from '../lib/clayMaterial'
 import type { Culler } from '../lib/culling'
 import type { View } from './view'
 
+/** Photo mode's pictures are this much finer than the screen, or about. */
+const PHOTO_FINER = 4
+
 type CullingProps = {
   view: View
   culler: Culler
@@ -14,6 +17,7 @@ type CullingProps = {
 /** Sorts out what to draw, after the camera has moved and before the frame is drawn. */
 export function Culling({ view, culler, revealed }: CullingProps) {
   useFrame(({ camera, gl, clock }) => {
+    culler.finer = view.photo ? PHOTO_FINER : 1
     const sun = clayUniforms.uSunDir.value
     const added = culler.update(camera as PerspectiveCamera, view.focus, sun, clock.elapsedTime, !revealed)
     if (added) gl.shadowMap.needsUpdate = true

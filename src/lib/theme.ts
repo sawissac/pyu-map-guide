@@ -5,7 +5,8 @@ export type Theme = 'light' | 'dark'
 const STORE_KEY = 'campus-map-theme'
 /** Page background per theme. Matches --page in index.css. */
 const PAGE: Record<Theme, string> = { light: '#dbe8f0', dark: '#090d12' }
-const darkQuery = window.matchMedia('(prefers-color-scheme: dark)')
+/** For whoever has not picked one, whatever their device is set to. */
+const DEFAULT: Theme = 'light'
 const listeners = new Set<() => void>()
 
 function readSaved(): Theme | null {
@@ -20,18 +21,17 @@ function readSaved(): Theme | null {
 
 let chosen = readSaved()
 
-/** The visitor's own choice, or what their device is set to. */
-const current = (): Theme => chosen ?? (darkQuery.matches ? 'dark' : 'light')
+const current = (): Theme => chosen ?? DEFAULT
 
 /** Puts the theme on the page itself, for the CSS tokens and the browser's own bars. */
 function show() {
   const theme = current()
   document.documentElement.dataset.theme = theme
+  document.querySelector('meta[name="color-scheme"]')?.setAttribute('content', theme)
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', PAGE[theme])
   listeners.forEach((listener) => listener())
 }
 
-darkQuery.addEventListener('change', show)
 show()
 
 export function setTheme(theme: Theme) {

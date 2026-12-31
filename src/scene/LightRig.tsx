@@ -6,6 +6,7 @@ import type { Theme } from '../lib/theme'
 import { buildingLightsOut } from '../lib/buildingLights'
 import { clayUniforms } from '../lib/clayMaterial'
 import { RIG_AZIMUTH } from '../lib/shots'
+import type { View } from './view'
 
 const { degToRad, lerp } = THREE.MathUtils
 
@@ -57,7 +58,7 @@ onDome(SUN_MIDDLE, SUN_LOW, 1, clayUniforms.uShaftDir.value)
 
 const smooth = (t: number) => t * t * (3 - 2 * t)
 
-type LightRigProps = { theme: Theme; /** No moving sun, and themes that change at once. */ still: boolean }
+type LightRigProps = { view: View; theme: Theme; /** No moving sun, and themes that change at once. */ still: boolean }
 
 /**
  * Three lights, placed relative to the opening camera:
@@ -66,12 +67,14 @@ type LightRigProps = { theme: Theme; /** No moving sun, and themes that change a
  *   into a second, colder side of the moon at night, higher up so it lands on the roofs
  * - fill: a weak teal sky, so shadows are cool against the amber sun but never black
  */
-export function LightRig({ theme, still }: LightRigProps) {
+export function LightRig({ view, theme, still }: LightRigProps) {
   const key = useRef<THREE.DirectionalLight>(null)
   const sun = useRef<THREE.DirectionalLight>(null)
   const fill = useRef<THREE.HemisphereLight>(null)
   /** How far into the night it is, before easing. */
   const night = useRef(theme === 'dark' ? 1 : 0)
+  /** Which light drew its shadows last. */
+  const turn = useRef(0)
   const invalidate = useThree((state) => state.invalidate)
   const gl = useThree((state) => state.gl)
 
@@ -123,6 +126,19 @@ export function LightRig({ theme, still }: LightRigProps) {
       fill.current.intensity = lerp(0.85, 0.32, n) * (1 + 0.45 * gloom)
     }
   }, -1)
+
+  // Right before the frame is drawn. The two lights take turns, as drawing both at once makes for one long frame among
+  // short ones. When something has come or gone, though, both have to know at once.
+  useFrame(() => {
+    const both = gl.shadowMap.needsUpdate
+    if (!both && !view.shadowDue) return
+    view.shadowDue = false
+    turn.current = 1 - turn.current
+    ;[key.current, sun.current].forEach((light, i) => {
+      if (light) light.shadow.autoUpdate = both || i === turn.current
+    })
+    gl.shadowMap.needsUpdate = true
+  }, 0.9)
 
   const shadow = {
     'castShadow': true,

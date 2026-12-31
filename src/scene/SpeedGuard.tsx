@@ -1,16 +1,16 @@
 import { useFrame } from '@react-three/fiber'
 import { useRef } from 'react'
-import { MAX_DPR, MAX_FPS } from '../lib/frameRate'
+import { HANDHELD, MAX_DPR, MAX_FPS } from '../lib/frameRate'
 import type { View } from './view'
 
 /** Slowest the animation may run before the picture gets coarser. */
 const SLOWEST_FPS = MAX_FPS * 0.9
 /** Steps from the sharpest picture to the lightest one, as shares of the sharpest. */
 const STEPS = [1, 0.83, 0.68, 0.57]
-/** Length of one measurement, in milliseconds. */
-const SAMPLE = 1500
+/** Length of one measurement, in milliseconds. A handheld is more likely to be slow, so it finds out sooner. */
+const SAMPLE = HANDHELD ? 1000 : 1500
 /** Shaders are still being built in the first seconds. */
-const WARM_UP = 5000
+const WARM_UP = HANDHELD ? 3000 : 5000
 /** A gap this long is a hidden tab or a one-off task, not a slow device. */
 const PAUSE = 400
 
@@ -34,8 +34,8 @@ export function SpeedGuard({ view, onSharpness }: SpeedGuardProps) {
     const gap = now - g.last
     g.last = now
     // Browsers hold back a page behind another window, and the map itself slows down while nobody touches it.
-    // Neither says anything about the device.
-    if (gap > PAUSE || view.idle || !document.hasFocus()) {
+    // Neither says anything about the device, nor does the flat map about how it copes with the model.
+    if (gap > PAUSE || view.idle || view.flatness > 0 || !document.hasFocus()) {
       g.from = Math.max(g.from, now + 1000)
       g.frames = 0
       g.slow = 0

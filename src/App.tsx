@@ -20,6 +20,7 @@ import { RoamHelp } from './components/RoamHelp'
 import { PhotoMode } from './components/PhotoMode'
 import { PHOTO_DEFAULTS, type PhotoHandle, type PhotoNodes } from './lib/photo'
 import { isTower, TOWER_SPOTS } from './lib/towers'
+import { MapName } from './components/MapName'
 import { MapSwitch, type MapType } from './components/MapSwitch'
 import { RoutePanel, type RouteEnd } from './components/RoutePanel'
 import { StageBoundary } from './components/StageFallback'
@@ -536,6 +537,11 @@ export default function App() {
                   </div>
                 )
               })}
+              {landmarks.filter((l) => l.codes?.length).map(({ id, name }) => (
+                <div key={id} className="app__marker">
+                  <MapName id={id} name={name} nodes={markers} />
+                </div>
+              ))}
               {landmarks.filter((l) => markedIds.includes(l.id)).map((building) => {
                 const active = activeIds.includes(building.id)
                 const hovered = hoveredId === building.id

@@ -35,6 +35,8 @@ vec4 clayNoise(vec3 x) {
     )
   );
 }
+// How evenly the paint of a surface took, as patches of a hand and of a thumb.
+float clayGrainy(vec3 p) { return clayNoise(p * 0.55 + 11.0).x * 0.6 + clayNoise(p * 2.3).x * 0.4; }
 `
 
 /**

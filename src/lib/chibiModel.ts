@@ -7,12 +7,18 @@ import { mulberry32 } from './space'
 
 /*
  * The boy and the girl who walk about the 3D map, as blender/chibi_rig.py packs them: the points at three levels of
- * detail, and every bone in every frame of every move. Loaded once something asks for them. In the units they were
+ * detail, to which a fourth is added here, and every bone in every frame of every move. Loaded once something asks for them. In the units they were
  * modelled in, 15 high and facing +z, unless told otherwise.
  */
 
-export type ChibiLevel = 'near' | 'middle' | 'far'
-export const CHIBI_LEVELS: ChibiLevel[] = ['near', 'middle', 'far']
+type PackedLevel = 'near' | 'middle' | 'far'
+const PACKED_LEVELS: PackedLevel[] = ['near', 'middle', 'far']
+/** A `speck` is for those who are only a few pixels high, as at a party seen from above. */
+export type ChibiLevel = PackedLevel | 'speck'
+export const CHIBI_LEVELS: ChibiLevel[] = [...PACKED_LEVELS, 'speck']
+
+/** Points of a speck that are in the same cube with sides of this length are drawn as one, in units of the model. */
+const SPECK_CUBE = 1
 
 type Paint = { color: string; light?: string | null; shade?: [number, number, number]; shine?: string; rough?: number; ao?: number; lift?: number }
 type Row = { at: number; length: number; count: number; size: number; kind: 'points' | 'triangles' }
@@ -30,7 +36,7 @@ type Header = {
   matrices: number
   moves: Record<ChibiMove, { row: number; frames: number; seconds: number }>
   speed: { Walk: number; Run: number }
-  levels: Record<ChibiLevel, Record<'position' | 'normal' | 'paint' | 'art' | 'mark' | 'joints' | 'weights', number> & { groups: { index: number }[] }>
+  levels: Record<PackedLevel, Record<'position' | 'normal' | 'paint' | 'art' | 'mark' | 'joints' | 'weights', number> & { groups: { index: number }[] }>
   arrays: Row[]
 }
 
@@ -187,6 +193,36 @@ function outward(position: THREE.BufferAttribute, normal: THREE.BufferAttribute,
   return new THREE.BufferAttribute(out, 4, true)
 }
 
+/** The same shape with about a fifth of the triangles. It shares its points with the first, and only joins them up anew. */
+function roughOut(shape: THREE.BufferGeometry, cube: number) {
+  const { position, aMark: mark } = shape.attributes
+  const chosen = new Map<string, number>()
+  const stands = (point: number) => {
+    const [x, y, z] = [position.getX(point), position.getY(point), position.getZ(point)].map((at) => Math.round(at / cube))
+    // Two paints never become one, so that each keeps its colour.
+    const key = `${x},${y},${z},${mark.getX(point)}`
+    const first = chosen.get(key)
+    if (first !== undefined) return first
+    chosen.set(key, point)
+    return point
+  }
+  const index = shape.index as THREE.BufferAttribute
+  const kept: number[] = []
+  const seen = new Set<string>()
+  for (let i = 0; i < index.count; i += 3) {
+    const [a, b, c] = [0, 1, 2].map((k) => stands(index.getX(i + k)))
+    if (a === b || b === c || c === a) continue
+    const key = [a, b, c].sort((one, other) => one - other).join()
+    if (seen.has(key)) continue
+    seen.add(key)
+    kept.push(a, b, c)
+  }
+  const rough = new THREE.BufferGeometry()
+  for (const [name, attribute] of Object.entries(shape.attributes)) rough.setAttribute(name, attribute)
+  rough.setIndex(new THREE.BufferAttribute(new Uint16Array(kept), 1))
+  return rough
+}
+
 async function load(who: ChibiWho, url: string): Promise<ChibiModel> {
   const [answer, { MeshoptDecoder }] = await Promise.all([fetch(url), import('three/addons/libs/meshopt_decoder.module.js')])
   if (!answer.ok) throw new Error(`The ${who} did not load: ${answer.status}`)
@@ -198,14 +234,14 @@ async function load(who: ChibiWho, url: string): Promise<ChibiModel> {
   const unpack = (index: number) => {
     const { at, length, count, size, kind } = arrays[index]
     const out = new Uint8Array(count * size)
-    const packed = new Uint8Array(file, 4 + long + at, length)
-    if (kind === 'triangles') MeshoptDecoder.decodeIndexBuffer(out, count, size, packed)
-    else MeshoptDecoder.decodeVertexBuffer(out, count, size, packed)
+    const from = new Uint8Array(file, 4 + long + at, length)
+    if (kind === 'triangles') MeshoptDecoder.decodeIndexBuffer(out, count, size, from)
+    else MeshoptDecoder.decodeVertexBuffer(out, count, size, from)
     return out
   }
 
-  const shapes = Object.fromEntries(
-    CHIBI_LEVELS.map((level) => {
+  const packed = Object.fromEntries(
+    PACKED_LEVELS.map((level) => {
       const { position, normal, paint, art, mark, joints, weights, groups } = levels[level]
       const whole = (index: number, size: number) => new THREE.BufferAttribute(new Int16Array(unpack(index).buffer), size)
       const share = (index: number, size: number) => new THREE.BufferAttribute(new Int8Array(unpack(index).buffer), size, true)
@@ -232,7 +268,8 @@ async function load(who: ChibiWho, url: string): Promise<ChibiModel> {
       })
       return [level, made]
     }),
-  ) as ChibiModel['shapes']
+  ) as Record<PackedLevel, THREE.BufferGeometry[]>
+  const shapes = { ...packed, speck: packed.far.map((shape) => roughOut(shape, SPECK_CUBE / header.unit)) }
 
   // Each move gets its first frame once more at its end, so that the graphics card can blend from any frame to the next.
   const flat = new Uint16Array(unpack(header.matrices).buffer)

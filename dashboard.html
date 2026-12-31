@@ -7,16 +7,16 @@
     <!-- For admins only, so search engines leave it out. -->
     <meta name="robots" content="noindex" />
     <meta name="theme-color" content="#dbe8f0" />
-    <meta name="color-scheme" content="light dark" />
+    <meta name="color-scheme" content="light" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <script>
       // Picks the theme before anything is painted, so a dark page does not flash white. Matches src/lib/theme.ts.
       try {
-        var saved = localStorage.getItem('campus-map-theme')
-        var dark = saved ? saved === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches
-        document.documentElement.dataset.theme = dark ? 'dark' : 'light'
+        var theme = localStorage.getItem('campus-map-theme') === 'dark' ? 'dark' : 'light'
+        document.documentElement.dataset.theme = theme
+        document.querySelector('meta[name="color-scheme"]').content = theme
       } catch (error) {
-        // Storage can be blocked. The page then follows the device by itself.
+        // Storage can be blocked. The page is light then.
       }
     </script>
   </head>

@@ -79,7 +79,12 @@ uniform float uStepTime;
 uniform float uGrassUp;
 uniform vec3 uGrassAround;
 uniform vec3 uGrassPress;
-varying vec2 vRoot;
+${NOISE_GLSL}
+${SHAFT_GLSL}
+${LAWN_GLSL}
+varying vec3 vLawn;
+varying float vGrainy;
+varying float vShaft;
 varying float vAlong;
 varying float vOpen;
 #endif
@@ -89,7 +94,6 @@ varying float vOpen;
 const VERTEX_GRASS = /* glsl */ `
 #ifdef CLAY_GRASS
 {
-  vRoot = aSpot.xy;
   vAlong = uv.y;
   vOpen = aOpen;
   // Smaller towards the edge of where it grows, so it has no border.
@@ -121,6 +125,12 @@ const VERTEX_BODY = /* glsl */ `
   vClayPos = (modelMatrix * clayWorld).xyz;
   #ifdef CLAY_BUILDING
   vWall = aWall;
+  #endif
+  #ifdef CLAY_GRASS
+  // Tufts overlap, so what hardly changes over one is worked out here, and not for each of its pixels.
+  vLawn = lawnPaint(aSpot.xy);
+  vGrainy = clayGrainy(vClayPos);
+  vShaft = shaftMask(vClayPos, 0.0);
   #endif
 }
 `
@@ -210,11 +220,13 @@ float woodGrain(vec2 p) {
   return rings * 0.55 + fibre * 0.45;
 }
 #endif
-#if defined(CLAY_GROUND) || defined(CLAY_GRASS)
+#ifdef CLAY_GROUND
 ${LAWN_GLSL}
 #endif
 #ifdef CLAY_GRASS
-varying vec2 vRoot;
+varying vec3 vLawn;
+varying float vGrainy;
+varying float vShaft;
 varying float vAlong;
 varying float vOpen;
 #endif
@@ -273,7 +285,11 @@ if (uOpening.w > 0.0) {
 }
 #endif
 {
-  float grainy = clayNoise(vClayPos * 0.55 + 11.0).x * 0.6 + clayNoise(vClayPos * 2.3).x * 0.4;
+  #ifdef CLAY_GRASS
+  float grainy = vGrainy;
+  #else
+  float grainy = clayGrainy(vClayPos);
+  #endif
 
   #ifdef CLAY_GROUND
   vec2 gp = vClayPos.xz;
@@ -355,7 +371,7 @@ if (uOpening.w > 0.0) {
   // At the rim of a thin leaf the value between its corners can shoot far past theirs, and colours turn negative by it.
   float tip = clamp(vAlong, 0.0, 1.0);
   tip *= tip;
-  diffuseColor.rgb = lawnPaint(vRoot) * mix(0.94, 1.12, tip);
+  diffuseColor.rgb = vLawn * mix(0.94, 1.12, tip);
   // Frost sits on the tips.
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.75, 0.74, 0.68), uCold * mix(0.05, 0.26, tip));
   diffuseColor.rgb *= 1.0 - 0.20 * uWet;
@@ -502,7 +518,7 @@ const FRAGMENT_NORMAL = /* glsl */ `
   const mat3 turnB = mat3(0.60, 0.00, 0.80, 0.48, 0.80, -0.36, -0.64, 0.60, 0.48);
   vec3 g = clayNoise(turnA * vClayPos * 0.62).yzw * turnA * 0.20;
   g += clayNoise(turnB * vClayPos * 1.35).yzw * turnB * 0.13;
-  g += clayNoise(turnA * vClayPos * 3.1).yzw * turnA * 0.17 * (1.0 - smoothstep(0.08, 0.26, footprint));
+  if (footprint < 0.26) g += clayNoise(turnA * vClayPos * 3.1).yzw * turnA * 0.17 * (1.0 - smoothstep(0.08, 0.26, footprint));
 
   // Fingerprints: whorled ridges in scattered patches, only when close.
   float near = 1.0 - smoothstep(0.018, 0.06, footprint);
@@ -599,8 +615,13 @@ const LIGHTS_WITH_SHAFTS = THREE.ShaderChunk.lights_fragment_begin.replace(
     #elif defined(CLAY_ROOM)
     directLight.color *= windowLight(vClayPos, uSunDir) * pastDesk(vClayPos + normalize(uSunDir) * 2.0, uSunDir) * mix(1.5, 0.8, uNight);
     #else
+    #ifdef CLAY_GRASS
+    float shaft = vShaft;
+    #else
+    float shaft = shaftMask(vClayPos, 0.0);
+    #endif
     // The moon reaches everywhere, so the rays are only a hint on the model at night.
-    directLight.color *= mix(mix(0.16, 1.25, shaftMask(vClayPos, 0.0)), 0.9, uNight * 0.75);
+    directLight.color *= mix(mix(0.16, 1.25, shaft), 0.9, uNight * 0.75);
     #endif
   }`,
 ).replace(

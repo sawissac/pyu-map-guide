@@ -9,13 +9,22 @@ const SECONDS = 1.7
 const FROM = 0.2
 const TO = 0.85
 
+type FlatteningProps = {
+  view: View
+  flat: boolean
+  still: boolean
+  /** Told when the map has become all flat, and when it no longer is. */
+  onLaid: (laid: boolean) => void
+}
+
 /**
  * Says how flat the map is by now, for everything that changes with it. It goes on when a hand stops the camera on its
  * way, and turns round from where it is when the other map is picked before it is done.
  */
-export function Flattening({ view, flat, still }: { view: View; flat: boolean; still: boolean }) {
+export function Flattening({ view, flat, still, onLaid }: FlatteningProps) {
   const invalidate = useThree((state) => state.invalidate)
   const progress = useRef(flat ? 1 : 0)
+  const laid = useRef(false)
 
   useEffect(() => invalidate(), [flat, invalidate])
 
@@ -28,6 +37,10 @@ export function Flattening({ view, flat, still }: { view: View; flat: boolean; s
       invalidate()
     }
     view.flatness = THREE.MathUtils.smoothstep(progress.current, FROM, TO)
+    if (laid.current !== (view.flatness === 1)) {
+      laid.current = view.flatness === 1
+      onLaid(laid.current)
+    }
   }, -2)
 
   return null

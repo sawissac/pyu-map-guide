@@ -6,7 +6,7 @@
     <title>PAYAP University 3D Campus Map, Chiang Mai</title>
     <meta name="description" content="3D map of Payap University in Chiang Mai. Find buildings by name or code, get walking directions, and explore the campus as a ball or a bird." />
     <meta name="theme-color" content="#dbe8f0" />
-    <meta name="color-scheme" content="light dark" />
+    <meta name="color-scheme" content="light" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="canonical" href="%VITE_SITE_URL%/" />
 
@@ -51,11 +51,11 @@
     <script>
       // Picks the theme before anything is painted, so a dark page does not flash white. Matches src/lib/theme.ts.
       try {
-        var saved = localStorage.getItem('campus-map-theme')
-        var dark = saved ? saved === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches
-        document.documentElement.dataset.theme = dark ? 'dark' : 'light'
+        var theme = localStorage.getItem('campus-map-theme') === 'dark' ? 'dark' : 'light'
+        document.documentElement.dataset.theme = theme
+        document.querySelector('meta[name="color-scheme"]').content = theme
       } catch (error) {
-        // Storage can be blocked. The app then follows the device by itself.
+        // Storage can be blocked. The app is light then.
       }
     </script>
   </head>
