@@ -31,7 +31,7 @@ export const presidentTop = (at: MapPoint) => SITE.top([ROOF], at)
 
 export const PRESIDENT_SIGNS: Sign[] = [
   {
-    at: SITE.point(WEST - DEEP - 0.03, 0.92, (NAME[0] + NAME[1]) / 2 + 0.1),
+    at: SITE.point(WEST - DEEP - 0.03, 0.72, (NAME[0] + NAME[1]) / 2 + 0.1),
     wide: 2.1,
     high: 0.5,
     turn: SITE.facing(-1, 0),

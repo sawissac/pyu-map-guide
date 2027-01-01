@@ -4,7 +4,7 @@ import type { MapPoint, Plot } from '../data/types'
 import { widen } from './eaves'
 import { Model, UP, V } from './model'
 import { square } from './outlines'
-import { SURFACE, createRoof, roofPlan, roofRise } from './roofGeometry'
+import { SURFACE, createRoof, roofPlan, roofRise, type RoofPlan } from './roofGeometry'
 import { SCALE, toWorld } from './space'
 
 /*
@@ -126,6 +126,8 @@ export type Roof = {
   slope: number
   /** Its own colour, where that is not the one of the whole building. */
   tiles?: THREE.Color
+  /** The way to a higher roof or a wall that it runs into. There it has no slope of its own, which would stick out of the other. */
+  into?: Point
 }
 
 type Gable = {
@@ -163,7 +165,9 @@ export function gable(side: Side, u: number, { eaves, slope }: Roof, tiles: THRE
     model.flat(corners.map(([across, y]) => side.at(u + across, y, d + before)), outwards, color)
   face([[-half, foot], [half, foot], [half, head], [0, tip], [-half, head]], color, 0)
   const opening = half * 0.38
-  face([[-opening, foot + 0.12], [opening, foot + 0.12], [opening, Math.max(head - 0.02, foot + 0.3)], [-opening, Math.max(head - 0.02, foot + 0.3)]], PAINT.frame, 0.012)
+  // Its opening stays under the slopes of its roof.
+  const lintel = Math.min(Math.max(head - 0.02, foot + 0.3), tip - opening * pitch - 0.03)
+  face([[-opening, foot + 0.12], [opening, foot + 0.12], [opening, lintel], [-opening, lintel]], PAINT.frame, 0.012)
   for (const s of [-1, 1]) {
     if (up > 0) model.flat([side.at(u + s * half, foot, d), side.at(u + s * half, head, d), side.at(u + s * half, head, meets(head))], along.clone().multiplyScalar(s), color)
     // The roof stands out on all sides. Only bigger ones have room for tiles.
@@ -217,18 +221,25 @@ export class Site {
   }
 
   /** Working out a roof takes a while, and its height is asked for many times over. */
-  private readonly plans = new Map<Roof, ReturnType<typeof roofPlan>>()
+  private readonly plans = new Map<Roof, RoofPlan>()
 
   private plan(roof: Roof) {
     const known = this.plans.get(roof)
     if (known) return known
-    const { edge, slope } = roof
+    const { edge, slope, into } = roof
     const outline = edge.map(([x, z]) => {
       const p = this.point(x, 0, z)
       return new THREE.Vector2(p.x, -p.z)
     })
     if (THREE.ShapeUtils.isClockWise(outline)) outline.reverse()
-    const plan = { ...roofPlan(outline), slope }
+    const plan: RoofPlan = { ...roofPlan(outline), slope }
+    if (into) {
+      const way = this.heading(...into)
+      const along = new THREE.Vector2(way.x, -way.z).normalize()
+      // The side furthest that way.
+      const reach = outline.map((p, i) => p.clone().add(outline[(i + 1) % outline.length]).dot(along))
+      plan.open = reach.indexOf(Math.max(...reach))
+    }
     this.plans.set(roof, plan)
     return plan
   }

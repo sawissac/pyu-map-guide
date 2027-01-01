@@ -395,6 +395,8 @@ const southern: Build = (model, site) => {
   for (let x = -43; x <= 25; x += 11.2) model.beam(V(x * PX, 0.95, -20 * PX), V(x * PX, 0.8, -30.5 * PX), 0.05, 0.06, BLACK)
   for (let x = -43; x <= 25; x += 22.4) model.post(x * PX, -30 * PX, 0, 0.86, 0.045, BLACK)
   roof(model, [-49, -19, -41, 22], [0.92, 1.06, 1.06, 0.92], SHEET_LIGHT, BLACK, BLACK)
+  // The board with the letter, on the edge of the awning, which would cover it on the wall.
+  box(model, [-10.6, -31.7, -5.4, -31], 0.86, 1.38, CREAM)
   // The flat roof, with a white rim, seams, a skylight, and the round emblem.
   box(model, [-43, -21, 43, 21], TOP, TOP + 0.16, SAND_EDGE)
   box(model, [-41.5, -19.5, 41.5, 19.5], TOP + 0.1, TOP + 0.18, SAND)
@@ -725,7 +727,7 @@ function bigName([x, y]: MapPoint, turn: number): Sign[] {
 export const V_COMMUNITY_SIGNS: Sign[] = [
   sign(V_LUMDEE, [-32.05, 1.62, -6.5], [-1, 0], { wide: 1.1, high: 0.4, ink: '#a3232b', glow: 0.1, lines: [{ text: 'ลำดี ตี๋ขัวแดง', size: 0.42, y: 0.36 }, { text: 'LUMDEE TE KHUADANG', size: 0.2, y: 0.76 }] }),
   sign(V_MINDSPACE, [-13.3, 0.85, -6], [-1, 0], { wide: 1.9, high: 0.3, ink: '#3a3d42', lines: [{ text: 'mindspace', size: 0.85, y: 0.5 }] }),
-  sign(V_SOUTH, [-8, 0.52, -20.3], [0, -1], { wide: 0.5, high: 0.5, ink: '#c8323a', lines: [{ text: 'C', size: 0.95, y: 0.54 }] }),
+  sign(V_SOUTH, [-8, 1.12, -31.75], [0, -1], { wide: 0.5, high: 0.5, ink: '#c8323a', lines: [{ text: 'C', size: 0.95, y: 0.54 }] }),
   ...bigName(LAKE_NAME, -72),
   ...bigName(ROAD_NAME, 24),
 ]

@@ -136,8 +136,10 @@ export function galleries(side: Side, u0: number, u1: number, columns: number, e
 /** The low roof over an entrance, on round columns, with a gable at the front. `reach` is how far it stands out. */
 export function canopy(side: Side, u: number, half: number, reach: number, tiles: THREE.Color): Roof {
   const eaves = 1.36
-  const roof: Roof = { edge: [], eaves, slope: 0.42 }
-  const [d0, d1, over] = [-0.5, reach, 0.24]
+  const back = side.at(0, 0, -1).sub(side.at(0, 0, 0))
+  // It leans on the wall.
+  const roof: Roof = { edge: [], eaves, slope: 0.42, into: [back.x, back.z] }
+  const [d0, d1, over] = [-0.05, reach, 0.24]
   roof.edge = [[-half - over, d0], [half + over, d0], [half + over, d1 + over], [-half - over, d1 + over]].map(([across, d]) => {
     const p = side.at(u + across, 0, d)
     return [p.x, p.z]
@@ -147,7 +149,7 @@ export function canopy(side: Side, u: number, half: number, reach: number, tiles
     side.block(...sorted(u + s * half, u + s * (half - 0.2)), eaves - 0.24, eaves - 0.02, 0, reach, PAINT.white)
   }
   side.block(u - half, u + half, eaves - 0.24, eaves - 0.02, reach - 0.2, reach, PAINT.white)
-  gable(side, u, roof, tiles, { half: half * 0.42, d: reach - 0.3, up: 0.06, overhang: reach + over, color: PAINT.white })
+  gable(side, u, roof, tiles, { half: half * 0.36, d: reach - 0.2, up: 0.03, overhang: reach + over, pitch: 0.55, color: PAINT.white })
   // Two steps up to the doors, which are dark glass.
   side.block(u - half + 0.1, u + half - 0.1, -0.05, 0.12, -0.1, reach - 0.3, PAINT.paving)
   side.block(u - half - 0.05, u + half + 0.05, -0.05, 0.06, -0.1, reach + 0.05, PAINT.step)

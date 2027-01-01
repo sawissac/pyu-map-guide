@@ -43,7 +43,7 @@ const HALLS: Hall[] = [
 /** The big roof over the walls, and a smaller one that reaches out over the stair tower. */
 const roofsOf = ({ plot, face, middle }: Hall): Roof[] => [
   { edge: eavesAround(outlineOf(plot.walls), OVER), eaves: EAVES, slope: 0.36 },
-  { edge: eavesAround(outlineOf([face - 16, middle - 13, face + 9, middle + 15]), 0.35), eaves: EAVES, slope: 0.36 },
+  { edge: eavesAround(outlineOf([face - 16, middle - 13, face + 9, middle + 15]), 0.35), eaves: EAVES, slope: 0.36, into: [-1, 0] },
 ]
 
 /** The side toward the courtyard: a gallery on each upper floor, with round columns and brick piers. */

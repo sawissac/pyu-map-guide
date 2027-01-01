@@ -7,7 +7,7 @@ import { NEEDLES, PETALS } from './leafTexture'
  * the leaves into it. 'near' is for close up, 'mid' for a part of the campus, and 'far' for most of it.
  */
 
-export type TreeKind = 'round' | 'layered' | 'narrow' | 'spreading' | 'flowering' | 'orange'
+export type TreeKind = 'round' | 'narrow' | 'spreading' | 'flowering' | 'orange'
 export type Detail = 'near' | 'mid' | 'far'
 
 /** A trunk with a spreading foot, and branches reaching into the crown. */
@@ -37,8 +37,6 @@ function trunk(height: number, r: number, branches: [turn: number, from: number,
 
 /** How finely a crown is cut. */
 const CROWN = { near: 9, mid: 5, far: 2 }
-/** The same for one of the three cushions of a layered tree, which are smaller. */
-const CUSHION = { near: 6, mid: 3, far: 1 }
 
 /** Full round crown, for roads and lawns. */
 function roundTree(detail: Detail): THREE.BufferGeometry {
@@ -48,25 +46,6 @@ function roundTree(detail: Detail): THREE.BufferGeometry {
     ...trunk(1.5, 0.2, [[0.3, 0.72, 0.8, 1.5], [2.5, 0.8, 0.75, 1.55], [4.3, 0.66, 0.7, 1.45]], detail),
     foliage(lobes, { dark: '#3f522b', light: '#9aa75c', detail: CROWN[detail], seed: 3 }),
   ])
-}
-
-/** Three round cushions of leaves, one above the other, with the trunk showing between them. */
-function layeredTree(detail: Detail): THREE.BufferGeometry {
-  const tiers: [y: number, spread: number, r: number, count: number][] = [
-    [1.12, 0.62, 0.52, 5],
-    [1.95, 0.42, 0.44, 4],
-    [2.68, 0, 0.52, 0],
-  ]
-  const cushions = tiers.map(([y, spread, r, count], tier) => {
-    const around = detail === 'far' ? 0 : count
-    const lobes = [lobe(0, y, 0, around ? spread + 0.14 : spread + r * (count ? 0.92 : 1), around ? 0.52 : 0.5)]
-    for (let i = 0; i < around; i++) {
-      const a = (i / around) * TAU + tier * 0.7
-      lobes.push(lobe(Math.cos(a) * spread, y - 0.03 + (i % 2) * 0.06, Math.sin(a) * spread, r, 0.6))
-    }
-    return foliage(lobes, { dark: '#34502f', light: '#8fa65a', detail: CUSHION[detail], seed: 21 + tier })
-  })
-  return join([...trunk(2.6, 0.15, [[0.9, 0.55, 0.62, 1.05], [3.1, 0.5, 0.6, 1.02], [5.0, 1.35, 0.4, 1.85]], detail), ...cushions])
 }
 
 /** A rain tree: a low, very wide umbrella on a thick trunk. */
@@ -148,7 +127,6 @@ function narrowTree(detail: Detail): THREE.BufferGeometry {
 
 const BUILD: Record<TreeKind, (detail: Detail) => THREE.BufferGeometry> = {
   round: roundTree,
-  layered: layeredTree,
   narrow: narrowTree,
   spreading: spreadingTree,
   flowering: floweringTree,

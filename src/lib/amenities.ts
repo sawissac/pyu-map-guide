@@ -169,7 +169,7 @@ const gateName = (plot: Plot) =>
     '#2b2a27',
   )
 
-const stopName = (plot: Plot) => sign(plot, 13, 0.9, 3.6, 0.32, 0.32, [{ text: 'สองแถว', size: 0.34, y: 0.5 }])
+const stopName = (plot: Plot) => sign(plot, 13, 0.9, 3.6, 0.32, 0.32, [{ text: 'สองแถว', size: 0.27, y: 0.5 }])
 
 const atmName = (plot: Plot) => sign(plot, 0, 1.03, 3.2, 0.7, 0.14, [{ text: 'ATM', size: 0.9, y: 0.5 }])
 

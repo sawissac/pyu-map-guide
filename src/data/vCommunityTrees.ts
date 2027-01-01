@@ -15,13 +15,13 @@ export const V_COMMUNITY_TREES: { paved: Tree[]; garden: Tree[] } = {
     ['round', 957, 14, 0.6],
     // Around the small shops.
     ['round', 993, -62, 0.55],
-    ['layered', 992, -40, 0.7],
+    ['round', 992, -40, 0.57],
     ['round', 990, -20, 0.6],
-    ['layered', 1026, -18, 0.6],
+    ['round', 1026, -18, 0.49],
     // Before the restaurants: the big one stands in front of the southern screen.
     ['round', 1062, -12, 0.6],
     ['round', 1052, 14, 0.95],
-    ['layered', 1046, -44, 0.5],
+    ['round', 1046, -44, 0.41],
     // The yard, and west of the lane.
     ['round', 907, -109, 0.8],
     ['narrow', 899, -84, 0.7],
@@ -36,11 +36,11 @@ export const V_COMMUNITY_TREES: { paved: Tree[]; garden: Tree[] } = {
     ['round', 1212, 30, 0.9],
     ['spreading', 1216, 56, 0.6],
     ['round', 1206, 82, 1],
-    ['layered', 1230, 78, 0.8],
+    ['round', 1230, 78, 0.4],
     ['spreading', 1232, 110, 0.7],
     ['round', 1200, 108, 0.9],
     ['round', 1176, 98, 0.8],
-    ['layered', 1140, 78, 0.8],
+    ['round', 1140, 78, 0.4],
     // The thick of it, where the crowns touch.
     ['spreading', 1166, -22, 0.5],
     ['round', 1208, -10, 0.9],
@@ -72,14 +72,14 @@ export const V_COMMUNITY_TREES: { paved: Tree[]; garden: Tree[] } = {
     ['round', 1180, -56, 0.8],
     ['spreading', 1212, -66, 0.8],
     ['round', 1238, -56, 0.8],
-    ['layered', 1188, -78, 0.7],
+    ['round', 1188, -78, 0.3],
     ['round', 1128, -134, 0.6],
-    ['layered', 1200, -136, 0.4],
+    ['round', 1200, -136, 0.1],
     ['round', 1094, -176, 0.5],
     // West of V Community, by V Residence.
     ['round', 1012, 126, 0.8],
     ['round', 966, 112, 0.8],
     ['round', 930, 108, 0.8],
-    ['layered', 896, 106, 0.8],
+    ['round', 896, 106, 0.4],
   ],
 }

@@ -194,7 +194,7 @@ function pavilion(model: Model, brown: THREE.Color) {
     model.beam(V(from[0] * PX, high - 0.13, from[1] * PX), V(to[0] * PX, high - 0.13, to[1] * PX), 0.13, 0.26, PAINT.white)
   }
   const front = wall(model, [44, -42], [44, -17], 'east', 224)
-  gable(front, 0, ORANGE_ROOF, ORANGE, { half: 0.62, d: -0.32, up: 0.02, overhang: 0.4, color: PAINT.white })
+  gable(front, 0, ORANGE_ROOF, ORANGE, { half: 0.55, d: -0.32, up: 0.02, overhang: 0.4, pitch: 0.54, color: PAINT.white })
 
   // The lean-to.
   shed(model, [[0, -4.1], [4.6, -4.1]], [[0, -5.8], [4.6, -5.8]], [1.4, 1.08], ORANGE)

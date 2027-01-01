@@ -68,22 +68,23 @@ function split(piece: Piece, plane: HalfPlane): [inside: Piece, outside: Piece] 
 const areaOf = (piece: Piece) => Math.abs(THREE.ShapeUtils.area(piece))
 const solid = (piece: Piece) => piece.length > 2 && areaOf(piece) > 1e-3
 
-/** Cuts the footprint into the part of the roof that slopes up from each edge. */
-function faces(points: THREE.Vector2[]): Piece[][] {
+/** Cuts the footprint into the part of the roof that slopes up from each edge. Nothing slopes up from the `open` one. */
+function faces(points: THREE.Vector2[], open = -1): Piece[][] {
   const edges = edgesOf(points)
   const n = edges.length
   const start: Piece[] = THREE.ShapeUtils.triangulateShape(points, []).map((triangle) => triangle.map((i) => points[i]))
   /** Where each edge has any say: in front of it, between the lines that halve its two corners. */
   const zones = edges.map((edge, i) => {
     const front: HalfPlane = { normal: edge.inward.clone().negate(), offset: edge.a.dot(edge.inward) }
-    return [front, towards(edge, edges[(i + n - 1) % n]), towards(edge, edges[(i + 1) % n])]
+    return [front, ...[(i + n - 1) % n, (i + 1) % n].filter((j) => j !== open).map((j) => towards(edge, edges[j]))]
   })
 
   return edges.map((edge, i) => {
+    if (i === open) return []
     let pieces = start
     for (const plane of zones[i]) pieces = pieces.map((piece) => split(piece, plane)[0]).filter(solid)
     edges.forEach((other, j) => {
-      if (j === i) return
+      if (j === i || j === open) return
       const lower: HalfPlane = {
         normal: edge.inward.clone().sub(other.inward),
         offset: other.a.dot(other.inward) - edge.a.dot(edge.inward),
@@ -122,13 +123,15 @@ function deepestIn(points: THREE.Vector2[]) {
   return Math.max(deepest, 0.1)
 }
 
-/** Distance to the nearest side, or 0 outside. */
-function depthInside(x: number, y: number, points: [number, number][]) {
+/** Distance to the nearest side but the `open` one, or 0 outside. */
+function depthInside(x: number, y: number, points: [number, number][], open = -1) {
   let inside = false
   let nearest = Infinity
   points.forEach(([bx, by], i) => {
-    const [ax, ay] = points[(i + points.length - 1) % points.length]
+    const before = (i + points.length - 1) % points.length
+    const [ax, ay] = points[before]
     if (by > y !== ay > y && x < ((ax - bx) * (y - by)) / (ay - by) + bx) inside = !inside
+    if (before === open) return
     const dx = bx - ax
     const dy = by - ay
     const t = THREE.MathUtils.clamp(((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1), 0, 1)
@@ -137,7 +140,10 @@ function depthInside(x: number, y: number, points: [number, number][]) {
   return inside ? nearest : 0
 }
 
-export type RoofPlan = ReturnType<typeof roofPlan>
+export type RoofPlan = ReturnType<typeof roofPlan> & {
+  /** The edge where it runs on into a higher roof, and so has no slope: the place of its first corner in the outline. */
+  open?: number
+}
 
 /** How steep and how deep the roof is, for an outline of its eaves in shape space. */
 export function roofPlan(outline: THREE.Vector2[]) {
@@ -147,8 +153,8 @@ export function roofPlan(outline: THREE.Vector2[]) {
 }
 
 /** Height of the roof above its eaves over a point in shape space. */
-export function roofRise({ outline, slope }: Pick<RoofPlan, 'outline' | 'slope'>, p: THREE.Vector2) {
-  return slope * depthInside(p.x, p.y, outline.map((q): [number, number] => [q.x, q.y]))
+export function roofRise({ outline, slope, open }: Pick<RoofPlan, 'outline' | 'slope' | 'open'>, p: THREE.Vector2) {
+  return slope * depthInside(p.x, p.y, outline.map((q): [number, number] => [q.x, q.y]), open)
 }
 
 /** Collects bare triangles. Shape space is [x, -z], so y comes in as a height. */
@@ -295,16 +301,17 @@ export type RoofPaint = { tiles: THREE.Color; id: number }
 
 /** The tiled roof itself: faces, eaves and ridge caps. */
 export function createRoof(plan: RoofPlan, eavesHeight: number, { tiles, id }: RoofPaint): THREE.BufferGeometry {
-  const { outline, slope } = plan
+  const { outline, slope, open } = plan
   const sheet = new Sheet(id)
   const edges = edgesOf(outline)
-  const pieces = faces(outline)
+  const pieces = faces(outline, open)
   const lifted = (p: THREE.Vector2, edge: Edge, extra = 0) =>
     new THREE.Vector3(p.x, eavesHeight + Math.max(0, depthFrom(edge, p)) * slope + extra, -p.y)
   const cap = tiles.clone().multiplyScalar(1.06)
   const lip = tiles.clone().multiplyScalar(0.72)
 
   pieces.forEach((face, i) => {
+    if (i === open) return
     const edge = edges[i]
     // Downhill on the map, in world x and z.
     const down: [number, number, number] = [SURFACE.tiles, -edge.inward.x, edge.inward.y]

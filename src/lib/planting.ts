@@ -17,10 +17,9 @@ import { roadFences } from './fences'
  *
  * Trees:
  *   orange     focal points: the roundabouts, and in front of the chapel
- *   narrow     either side of the doors of campus buildings
+ *   narrow     either side of the doors of campus buildings, and in their courtyards
  *   spreading  along footpaths and around ponds
- *   round      in rows along the main roads of the campus, on lawns and on open ground
- *   layered    close to campus buildings and in their courtyards
+ *   round      in rows along the main roads of the campus, close to its buildings, on lawns and on open ground
  *   flowering  gardens: by the chapel, the garden walk and the smaller ponds
  *
  * Bushes:
@@ -54,7 +53,6 @@ type Size = { from: number; to: number; reach: number }
 
 const TREES: Record<TreeKind, Size> = {
   round: { from: 0.62, to: 0.95, reach: 1.4 },
-  layered: { from: 0.7, to: 0.95, reach: 1.15 },
   narrow: { from: 0.72, to: 0.86, reach: 0.55 },
   spreading: { from: 0.72, to: 1, reach: 2.45 },
   flowering: { from: 0.6, to: 0.82, reach: 1.4 },
@@ -266,10 +264,10 @@ function plantCampus(): Planting {
   // The Office of the President: a bed of shrubs below its name, and trees north of that. The canopy stays clear.
   for (const x of [-56, -70]) taken.push({ at: onPlot(PRESIDENT, [x, -21]), reach: 1.7 })
   for (const [y, kind] of [[-42, 'grass'], [-48, 'flowering'], [-55, 'grass'], [-61, 'round']] as const) shrub(kind, onPlot(PRESIDENT, [-55, y]))
-  for (const y of [-70, -84]) tree('layered', onPlot(PRESIDENT, [-60, y]), { size: 0.4 })
+  for (const y of [-70, -84]) tree('round', onPlot(PRESIDENT, [-60, y]), { size: 0.1 })
   // Student Development: the big tree in its courtyard, which stands in the paving, and trees on the lawn by the road.
   trees.push(spot('round', onPlot(STUDENTS, [2, 42]), 0.95))
-  for (const y of [18, 34, 50]) tree('layered', onPlot(STUDENTS, [66 + y * 0.05, y]), { size: 0 })
+  for (const y of [18, 34, 50]) tree('narrow', onPlot(STUDENTS, [66 + y * 0.05, y]), { size: 0.5 })
   for (const x of [-49, -20]) shrub('flowering', onPlot(STUDENTS, [x, 73]))
   for (const y of [-20, 4, 28, 52]) tree('round', onPlot(STUDENTS, [-70, y]), { size: 0.5 })
   // The arena: rows of tall trees outside its ring road, south of it and to its north-west, and a bush by the stone with
@@ -428,9 +426,8 @@ function plantCampus(): Planting {
 
       let kind: TreeKind
       if (garden && pick < 0.55) kind = 'flowering'
-      else if (yard && pick < 0.75) kind = 'layered'
-      else if (campus) kind = pick < 0.68 ? 'round' : pick < 0.86 ? 'layered' : 'spreading'
-      else kind = pick < 0.68 ? 'round' : pick < 0.88 ? 'layered' : 'spreading'
+      else if (yard && pick < 0.75) kind = pick < 0.5 ? 'round' : 'narrow'
+      else kind = pick < (campus ? 0.86 : 0.88) ? 'round' : 'spreading'
 
       // Few trees on the lawns of the campus, which leaves the buildings in view, and small groves around it.
       const chance = campus

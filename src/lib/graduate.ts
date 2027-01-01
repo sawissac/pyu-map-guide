@@ -30,32 +30,34 @@ const BAY_ROOF: Roof = {
   edge: eavesAround(outlineOf([10, BAY.north * 10, BAY.front * 10, BAY.south * 10]), OVERHANG),
   eaves: BAY.eaves,
   slope: 0.34,
+  into: [-1, 0],
 }
 
 const SITE = new Site(GRADUATE)
 export const graduateTop = (at: MapPoint) => SITE.top([MAIN_ROOF, BAY_ROOF], at)
 
+// Both names hang above 2.15: the gable of the canopy meets the wall just below that, and would cover them.
 export const GRADUATE_SIGNS: Sign[] = [
   {
-    at: SITE.point(BAY.front - 0.02, 2.62, MIDDLE),
+    at: SITE.point(BAY.front + 0.02, 2.7, MIDDLE),
     wide: 1.8,
-    high: 0.62,
+    high: 0.36,
     turn: SITE.facing(1, 0),
     ink: '#33363a',
     lines: [
-      { text: 'เพ็นเทคอสต์', size: 0.42, y: 0.32 },
-      { text: 'PENTECOST', size: 0.27, y: 0.77 },
+      { text: 'เพ็นเทคอสต์', size: 0.5, y: 0.34 },
+      { text: 'PENTECOST', size: 0.3, y: 0.8 },
     ],
   },
   {
-    at: SITE.point(BAY.front + 0.02, 1.94, MIDDLE),
+    at: SITE.point(BAY.front + 0.02, 2.34, MIDDLE),
     wide: 1.8,
-    high: 0.4,
+    high: 0.32,
     turn: SITE.facing(1, 0),
     ink: '#33363a',
     lines: [
-      { text: 'วิทยาลัยนานาชาติ', size: 0.4, y: 0.32 },
-      { text: 'INTERNATIONAL COLLEGE', size: 0.25, y: 0.77 },
+      { text: 'วิทยาลัยนานาชาติ', size: 0.46, y: 0.32 },
+      { text: 'INTERNATIONAL COLLEGE', size: 0.28, y: 0.79 },
     ],
   },
 ]
@@ -66,7 +68,7 @@ function middleBay(model: Model) {
   const { half } = side
   const { ledge, top } = FLOOR
   side.panel(-half, half, 0, 3.02, 0, PAINT.white)
-  // A shallow panel around the upper name.
+  // A shallow panel around the names.
   side.panel(-half, half, ledge, 3.02, -0.03, PAINT.white)
   side.panel(-half + 0.5, half - 0.5, ledge + 0.12, 2.94, 0.005, PAINT.shade)
   side.panel(-half + 0.56, half - 0.56, ledge + 0.12, 2.88, 0.009, PAINT.white)
@@ -75,7 +77,7 @@ function middleBay(model: Model) {
   for (const s of [-1, 1]) {
     const [u0, u1] = [s * half, s * (half - 0.34)].sort((a, b) => a - b)
     side.block(u0, u1, 3.14, BAY.eaves, -0.1, 0, PAINT.white)
-    // Slits beside the lower name, down to the canopy.
+    // Slits below the names, down to the canopy.
     side.panel(...([s * 1.28, s * 1.5].sort((a, b) => a - b) as [number, number]), 1.7, 2.12, 0.012, PAINT.coping)
   }
   for (let i = 0; i < 4; i++) {
@@ -108,13 +110,14 @@ export function createGraduate(tiles: THREE.Color, id: number): THREE.BufferGeom
     whiteBays(side, -side.half, open, { count: 2 })
     galleries(side, open, side.half, 2)
     moulding(side, open, side.half, FLOOR.ledge - 0.04, FLOOR.third - 0.04, 0.02)
-    gable(side, side.near([4, SOUTH]), MAIN_ROOF, tiles, { half: 0.95, d: -0.1, up: 0.05, overhang: OVERHANG })
+    // Far enough from the corner to stay clear of the hip.
+    gable(side, side.near([3.1, SOUTH]), MAIN_ROOF, tiles, { half: 0.75, d: -0.1, up: 0.05, overhang: OVERHANG })
     gable(side, side.near([-0.6, SOUTH]), MAIN_ROOF, tiles, { half: 0.55, d: -0.1, up: 0.05, overhang: OVERHANG })
     roofs.push(canopy(side, side.near([-0.7, SOUTH]), 1.05, 1, tiles))
   })
   middleBay(model)
   const front = new Side(model, [BAY.front, BAY.north], [BAY.front, BAY.south], [1, 0], 103)
-  gable(front, 0, BAY_ROOF, tiles, { half: 1.1, d: -0.15, up: 0.05, overhang: OVERHANG })
+  gable(front, 0, BAY_ROOF, tiles, { half: 0.85, d: -0.15, up: 0.05, overhang: OVERHANG, pitch: 0.6 })
   roofs.push(canopy(front, 0, 1.35, 1.1, tiles))
   for (const roof of roofs) boards(model, roof)
   return SITE.finish(model, roofs, tiles, id)

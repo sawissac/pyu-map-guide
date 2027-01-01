@@ -37,7 +37,7 @@ export const gittikoonTop = (at: MapPoint) => SITE.top(ROOFS, at)
 
 export const GITTIKOON_SIGNS: Sign[] = [
   {
-    at: SITE.point(7 * PX, 1.62, -35.1 * PX - 0.015),
+    at: SITE.point(7 * PX, 1.79, -40.6 * PX - 0.015),
     wide: 1.9,
     high: 0.58,
     turn: SITE.facing(0, -1),
@@ -139,8 +139,8 @@ export function createGittikoon(tiles: THREE.Color, id: number): THREE.BufferGeo
   WINGS.forEach((each, i) => wing(model, each, 921 + i * 3))
   ramp(model)
   steps(model)
-  // The board that the name stands on.
-  slab(model, [-3, -35.1, 17, -34], 1.33, 1.91, PAINT.white)
+  // The board that the name stands on, along the edge of the roof, which would cover it further in.
+  slab(model, [-3, -40.6, 17, -39.4], 1.5, 2.08, PAINT.white)
   // Panels at the west end of the west wing.
   solar(model, SITE, ROOFS[1], ROOFS, [[-8.9, -1.3, -5.2, 1.5, 'north']])
   for (const roof of ROOFS) boards(model, roof, PAINT.timber, 0.07)

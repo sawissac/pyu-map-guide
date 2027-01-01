@@ -29,7 +29,7 @@ export const canteenTop = () => RIDGE + 0.15
 
 export const CANTEEN_SIGNS: Sign[] = [
   {
-    at: SITE.point((EAST + 0.4) * PX, 0.98, 0),
+    at: SITE.point((EAST + 0.7) * PX, 0.94, 0),
     wide: 1.8,
     high: 0.4,
     turn: SITE.facing(1, 0),
@@ -106,8 +106,8 @@ export function createCanteen(trim: THREE.Color, id: number): THREE.BufferGeomet
   }
 
   roof(model, trim)
-  // The banner across the end that faces the road.
-  const x = EAST + 0.3
-  sheet(model, [at(x, 0.83, -12), at(x, 0.83, 12), at(x, 1.13, 12), at(x, 1.13, -12)], V(1, 0, 0), BANNER)
+  // The banner across the end that faces the road, clear of the beam behind it.
+  const x = EAST + 0.6
+  sheet(model, [at(x, 0.75, -12), at(x, 0.75, 12), at(x, 1.13, 12), at(x, 1.13, -12)], V(1, 0, 0), BANNER)
   return SITE.finish(model, [], trim, id)
 }

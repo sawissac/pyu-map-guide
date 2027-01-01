@@ -53,7 +53,7 @@ export const ARENA_SIGNS: Sign[] = [
     ],
   },
   {
-    at: SITE.point(0, 1.69, 7.63),
+    at: SITE.point(0, 2.26, 8.86),
     wide: 3.9,
     high: 0.3,
     turn: SITE.facing(0, 1),
@@ -137,6 +137,8 @@ function roof(model: Model, tiles: THREE.Color) {
   ]
   for (const face of faces) slope(model, face, tiles)
   e.forEach((from, i) => fascia(model, from, e[(i + 1) % e.length], BEIGE))
+  // The name of the university on the south side. On the wall, the eaves would cover it.
+  model.beam(V(-2, 2.26, 8.78), V(2, 2.26, 8.78), 0.14, 0.34, BANNER)
   // Ribs of tiles where two slopes meet.
   const ribs = tiles.clone().multiplyScalar(1.1)
   for (const [from, to] of [[e[0], nw], [e[1], ne], [e[2], ne], [e[3], se], [e[4], se], [e[5], sw], [e[6], sw], [e[7], nw]]) {
@@ -219,7 +221,7 @@ function stands(side: Side) {
   for (const [y, d] of [[0.5, -0.65], [0.85, -0.4], [1.2, -0.15]]) beam(-half + 0.1, y, half - 0.1, y, d, 0.11, PAINT.timber)
 }
 
-/** The closed south side: brown boards over white ones in a grid, with the name of the university above. */
+/** The closed south side: brown boards over white ones in a grid. */
 function south(side: Side) {
   const { half } = side
   const [split, top] = [0.6, 1.5]
@@ -232,7 +234,6 @@ function south(side: Side) {
     side.panel(u - 0.018, u + 0.018, 0, top, 0.014, PAINT.coping)
   }
   for (const y of [0.3, split, 0.9, 1.2, top]) side.panel(-half, half, y - 0.018, y + 0.018, 0.016, PAINT.coping)
-  side.block(-2, 2, 1.54, 1.84, -0.02, 0.04, BANNER)
   side.block(-0.65, 0.65, 0.5, 0.94, 0, 0.07, PAINT.white)
 }
 

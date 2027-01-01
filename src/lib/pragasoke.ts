@@ -25,26 +25,27 @@ const YELLOW = new THREE.Color('#dcc373')
 const DARK = new THREE.Color('#2f2a27')
 
 const WEST_ROOF: Roof = { edge: eavesAround(outlineOf([-78, -44, -22, 58]), 0.8), eaves: HIGH, slope: 0.36 }
-const EAST_ROOF: Roof = { edge: eavesAround(outlineOf([18, -44, 74, 60]), 0.8), eaves: EAVES, slope: 0.36 }
-const MIDDLE_ROOF: Roof = { edge: eavesAround(outlineOf([-30, -12, 30, 56]), 0.5), eaves: EAVES, slope: 0.36 }
+/** The east wing and the middle, which runs on into the taller west wing. */
+const EAST_ROOF: Roof = { edge: eavesAround(outlineOf([18, -44, 74, 60, -38, -11]), 0.8), eaves: EAVES, slope: 0.36, into: [-1, 0] }
 /** The covered way to the door, on columns before the west wing. */
 const PORCH_ROOF: Roof = { edge: eavesAround(outlineOf([-90, -66, -54, -44]), 0.25), eaves: 1.3, slope: 0.45 }
-const ROOFS = [WEST_ROOF, EAST_ROOF, MIDDLE_ROOF, PORCH_ROOF]
+const ROOFS = [WEST_ROOF, EAST_ROOF, PORCH_ROOF]
 
 const SITE = new Site(PRAGASOKE)
 export const pragasokeTop = (at: MapPoint) => SITE.top(ROOFS, at)
 
 export const PRAGASOKE_SIGNS: Sign[] = [
   {
-    at: SITE.point(-50 * PX, 2.05, -44 * PX - 0.14),
+    // On the edge of the roof: the eaves are so deep that they would cover it on the wall.
+    at: SITE.point(-50 * PX, 2.41, -44 * PX - 0.88),
     wide: 1.7,
-    high: 1,
+    high: 0.8,
     turn: SITE.facing(0, -1),
     ink: '#2f2a22',
     lines: [
-      { text: 'ประกาศก', size: 0.26, y: 0.24 },
-      { text: 'PRAGASOK', size: 0.19, y: 0.52 },
-      { text: 'PS', size: 0.2, y: 0.8 },
+      { text: 'ประกาศก', size: 0.31, y: 0.23 },
+      { text: 'PRAGASOK', size: 0.22, y: 0.55 },
+      { text: 'PS', size: 0.22, y: 0.83 },
     ],
   },
 ]
@@ -95,11 +96,11 @@ export function createPragasoke(tiles: THREE.Color, id: number): THREE.BufferGeo
   storeys(wall(model, [-78, 60], [74, 60], 'south', 906), EAVES)
   storeys(wall(model, [-78, -44], [-78, 60], 'west', 907), HIGH)
 
-  // The front of the west wing: brick up to the roof, two slits, and a yellow panel for the name.
+  // The front of the west wing: brick up to the roof, two slits, and a yellow panel for the name along the eaves.
   const front = wall(model, [-22, -44], [-78, -44], 'north', 908)
   front.panel(-front.half, front.half, 0, HIGH, 0, BRICK)
   front.panel(-front.half, front.half, 0, FLOOR, 0.012, PAINT.white)
-  front.block(-0.95, 0.95, 1.45, 2.65, 0, 0.1, YELLOW)
+  front.block(-0.95, 0.95, 1.98, 2.84, 0.74, 0.86, YELLOW)
   for (const u of [-1.5, 1.5]) front.glass(u - 0.14, u + 0.14, 1.5, 2.45, 0.015, 1)
   front.glass(-front.half + 0.4, front.half - 0.4, 0.1, 0.82, 0.03, 6)
 
@@ -115,7 +116,7 @@ export function createPragasoke(tiles: THREE.Color, id: number): THREE.BufferGeo
     gable(wall(model, from, to, 'north', 910), 0, roof, tiles, { half: 1.1, d: -0.2, up: 0, overhang: 0.8, color: FASCIA })
   }
   // The deep tan boards under the eaves.
-  for (const roof of [WEST_ROOF, EAST_ROOF, MIDDLE_ROOF]) boards(model, roof, FASCIA, 0.2)
+  for (const roof of [WEST_ROOF, EAST_ROOF]) boards(model, roof, FASCIA, 0.2)
   boards(model, PORCH_ROOF, PAINT.white, 0.07)
   model.beam(V(-9, 1.22, -4.4), V(-5.4, 1.22, -4.4), 0.1, 0.1, FASCIA)
   return SITE.finish(model, ROOFS, tiles, id)

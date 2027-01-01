@@ -26,7 +26,7 @@ const MAIN_ROOF: Roof = {
   eaves: WHITE_EAVES,
   slope: SLOPE,
 }
-const BLOCK_ROOF: Roof = { edge: eavesAround(box(BLOCK.west, BLOCK.back, BLOCK.east, BLOCK.front), OVERHANG), eaves: BLOCK.eaves, slope: SLOPE }
+const BLOCK_ROOF: Roof = { edge: eavesAround(box(BLOCK.west, BLOCK.back, BLOCK.east, BLOCK.front), OVERHANG), eaves: BLOCK.eaves, slope: SLOPE, into: [0, -1] }
 const PORTAL_ROOF: Roof = {
   edge: eavesAround(box(PORTAL.middle - PORTAL.half, 4.5, PORTAL.middle + PORTAL.half, PORTAL.front), 0.5),
   eaves: PORTAL.eaves,
@@ -43,14 +43,16 @@ export const libraryEastTop = (at: MapPoint) => EAST_SITE.top(EAST_ROOFS, at)
 
 export const LIBRARY_SIGNS: Sign[] = [
   {
-    at: SITE.point(PORTAL.middle, 2.12, PORTAL.front - 0.13),
-    wide: 1.5,
-    high: 0.62,
+    at: SITE.point(PORTAL.middle, 2.07, PORTAL.front - 0.13),
+    wide: 1.3,
+    high: 1,
     turn: SITE.facing(0, 1),
     ink: '#e9d9a4',
     lines: [
-      { text: 'ศูนย์ทรัพยากรการเรียนรู้สิรินธร', size: 0.3, y: 0.34 },
-      { text: 'SIRINDHORN LEARNING RESOURCE CENTER', size: 0.155, y: 0.74 },
+      { text: 'ศูนย์ทรัพยากร', size: 0.165, y: 0.22 },
+      { text: 'การเรียนรู้สิรินธร', size: 0.165, y: 0.45 },
+      { text: 'SIRINDHORN LEARNING', size: 0.105, y: 0.68 },
+      { text: 'RESOURCE CENTER', size: 0.105, y: 0.83 },
     ],
   },
 ]
@@ -101,7 +103,7 @@ function portal(model: Model, tiles: THREE.Color) {
     const [u0, u1] = [s * (half + 0.12), s * (half + 1.6)].sort((a, b) => a - b)
     side.block(u0, u1, 0, 0.22, -deep + 0.02, -0.1, PAINT.plinth)
   }
-  gable(side, 0, PORTAL_ROOF, tiles, { half: 0.72, d: -0.12, up: 0.02, overhang: 0.5 })
+  gable(side, 0, PORTAL_ROOF, tiles, { half: 0.6, d: -0.12, up: 0.02, overhang: 0.5, pitch: 0.5 })
 }
 
 /** The library proper. `id` is what the shader highlights it by. */
