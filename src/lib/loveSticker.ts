@@ -5,7 +5,7 @@ import { mulberry32 } from './space'
 
 /** What is written in the notebook: the left page, then the right. */
 export const STICKER_LINES = [
-  ['Made with', 'love'],
+  ['Made with', 'love', 'Esther (THHS)'],
   ['for Payap', 'University', '- by Issac'],
 ] as const
 
@@ -121,9 +121,10 @@ function createPageTexture(left: boolean): THREE.CanvasTexture {
     ctx.restore()
   }
   if (left) {
-    const [made, love] = STICKER_LINES[0]
+    const [made, love, whom] = STICKER_LINES[0]
     write(made, 3, 124, INK)
     write(love, 5, 150, RED, 130)
+    write(whom, 7, 88, INK, 76)
     doodle(ctx, w * 0.45, head + rule * 9, 230, random)
   } else {
     const [place, name, by] = STICKER_LINES[1]
