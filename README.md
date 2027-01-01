@@ -108,7 +108,9 @@ With reduced motion the times are 0, so anything timed by them is there at once.
 
 ## Dashboard
 
-Admins change buildings, special routes, activities and parties at `/dashboard`. The student map reads them from the database (`src/lib/campusData.ts`) without a sign-in, when it is opened and when somebody comes back to its tab. If the database cannot be reached it shows the last copy that browser read, or else the data in `src/data`. The 3D shapes come from the code. A building added in the dashboard gets a small one with its door to the nearest road (`src/lib/addedPlots.ts` places it, `src/lib/addedHouse.ts` builds it). `docs/plan.md` has the whole plan.
+Admins change buildings, special routes, activities, courses and parties at `/dashboard`. The student map reads them from the database (`src/lib/campusData.ts`) without a sign-in, when it is opened and when somebody comes back to its tab. If the database cannot be reached it shows the last copy that browser read, or else the data in `src/data`. The 3D shapes come from the code. A building added in the dashboard gets a small one with its door to the nearest road (`src/lib/addedPlots.ts` places it, `src/lib/addedHouse.ts` builds it). `docs/plan.md` has the whole plan.
+
+In the **Courses** tab, add a course with its code, name and description, and choose the rooms it is taught in. A course can have many rooms, and a room has one course. The student map does not show courses, and only admins can read them.
 
 In the **Party** tab, press any road, footpath or building, and choose a party for it: birthday, concert, Yi Peng, Christmas, food fair or graduation. The picture in the panel shows it in 3D before it is saved. A road can have a short stretch, a longer one or all of it, and cars turn round before it. Whoever is out exploring can go in at both ends and through the middle: the barriers leave the road open, and the stage, the cake or the like stands beside it. To add a kind of party, start at `src/data/parties.ts`, which lists them. `src/lib/partyKit.ts` builds the pieces, and `src/lib/partyPlan.ts` sets them out around a building or along a road, the same way every time. All parties on the map share these pieces, so each kind of piece is one draw call.
 
@@ -117,7 +119,7 @@ Boys and girls come to each party, with hair, faces and colours by chance: they 
 To set it up on a Supabase project:
 
 1. Put the project's address and publishable key in `.env`, as `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY`. Never the secret key.
-2. In the SQL editor of an empty project, run `supabase/schema.sql`, `supabase/buildings.sql` and `supabase/seed.sql`, in that order. Then run `supabase/hearts.sql`, `supabase/admins.sql` and `supabase/parties.sql`. These three and `buildings.sql` can be run again, and have to be when they change. `npm run seed` writes `seed.sql` anew from `src/data`. With the Supabase CLI signed in, `supabase db query --remote=<project ref> -f <file>` does the same.
+2. In the SQL editor of an empty project, run `supabase/schema.sql`, `supabase/buildings.sql` and `supabase/seed.sql`, in that order. Then run `supabase/hearts.sql`, `supabase/admins.sql`, `supabase/parties.sql` and `supabase/courses.sql`. These four and `buildings.sql` can be run again, and have to be when they change. `npm run seed` writes `seed.sql` anew from `src/data`. With the Supabase CLI signed in, `supabase db query --remote=<project ref> -f <file>` does the same.
 3. Under Authentication, add the admin as a user with a password, and turn off sign-ups for new users.
 4. Put them on the list, in the SQL editor: `insert into public.admins (user_id, email) select id, email from auth.users where email = 'admin@example.com';` To turn one off later, set `status` to `disabled` in the `admins` table in Supabase's Table Editor. They are signed out within seconds, and cannot sign in until it is `active` again.
 

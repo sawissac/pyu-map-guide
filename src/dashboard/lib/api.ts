@@ -21,6 +21,9 @@ function said({ code, message }: Problem): string {
   if (message.includes('rooms_code_id_fkey')) return 'Rooms still use this code. Give them another one first.'
   if (code === NO_TABLE && message.includes('parties')) return 'The database does not know of parties yet. Run supabase/parties.sql in the Supabase SQL editor.'
   if (message.includes('parties_building_id_key')) return 'There is a party at this building already. Reload the page to see it.'
+  if (message.includes('courses_code_key')) return 'Another course already has that code.'
+  if (message.includes('course_rooms_room_id_fkey')) return 'One of these rooms is gone. Reload the page to see which are left.'
+  if (code === 'PGRST202' && message.includes('save_course')) return 'The database does not know of courses yet. Run supabase/courses.sql in the Supabase SQL editor.'
   if (code === 'PGRST202' || message.includes('needs a position')) return 'The database does not know this yet. Run supabase/buildings.sql in the Supabase SQL editor.'
   if (code === '42501' || message.includes('may not change it')) return 'Your account may not change this.'
   if (/fetch|network|load failed/i.test(message)) return 'The database cannot be reached. Check your connection and try again.'
@@ -32,12 +35,15 @@ function check<T>({ data, error }: { data: T; error: Problem | null }): T {
   return data
 }
 
-async function readAll<T>(table: string, order: string[]): Promise<T[]> {
+/** `optional` tables are empty until their own SQL file has been run, as the rest of the dashboard works without them. */
+async function readAll<T>(table: string, order: string[], optional = false): Promise<T[]> {
   const all: T[] = []
   for (;;) {
     let query = database().from(table).select('*')
     for (const column of order) query = query.order(column)
-    const page = (check(await query.range(all.length, all.length + PAGE - 1)) ?? []) as T[]
+    const answer = await query.range(all.length, all.length + PAGE - 1)
+    if (optional && answer.error?.code === NO_TABLE) return []
+    const page = (check(answer) ?? []) as T[]
     all.push(...page)
     if (page.length < PAGE) return all
   }
@@ -50,7 +56,7 @@ async function readParties(): Promise<Rows['parties']> {
 }
 
 export async function loadCampus(): Promise<Campus> {
-  const [buildings, codes, rooms, activities, sessions, points, routes, stops, parties] = await Promise.all([
+  const [buildings, codes, rooms, activities, sessions, points, routes, stops, parties, courses, courseRooms] = await Promise.all([
     readAll<Rows['buildings'][number]>('buildings', ['id']),
     readAll<Rows['codes'][number]>('building_codes', ['id']),
     readAll<Rows['rooms'][number]>('rooms', ['id']),
@@ -60,8 +66,10 @@ export async function loadCampus(): Promise<Campus> {
     readAll<Rows['routes'][number]>('custom_routes', ['id']),
     readAll<Rows['stops'][number]>('custom_route_stops', ['route_id', 'position']),
     readParties(),
+    readAll<Rows['courses'][number]>('courses', ['id'], true),
+    readAll<Rows['courseRooms'][number]>('course_rooms', ['room_id'], true),
   ])
-  return joined({ buildings, codes, rooms, activities, sessions, points, routes, stops, parties })
+  return joined({ buildings, codes, rooms, activities, sessions, points, routes, stops, parties, courses, courseRooms })
 }
 
 /** Row level security answers a refused delete with no rows, not with an error. */
@@ -203,6 +211,22 @@ export async function saveParty({ id, theme, building_id, spot, is_active }: Par
   return saved[0].id as string
 }
 export const deleteParty = (id: string) => remove('parties', id)
+
+export type CourseDraft = { id: string | null; code: string; name: string; description: string; rooms: string[] }
+
+/** Saves a course with its rooms. A room that had another course moves to this one. */
+export async function saveCourse(course: CourseDraft): Promise<string> {
+  return check(
+    await database().rpc('save_course', {
+      p_id: course.id,
+      p_code: course.code.trim().toUpperCase(),
+      p_name: course.name.trim(),
+      p_description: course.description.trim(),
+      p_rooms: course.rooms,
+    }),
+  ) as string
+}
+export const deleteCourse = (id: string) => remove('courses', id)
 
 export type Showable = 'buildings' | 'activities' | 'custom_routes' | 'parties'
 

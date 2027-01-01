@@ -1,4 +1,4 @@
-import { IconBuilding, IconBuildingPlus, IconCalendarEvent, IconConfetti, IconLogout, IconMoon, IconRoute, IconSun, type TablerIcon } from '@tabler/icons-react'
+import { IconBook2, IconBuilding, IconBuildingPlus, IconCalendarEvent, IconConfetti, IconLogout, IconMoon, IconRoute, IconSun, type TablerIcon } from '@tabler/icons-react'
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react'
 import { Toast, type ToastMessage } from '../components/Toast'
 import { ToolButton } from '../components/ToolButton'
@@ -20,6 +20,7 @@ import { useRemoval } from './lib/useRemoval'
 import { freeOf, useSheet, useStacked, type Stop } from './lib/useSheet'
 import { useActivity } from './useActivity'
 import { useBuildings } from './useBuildings'
+import { useCourses } from './useCourses'
 import { useParties } from './useParties'
 import { useRoutes } from './useRoutes'
 
@@ -28,6 +29,7 @@ const TABS: { id: TabId; label: string; icon: TablerIcon }[] = [
   { id: 'custom', label: 'Custom', icon: IconBuildingPlus },
   { id: 'routes', label: 'Routes', icon: IconRoute },
   { id: 'activity', label: 'Activity', icon: IconCalendarEvent },
+  { id: 'courses', label: 'Courses', icon: IconBook2 },
   { id: 'party', label: 'Party', icon: IconConfetti },
 ]
 
@@ -204,7 +206,7 @@ function Board({ campus: loaded, onCampus, email }: BoardProps) {
       setSeeingCodes(true)
     },
   }
-  const views = { buildings: useBuildings(tools), custom: useBuildings(tools, true), routes: useRoutes(tools), activity: useActivity(tools), party: useParties(tools) }
+  const views = { buildings: useBuildings(tools), custom: useBuildings(tools, true), routes: useRoutes(tools), activity: useActivity(tools), courses: useCourses(tools), party: useParties(tools) }
   const view = views[tab]
   const at = TABS.findIndex((t) => t.id === tab)
   const needsMap = view.needsMap ?? false

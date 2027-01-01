@@ -50,6 +50,9 @@ export type PartyRow = {
   length: number | null
   is_active: boolean
 }
+export type CourseRow = { id: string; code: string; name: string; description: string }
+/** A room has one course at most. */
+export type CourseRoomRow = { room_id: string; course_id: string }
 export type StopRow = { route_id: string; position: number; point_id: string }
 
 export type Building = BuildingRow & {
@@ -64,6 +67,8 @@ export type Building = BuildingRow & {
   plot: AddedPlot | null
 }
 export type Activity = ActivityRow & { sessions: Session[] }
+/** A course, with the ids of the rooms it is taught in. */
+export type Course = CourseRow & { rooms: string[] }
 /** Somewhere a route can start, end or pass. */
 export type Place = {
   /** Its id in the database. */
@@ -86,6 +91,7 @@ export type Campus = {
   places: Place[]
   routes: CustomRoute[]
   parties: Party[]
+  courses: Course[]
 }
 
 export type Rows = {
@@ -98,6 +104,8 @@ export type Rows = {
   routes: RouteRow[]
   stops: StopRow[]
   parties: PartyRow[]
+  courses: CourseRow[]
+  courseRooms: CourseRoomRow[]
 }
 
 export function middleOf(points: MapPoint[]): MapPoint {
@@ -179,16 +187,18 @@ export function joined(rows: Rows): Campus {
       const spot = row.road && at ? { road: row.road, at, length: row.length } : null
       return building || spot ? [{ ...row, building, spot }] : []
     }),
+    courses: rows.courses.map((c) => ({ ...c, rooms: rows.courseRooms.filter((r) => r.course_id === c.id).map((r) => r.room_id) })).sort((a, b) => byName(a.code, b.code)),
   }
 }
 
-export const NO_CAMPUS: Campus = { buildings: [], codes: [], rooms: [], activities: [], places: [], routes: [], parties: [] }
+export const NO_CAMPUS: Campus = { buildings: [], codes: [], rooms: [], activities: [], places: [], routes: [], parties: [], courses: [] }
 
 /** The campus as it will be once some things are deleted, with all that goes with them. What is untouched stays the same object. */
 export function without(campus: Campus, gone: ReadonlySet<string>): Campus {
   if (gone.size === 0) return campus
   const stays = ({ id }: { id: string }) => !gone.has(id)
   const rooms = campus.rooms.filter((r) => stays(r) && !gone.has(r.building_id))
+  const left = new Set(rooms.map((r) => r.id))
   const lost = new Set(campus.places.flatMap((p) => (p.building && !stays(p.building) ? [p.id] : [])))
   return {
     buildings: campus.buildings.filter(stays).map((b) => (b.rooms.every(stays) ? b : { ...b, rooms: b.rooms.filter(stays) })),
@@ -204,5 +214,6 @@ export function without(campus: Campus, gone: ReadonlySet<string>): Campus {
     places: campus.places.filter((p) => !lost.has(p.id)),
     routes: campus.routes.filter((r) => stays(r) && !lost.has(r.from_point_id) && !lost.has(r.to_point_id)),
     parties: campus.parties.filter((p) => stays(p) && !gone.has(p.building_id ?? '')),
+    courses: campus.courses.filter(stays).map((c) => (c.rooms.every((id) => left.has(id)) ? c : { ...c, rooms: c.rooms.filter((id) => left.has(id)) })),
   }
 }

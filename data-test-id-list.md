@@ -286,6 +286,21 @@ Ids come from the caller.
 - `codes-panel-remove-<code>-…` — CodesPanel / its bin, the RemoveButton inside adds its own ending
 - `codes-panel-item-<code>` — CodesPanel / one code, opens its building
 
+## CourseEditor (dashboard)
+- `course-editor-building-…` — CourseEditor / picks the building whose rooms are offered; the shared part inside adds its own ending
+- `course-editor-code-input` — CourseEditor
+- `course-editor-description-input` — CourseEditor
+- `course-editor-name-input` — CourseEditor
+- `course-editor-remove-…` — the shared part inside adds its own ending
+- `course-editor-room-empty-message` — CourseEditor / no room left to choose
+- `course-editor-room-item-<id>` — CourseEditor / one of its rooms
+- `course-editor-room-list` — CourseEditor / its rooms
+- `course-editor-room-remove-button-<id>` — CourseEditor / takes the room off the course
+- `course-editor-room-…` — CourseEditor / picks a room to add; the shared part inside adds its own ending
+- `course-editor-state-message` — CourseEditor
+- `course-editor-submit-button` — CourseEditor
+- `course-editor-…` — the shared part inside adds its own ending
+
 ## CampusMap (dashboard)
 - `campus-map-building-item-<slug>` — CampusMap
 - `campus-map-content` — CampusMap
@@ -373,6 +388,17 @@ Ids come from the caller.
 - `activity-panel-shown-switch-<id>` — useActivity / shows the activity to students, or hides it
 - `activity-panel-list` — useActivity
 - `activity-panel-…` — the shared part inside adds its own ending
+
+## useCourses (dashboard)
+- `courses-building-empty-message` — useCourses
+- `courses-building-list` — useCourses
+- `courses-building-…` — the shared part inside adds its own ending
+- `courses-panel-add-button` — useCourses
+- `courses-panel-empty-message` — useCourses / no course matches the search
+- `courses-panel-item-<id>` — useCourses
+- `courses-panel-list` — useCourses
+- `courses-panel-search-input` — useCourses
+- `courses-panel-…` — the shared part inside adds its own ending
 
 ## useBuildings (dashboard)
 - `buildings-panel-add-button` — useBuildings

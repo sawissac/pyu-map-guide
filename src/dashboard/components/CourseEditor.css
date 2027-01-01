@@ -1,0 +1,127 @@
+.course-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.course-editor__state {
+  flex: 1;
+  min-width: 7rem;
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 0.875rem;
+  line-height: 1.4;
+}
+
+.course-editor__state--wrong {
+  color: var(--alert);
+  animation: course-editor-shake var(--steady);
+}
+
+@keyframes course-editor-shake {
+  25% {
+    transform: translateX(-0.4375rem);
+  }
+
+  50% {
+    transform: translateX(0.3125rem);
+  }
+
+  75% {
+    transform: translateX(-0.1875rem);
+  }
+}
+
+.course-editor__rooms {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.course-editor__room {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  min-height: 3rem;
+  padding: 0.375rem 0.375rem 0.375rem 0.875rem;
+  border-radius: 1rem;
+  background: var(--mist);
+  animation: course-editor-open var(--steady) var(--settle);
+}
+
+@keyframes course-editor-open {
+  from {
+    opacity: 0;
+    transform: translateY(-0.5rem) scale(0.97);
+  }
+}
+
+.course-editor__text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.course-editor__name {
+  font-family: var(--lettering);
+  font-size: 0.9375rem;
+  font-weight: 900;
+  font-variant-numeric: slashed-zero;
+}
+
+.course-editor__note {
+  color: var(--ink-soft);
+  font-size: 0.8125rem;
+  line-height: 1.4;
+}
+
+.course-editor__remove {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--ink-soft);
+  cursor: pointer;
+  transition:
+    background-color var(--quick),
+    color var(--quick);
+}
+
+.course-editor__remove:hover {
+  background: var(--mist-deep);
+  color: var(--ink);
+}
+
+.course-editor__remove:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.course-editor__icon {
+  width: 1.0625rem;
+  height: 1.0625rem;
+}
+
+.course-editor__empty {
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 0.9375rem;
+  line-height: 1.5;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .course-editor__state--wrong,
+  .course-editor__room {
+    animation: none;
+  }
+}

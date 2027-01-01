@@ -29,6 +29,8 @@ erDiagram
   buildings |o--o| map_points : "is at"
   activities ||--o{ activity_sessions : runs
   rooms |o--o{ activity_sessions : "takes place in"
+  rooms ||--o| course_rooms : "is given to"
+  courses ||--o{ course_rooms : "is taught in"
   map_points ||--o{ custom_routes : "from, to"
   map_points ||--o{ custom_route_stops : passes
   custom_routes ||--o{ custom_route_stops : "in order"
@@ -42,6 +44,8 @@ erDiagram
 | `rooms` | The building the room is in, the code in its name, floor, number and purpose. The number is `101`, not `PC101`; the app puts the code in front, so a changed code changes every room name with it. |
 | `activities` | Name, description, on/off. Not tied to a building. |
 | `activity_sessions` | One time an activity runs: building, room, date, start and end. An activity can have many, all in one building. The dashboard sees to that. |
+| `courses` | Code, name and description. No two share a code. Only admins can read them. |
+| `course_rooms` | The course of a room, one row for each room that has one. A course can have many rooms. |
 | `map_points` | The 60 junctions (A1, B10 and so on) with their position, and one point for each building. |
 | `custom_routes` | A route set by an admin: from, to, both ways or not, on/off. |
 | `custom_route_stops` | The junctions that route passes, in order. |
@@ -122,6 +126,14 @@ The database enforces this (row level security), not just the dashboard's screen
 - "Repeat every week until" makes one session for each week, so a club is entered once a term.
 - If the room is already taken at that time, the dashboard warns and names the other activity. It can still be saved.
 - An end time before the start time is shown as "ends the next day".
+
+**Courses.**
+- List of all courses by code, with search by code, name or room. Create, edit, delete.
+- A course is saved together with its rooms, which can be chosen now or later. They come from a list of all rooms, or of one building, chosen or pressed on the map.
+- A room has one course at most. Choosing one that has another course says so, and moves it when the course is saved.
+- Pressing a building in the Courses tab shows the courses taught there.
+- Deleting a room takes it off its course. Deleting a course leaves its rooms.
+- The tables come from `supabase/courses.sql`. Until it has been run the tab is empty, and saving says what to run.
 
 ## How a route is chosen
 
