@@ -32,7 +32,7 @@
   }
 }
 
-.course-editor__rooms {
+.course-editor__rows {
   display: flex;
   flex-direction: column;
   gap: 0.375rem;
@@ -41,7 +41,7 @@
   list-style: none;
 }
 
-.course-editor__room {
+.course-editor__row {
   display: flex;
   align-items: center;
   gap: 0.25rem;
@@ -121,7 +121,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .course-editor__state--wrong,
-  .course-editor__room {
+  .course-editor__row {
     animation: none;
   }
 }

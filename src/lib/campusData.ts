@@ -4,6 +4,7 @@ import { BUILDING_DETAILS, type BuildingDetail } from '../data/buildingDetails'
 import { CAMPUS_BUILDINGS, LANDMARKS, PLACES, type Landmark, type LandmarkUse } from '../data/campus'
 import { partyTheme, type PartyThemeId, type RoadSpot } from '../data/parties'
 import type { MapPoint } from '../data/types'
+import { campusDay } from './campusClock'
 import { plotsFor, type AddedPlot } from './addedPlots'
 import { findRoute, junctionAt, type Route } from './routes'
 
@@ -20,6 +21,12 @@ type SpecialRoute = { from: string; to: string; via: string[]; bothWays: boolean
 /** A building or a stretch of road that an admin dressed up. `building` is the id of its landmark. */
 export type CampusParty = { id: string; theme: PartyThemeId; spot: RoadSpot | { building: string; at?: MapPoint; plot?: AddedPlot } }
 
+/** Something the admins want everybody on the map to know. `on` is the day it was made, on campus. */
+export type Announcement = { id: string; title: string; message: string; on: string }
+
+/** A course, with the rooms it is taught in. */
+export type Course = { code: string; name: string; rooms: { room: string; floor: number; landmarkId: string }[] }
+
 export type CampusData = {
   /** Everything that can be picked, buildings before places. */
   landmarks: Landmark[]
@@ -33,6 +40,10 @@ export type CampusData = {
   /** Hidden ones where work goes on. The map shows the work, but no name or marker, and they cannot be picked. */
   hiddenSites: Landmark[]
   parties: CampusParty[]
+  /** Newest first. */
+  announcements: Announcement[]
+  /** Those of the semester that admins show, in the order of their codes. Null while they show none. */
+  semester: { year: number; number: number; courses: Course[] } | null
   /** How many visitors gave each a heart. Left out when that is not known. */
   hearts?: Record<string, number>
 }
@@ -50,9 +61,13 @@ type Rows = {
   hidden_sites?: { slug: string; use: LandmarkUse; floors: number | null; created_at: string; x: number | null; y: number | null }[]
   /** The same. */
   parties?: { id: string; theme: string; building_id: string | null; road: string | null; x: number | null; y: number | null; length: number | null }[]
+  /** The same. */
+  announcements?: { id: string; title: string; message: string; ends_on: string | null; created_at: string }[]
+  /** The same. */
+  semester?: { year: number; number: number; courses: { code: string; name: string; rooms: string[] }[] } | null
 }
 
-const BUILT_IN: CampusData = { landmarks: LANDMARKS, buildings: CAMPUS_BUILDINGS, places: PLACES, details: BUILDING_DETAILS, activities: ACTIVITIES, routes: [], hiddenSites: [], parties: [] }
+const BUILT_IN: CampusData = { landmarks: LANDMARKS, buildings: CAMPUS_BUILDINGS, places: PLACES, details: BUILDING_DETAILS, activities: ACTIVITIES, routes: [], hiddenSites: [], parties: [], announcements: [], semester: null }
 
 /** Uses that put a new building among the places nearby. */
 const NEARBY: LandmarkUse[] = ['gate', 'stop', 'atm', 'store', 'sport']
@@ -195,9 +210,32 @@ function compose(rows: Rows, now = Date.now()): CampusData {
     const point = at(spot)
     return road && point ? [{ id, theme: known.id, spot: { road, at: point, length } }] : []
   })
+  const announcements = (rows.announcements ?? [])
+    // The database leaves these out, but the copy kept here can be from before.
+    .filter((a) => !a.ends_on || campusTime(a.ends_on, 24) > now)
+    .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))
+    .map(({ id, title, message, created_at }): Announcement => ({ id, title, message, on: campusDay(new Date(created_at)) }))
+  const semester = rows.semester
+    ? {
+        ...rows.semester,
+        courses: rows.semester.courses
+          .map(({ code, name, rooms }): Course => ({
+            code,
+            name,
+            rooms: rows.rooms
+              .filter((r) => rooms.includes(r.id))
+              .flatMap((r) => {
+                const landmarkId = slugOf.get(r.building_id)
+                return landmarkId && laid.some((l) => l.id === landmarkId) ? [{ room: nameOf(r), floor: r.floor, landmarkId }] : []
+              })
+              .sort((a, b) => inOrder(a.room, b.room)),
+          }))
+          .sort((a, b) => inOrder(a.code, b.code)),
+      }
+    : null
   // A database that is not updated yet has no such column.
   const hearts = rows.buildings.every((b) => b.hearts !== undefined) ? Object.fromEntries(rows.buildings.map((b) => [b.slug, b.hearts ?? 0])) : undefined
-  return { landmarks: [...buildings, ...places], buildings, places, details, activities, routes, hiddenSites, parties, hearts }
+  return { landmarks: [...buildings, ...places], buildings, places, details, activities, routes, hiddenSites, parties, announcements, semester, hearts }
 }
 
 const STORE_KEY = 'campus-map-data-1'
@@ -229,18 +267,24 @@ async function readHiddenSites(): Promise<Rows['hidden_sites']> {
   return answer.ok ? ((await answer.json()) as Rows['hidden_sites']) : []
 }
 
-async function readParties(): Promise<Rows['parties']> {
+async function readSemester(): Promise<Rows['semester']> {
+  const answer = await fetch(`${URL_BASE}/rest/v1/rpc/current_courses`, { headers: { apikey: KEY ?? '' }, signal: AbortSignal.timeout(12_000) })
+  // The same.
+  return answer.ok ? ((await answer.json()) as Rows['semester']) : null
+}
+
+/** For tables that came later. A database that is not updated yet does not know of them, and the rest of the campus is there without. */
+async function readNewer<T extends 'parties' | 'announcements'>(table: T, columns: string): Promise<Rows[T] | []> {
   try {
-    return await read('parties', 'id,theme,building_id,road,x,y,length')
+    return await read(table, columns)
   } catch (error) {
-    // Nor does it know of these, and the rest of the campus is there without them.
     if (error instanceof Error && error.message.endsWith(' 404')) return []
     throw error
   }
 }
 
 async function readAll(): Promise<Rows> {
-  const [buildings, building_codes, rooms, activities, activity_sessions, map_points, custom_routes, custom_route_stops, hidden_sites, parties] = await Promise.all([
+  const [buildings, building_codes, rooms, activities, activity_sessions, map_points, custom_routes, custom_route_stops, hidden_sites, parties, announcements, semester] = await Promise.all([
     // All of it, as asking for a column that a database not yet updated lacks would fail.
     read('buildings', '*'),
     read('building_codes', 'id,building_id,code,position'),
@@ -251,9 +295,11 @@ async function readAll(): Promise<Rows> {
     read('custom_routes', 'id,from_point_id,to_point_id,both_ways'),
     read('custom_route_stops', 'route_id,position,point_id', 'route_id,position'),
     readHiddenSites(),
-    readParties(),
+    readNewer('parties', 'id,theme,building_id,road,x,y,length'),
+    readNewer('announcements', 'id,title,message,ends_on,created_at'),
+    readSemester(),
   ])
-  return { buildings, building_codes, rooms, activities, activity_sessions, map_points, custom_routes, custom_route_stops, hidden_sites, parties }
+  return { buildings, building_codes, rooms, activities, activity_sessions, map_points, custom_routes, custom_route_stops, hidden_sites, parties, announcements, semester }
 }
 
 function lastCopy(): CampusData | null {
@@ -351,6 +397,15 @@ export function buildingOfRoom(data: CampusData, query: string): { id: string; r
   const building = letters && data.landmarks.find((l) => l.codes?.some((code) => code.toLowerCase() === letters))
   if (!building || data.landmarks.some((l) => roomFor(data, l.id, query))) return undefined
   return { id: building.id, room: words.toUpperCase() }
+}
+
+/** The courses somebody may mean: those whose code starts with what was typed, as CS101 or cs 101, or whose name has it. */
+export function coursesFor({ semester }: CampusData, query: string): Course[] {
+  const code = joined(query)
+  const words = query.trim().toLowerCase()
+  if (!semester || code.length < 2) return []
+  const byCode = semester.courses.filter((c) => joined(c.code).startsWith(code))
+  return [...byCode, ...(words.length < 3 ? [] : semester.courses.filter((c) => !byCode.includes(c) && c.name.toLowerCase().includes(words)))]
 }
 
 /** Whether a landmark answers to what was typed: its codes, names, or one of its rooms. */

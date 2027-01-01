@@ -1,8 +1,10 @@
-import { IconBuildings, IconCalendarEvent, IconDoorExit, IconMap2, IconMinus, IconPlus, IconRoute } from '@tabler/icons-react'
+import { IconBuildings, IconCalendarEvent, IconDoorExit, IconMap2, IconMinus, IconPlus, IconRoute, IconSpeakerphone } from '@tabler/icons-react'
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import type { Rider } from './lib/character'
 import './App.css'
 import { ActivityPanel } from './components/ActivityPanel'
+import { AnnouncementBanner } from './components/AnnouncementBanner'
+import { AnnouncementPanel } from './components/AnnouncementPanel'
 import { BuildingDetails } from './components/BuildingDetails'
 import { TowerMarker } from './components/TowerMarker'
 import { TitleCard } from './components/TitleCard'
@@ -35,6 +37,7 @@ import { CAMPUS_NAME, type Landmark } from './data/campus'
 import { useCampusData, walkBetween } from './lib/campusData'
 import type { MarkerNodes } from './lib/markerNodes'
 import { JUNCTIONS, junctionsAlong } from './lib/routes'
+import { markRead, useReadAnnouncements } from './lib/readAnnouncements'
 import { toggleSaved, useSavedPlaces } from './lib/savedPlaces'
 import { mapUnder, useDragThrough } from './lib/dragThrough'
 import type { DragMode, ShotId } from './lib/shots'
@@ -74,7 +77,7 @@ function subscribeToHandheld(onChange: () => void) {
   return () => handheldQuery.removeEventListener('change', onChange)
 }
 
-type Panel = 'buildings' | 'route' | 'activity'
+type Panel = 'buildings' | 'route' | 'activity' | 'announcements'
 
 let messages = 0
 
@@ -152,7 +155,9 @@ export default function App() {
   const savedIds = useSavedPlaces()
 
   const data = useCampusData()
-  const { landmarks, activities } = data
+  const { landmarks, activities, announcements } = data
+  const readIds = useReadAnnouncements()
+  const unread = announcements.filter((a) => !readIds.includes(a.id))
   const isShown = (id: string) => landmarks.some((l) => l.id === id) || JUNCTIONS.some((j) => j.id === id) || isTower(id)
 
   const route = useMemo(() => (ends.from && ends.to ? walkBetween(data, ends.from, ends.to) : null), [data, ends])
@@ -437,10 +442,11 @@ export default function App() {
     .filter(Boolean)
     .join(' ')
 
-  const opener = (id: Panel, label: string, icon: MainMenuItem['icon'], sheet: string): MainMenuItem => ({
+  const opener = (id: Panel, label: string, icon: MainMenuItem['icon'], sheet: string, fresh?: number): MainMenuItem => ({
     id,
     label,
     icon,
+    fresh,
     open: panel === id && !moreOpen,
     controls: `${sheet}-sheet`,
     testId: `${sheet}-open-button`,
@@ -459,6 +465,8 @@ export default function App() {
         opener('buildings', 'Buildings', IconBuildings, 'building-panel'),
         opener('route', 'Directions', IconRoute, 'route-panel'),
         opener('activity', 'Activity', IconCalendarEvent, 'activity-panel'),
+        // Without any it would only take room.
+        ...(announcements.length > 0 || panel === 'announcements' ? [opener('announcements', 'News', IconSpeakerphone, 'announcement-panel', unread.length)] : []),
       ]
 
   return (
@@ -642,6 +650,15 @@ export default function App() {
                 <div className="app__sheet app__sheet--activity" inert={moreOpen}>
                   <ActivityPanel selectedId={shownActivity?.id ?? null} onSelect={pickActivity} open={panel === 'activity'} onClose={closePanel} />
                 </div>
+                <div className="app__sheet app__sheet--announcements" inert={moreOpen}>
+                  <AnnouncementPanel open={panel === 'announcements'} onClose={closePanel} />
+                </div>
+                {/* Only over a map that nothing else is open on. */}
+                {unread.length > 0 && !panel && !moreOpen && !musicOpen && !roaming && !photographing && (
+                  <div className="app__news">
+                    <AnnouncementBanner unread={unread} onOpen={() => openPanel('announcements')} onDismiss={() => markRead(unread.map((a) => a.id))} />
+                  </div>
+                )}
                 <div className="app__sheet" inert={moreOpen}>
                   <RoutePanel
                     open={routing}

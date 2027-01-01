@@ -1,4 +1,4 @@
-import { IconBook2, IconBuilding, IconBuildingPlus, IconCalendarEvent, IconConfetti, IconLogout, IconMoon, IconRoute, IconSun, type TablerIcon } from '@tabler/icons-react'
+import { IconBook2, IconBuilding, IconBuildingPlus, IconCalendarEvent, IconConfetti, IconLogout, IconMoon, IconRoute, IconSpeakerphone, IconSun, type TablerIcon } from '@tabler/icons-react'
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react'
 import { Toast, type ToastMessage } from '../components/Toast'
 import { ToolButton } from '../components/ToolButton'
@@ -19,6 +19,7 @@ import { useAccess } from './lib/useAccess'
 import { useRemoval } from './lib/useRemoval'
 import { freeOf, useSheet, useStacked, type Stop } from './lib/useSheet'
 import { useActivity } from './useActivity'
+import { useAnnouncements } from './useAnnouncements'
 import { useBuildings } from './useBuildings'
 import { useCourses } from './useCourses'
 import { useParties } from './useParties'
@@ -30,6 +31,7 @@ const TABS: { id: TabId; label: string; icon: TablerIcon }[] = [
   { id: 'routes', label: 'Routes', icon: IconRoute },
   { id: 'activity', label: 'Activity', icon: IconCalendarEvent },
   { id: 'courses', label: 'Courses', icon: IconBook2 },
+  { id: 'announcements', label: 'News', icon: IconSpeakerphone },
   { id: 'party', label: 'Party', icon: IconConfetti },
 ]
 
@@ -206,7 +208,7 @@ function Board({ campus: loaded, onCampus, email }: BoardProps) {
       setSeeingCodes(true)
     },
   }
-  const views = { buildings: useBuildings(tools), custom: useBuildings(tools, true), routes: useRoutes(tools), activity: useActivity(tools), courses: useCourses(tools), party: useParties(tools) }
+  const views = { buildings: useBuildings(tools), custom: useBuildings(tools, true), routes: useRoutes(tools), activity: useActivity(tools), courses: useCourses(tools), announcements: useAnnouncements(tools), party: useParties(tools) }
   const view = views[tab]
   const at = TABS.findIndex((t) => t.id === tab)
   const needsMap = view.needsMap ?? false
@@ -219,7 +221,7 @@ function Board({ campus: loaded, onCampus, email }: BoardProps) {
 
   return (
     <main className="dashboard" aria-label="Campus map dashboard" aria-busy={loading}>
-      <div className="dashboard__map" data-sheet-room>
+      <div className="dashboard__map" data-sheet-room inert={Boolean(view.stage)}>
         <CampusMap
           ref={map}
           buildings={campus.buildings}
@@ -242,6 +244,7 @@ function Board({ campus: loaded, onCampus, email }: BoardProps) {
           }
         />
       </div>
+      {view.stage && <div className="dashboard__stage">{beside && view.stage}</div>}
 
       <header className="dashboard__bar">
         <nav className="dashboard__tabs" aria-label="What to change" style={{ '--at': at, '--tabs': TABS.length } as CSSProperties}>
@@ -260,6 +263,8 @@ function Board({ campus: loaded, onCampus, email }: BoardProps) {
                 guard(() => {
                   view.discard()
                   setTab(id)
+                  // There is no map behind it to leave in sight.
+                  if (views[id].stage) setStop('full')
                 })
               }}
             >

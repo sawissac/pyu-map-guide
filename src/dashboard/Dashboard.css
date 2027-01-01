@@ -14,6 +14,15 @@
   animation: dashboard-appear var(--grand);
 }
 
+/* In place of the map, as far as the panel. */
+.dashboard__stage {
+  position: absolute;
+  inset: 0 0 0 5.75rem;
+  box-sizing: border-box;
+  padding: 1rem calc(min(25rem, 46vw) + 2rem) 1rem 1rem;
+  background: var(--page);
+}
+
 @keyframes dashboard-appear {
   from {
     opacity: 0;
@@ -279,6 +288,11 @@
 @media (max-width: 560px), (max-width: 860px) and (min-height: 480px) {
   .dashboard__map {
     inset: 0 0 calc(4rem + env(safe-area-inset-bottom));
+  }
+
+  .dashboard__stage {
+    inset: 0;
+    padding: 0;
   }
 
   .dashboard__bar {

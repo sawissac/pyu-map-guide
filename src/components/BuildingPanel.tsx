@@ -1,7 +1,7 @@
-import { IconBarrierBlock, IconChevronRight, IconHeart, IconHeartFilled, IconSearch, IconX } from '@tabler/icons-react'
+import { IconBarrierBlock, IconChevronRight, IconHeart, IconHeartFilled, IconMapPin, IconSearch, IconX } from '@tabler/icons-react'
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import type { Landmark } from '../data/campus'
-import { answersTo, buildingOfRoom, roomFor, useCampusData } from '../lib/campusData'
+import { answersTo, buildingOfRoom, coursesFor, roomFor, useCampusData } from '../lib/campusData'
 import { useHearts } from '../lib/hearts'
 import { lettersFor } from '../lib/landmarkIcons'
 import { useMorph } from '../lib/motion'
@@ -17,6 +17,9 @@ const listed = (buildings: Landmark[]) =>
 
 /** Where the sidebar folds. The same width as in BuildingPanel.css. */
 const narrowQuery = window.matchMedia('(max-width: 720px)')
+
+/** The most courses listed at a time. Typing on leaves fewer. */
+const COURSES = 6
 
 const stillQuery = window.matchMedia('(prefers-reduced-motion: reduce)')
 
@@ -81,6 +84,9 @@ export function BuildingPanel({
     // Folded on a phone, the picked building shows even when the search does not match it.
     items: section.items.filter((b) => (folded && narrowQuery.matches && b.id === selectedId) || b.id === unlisted?.id || answersTo(data, b, query)),
   })).filter((section) => section.items.length > 0)
+
+  const courses = coursesFor(data, query)
+  const placeName = (id: string) => data.landmarks.find((l) => l.id === id)?.name
 
   const clearSearch = () => {
     setQuery('')
@@ -152,9 +158,9 @@ export function BuildingPanel({
           type="text"
           className="building-panel__input"
           value={query}
-          placeholder="Name, code or room, as PC101"
+          placeholder="Building, room or course code"
           enterKeyHint="search"
-          aria-label="Search buildings"
+          aria-label="Search buildings, rooms and courses"
           autoComplete="off"
           spellCheck={false}
           data-testid="building-panel-search-input"
@@ -164,6 +170,8 @@ export function BuildingPanel({
             const first = found.flatMap((s) => s.items).find((b) => b.id === unlisted?.id || answersTo(data, b, query))
             // Picking the picked one again would let it go.
             const room = first && roomFor(data, first.id, query)
+            const taught = first ? undefined : courses.find((c) => c.rooms.length > 0)?.rooms[0]
+            if (event.key === 'Enter' && taught) onShowDetails(taught.landmarkId, taught.room)
             if (event.key === 'Enter' && words && first && (room || first.id !== selectedId)) onSelect(first.id, room)
             // The first press of Escape clears the words, the next closes the sidebar.
             if (event.key === 'Escape' && query) {
@@ -179,14 +187,41 @@ export function BuildingPanel({
         )}
       </div>
       <div ref={list} id="building-panel-list" className="building-panel__list" data-testid="building-panel-list">
-        {found.length === 0 && (
+        {courses.length > 0 && (
+          <section className="building-panel__section">
+            <h3 className="building-panel__section-title">
+              Courses, {data.semester?.year} semester {data.semester?.number}
+            </h3>
+            <ul className="building-panel__courses" data-testid="building-panel-course-list">
+              {courses.slice(0, COURSES).map((course) => (
+                <li key={course.code} className="building-panel__course" data-testid={`building-panel-course-item-${course.code}`}>
+                  <span className="building-panel__name">{course.code}</span>
+                  <span className="building-panel__detail">{course.name}</span>
+                  {course.rooms.length === 0 && <span className="building-panel__detail">No room yet</span>}
+                  {course.rooms.map(({ room, floor, landmarkId }) => (
+                    <button key={`${landmarkId} ${room}`} type="button" className="building-panel__room" data-testid={`building-panel-course-room-button-${course.code}-${room}`} onClick={() => onShowDetails(landmarkId, room)}>
+                      <IconMapPin className="building-panel__room-icon" stroke={2} aria-hidden="true" />
+                      <span className="building-panel__room-text">
+                        Room {room}, floor {floor}
+                        <span className="building-panel__room-place">{placeName(landmarkId)}</span>
+                      </span>
+                      <IconChevronRight className="building-panel__details-icon" stroke={2.25} aria-hidden="true" />
+                    </button>
+                  ))}
+                </li>
+              ))}
+            </ul>
+            {courses.length > COURSES && <p className="building-panel__empty">{courses.length - COURSES} more. Type more of the code.</p>}
+          </section>
+        )}
+        {found.length === 0 && courses.length === 0 && (
           <p className="building-panel__empty" data-testid="building-panel-empty-message">
             Nothing matches “{query.trim()}”.
           </p>
         )}
         {found.map((section) => (
           <section key={section.id} className="building-panel__section">
-            {section.title && <h3 className="building-panel__section-title">{section.title}</h3>}
+            {(section.title ?? (courses.length > 0 && 'Buildings')) && <h3 className="building-panel__section-title">{section.title ?? 'Buildings'}</h3>}
             <ul className="building-panel__items">
               {section.items.map((building) => {
                 const selected = building.id === selectedId

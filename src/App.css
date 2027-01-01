@@ -271,6 +271,19 @@
   height: 1.375rem;
 }
 
+.app__news {
+  position: absolute;
+  top: var(--edge);
+  /* In the middle, clear of the title. */
+  right: calc(var(--block) + 2 * var(--edge));
+  left: calc(var(--block) + 2 * var(--edge));
+  z-index: 2;
+  display: grid;
+  grid-template-columns: minmax(0, 26rem);
+  justify-content: center;
+  pointer-events: none;
+}
+
 .app__toast {
   position: absolute;
   right: 0;
@@ -322,7 +335,8 @@
 
   /* Leaves half of the screen to the map. */
   .app__sheet--buildings,
-  .app__sheet--activity {
+  .app__sheet--activity,
+  .app__sheet--announcements {
     height: 50%;
   }
 
@@ -387,6 +401,14 @@
 
   .app__tools--roaming {
     left: auto;
+  }
+
+  /* Over the menu, as the title and the views take the top. */
+  .app__news {
+    top: auto;
+    right: var(--edge);
+    bottom: calc(var(--edge) + 4.5rem);
+    left: var(--edge);
   }
 
   /* Two fingers do this. */

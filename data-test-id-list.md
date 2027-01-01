@@ -71,6 +71,9 @@ One line per id: `<testid>` — Component / element.
 - `building-panel-details-button-<building id>` — BuildingPanel / opens the details of the picked building
 - `building-panel-save-button-<building id>` — BuildingPanel / heart that saves a place
 - `building-panel-works-message-<id>` — BuildingPanel / says that it is under construction
+- `building-panel-course-list` — BuildingPanel / the courses that match the search
+- `building-panel-course-item-<code>` — BuildingPanel / one course
+- `building-panel-course-room-button-<code>-<room>` — BuildingPanel / flies to a room of the course
 - `building-panel-heart-count-<building id>` — BuildingPanel / how many visitors gave it a heart
 
 ## RoutePanel
@@ -94,6 +97,7 @@ One line per id: `<testid>` — Component / element.
 ## MainMenu and MoreMenu
 The buttons that open a sidebar are listed with it.
 - `main-menu-content` — MainMenu / the menu
+- `main-menu-fresh-count` — MainMenu / how many announcements are new
 - `main-menu-more-button` — MainMenu / opens the rest of the menu
 - `main-menu-more-content` — MainMenu / the rest of the menu
 - `app-character-button` — MoreMenu / puts the character on the map. MainMenu / leaves again
@@ -185,6 +189,17 @@ Ids come from the caller.
 - `activity-panel-empty-message` — ActivityPanel / nothing matches the search
 - `activity-panel-list` — ActivityPanel / the list
 - `activity-panel-item-<id>` — ActivityPanel / one activity, flies to its building
+
+## AnnouncementBanner and AnnouncementPanel
+- `announcement-banner-content` — AnnouncementBanner / the newest one over the map
+- `announcement-banner-open-button` — AnnouncementBanner / opens all of them
+- `announcement-banner-close-button` — AnnouncementBanner / puts it away
+- `announcement-panel-open-button` — App / opens the Announcements sidebar
+- `announcement-panel-content` — AnnouncementPanel / the sidebar
+- `announcement-panel-close-button` — AnnouncementPanel / closes the sidebar
+- `announcement-panel-empty-message` — AnnouncementPanel / there are none
+- `announcement-panel-list` — AnnouncementPanel / the list
+- `announcement-panel-item-<id>` — AnnouncementPanel / one announcement
 
 ## Activity buttons elsewhere
 - `activity-panel-open-button` — App / opens the Activity sidebar
@@ -292,13 +307,19 @@ Ids come from the caller.
 - `course-editor-description-input` — CourseEditor
 - `course-editor-name-input` — CourseEditor
 - `course-editor-remove-…` — the shared part inside adds its own ending
+- `course-editor-major-item-<id>` — CourseEditor / one of its majors
+- `course-editor-major-list` — CourseEditor / its majors
+- `course-editor-major-remove-button-<id>` — CourseEditor / takes it out of the major
+- `course-editor-major-…` — CourseEditor / picks a major to add; the shared part inside adds its own ending
 - `course-editor-room-empty-message` — CourseEditor / no room left to choose
 - `course-editor-room-item-<id>` — CourseEditor / one of its rooms
 - `course-editor-room-list` — CourseEditor / its rooms
 - `course-editor-room-remove-button-<id>` — CourseEditor / takes the room off the course
 - `course-editor-room-…` — CourseEditor / picks a room to add; the shared part inside adds its own ending
 - `course-editor-state-message` — CourseEditor
+- `course-editor-semester-empty-message` — CourseEditor / there is no semester yet
 - `course-editor-submit-button` — CourseEditor
+- `course-editor-taught-input` — CourseEditor / whether it is taught in the semester
 - `course-editor-…` — the shared part inside adds its own ending
 
 ## CampusMap (dashboard)
@@ -389,16 +410,62 @@ Ids come from the caller.
 - `activity-panel-list` — useActivity
 - `activity-panel-…` — the shared part inside adds its own ending
 
+## useAnnouncements, AnnouncementTable, AnnouncementEditor (dashboard)
+- `announcements-content`, `announcements-add-button` — useAnnouncements / the table in place of the map, and a new one
+- `announcements-panel-content`, `announcements-panel-add-button` — useAnnouncements / the same on a phone
+- `announcement-table-list`, `announcement-table-empty-message` — AnnouncementTable
+- `announcement-table-row-<id>`, `announcement-table-open-button-<id>` — AnnouncementTable / one announcement, opens its form
+- `announcement-table-shown-switch-<id>` — AnnouncementTable / puts it on the map or takes it off
+- `announcement-editor-title-input`, `announcement-editor-message-input`, `announcement-editor-end-input`, `announcement-editor-shown-input` — AnnouncementEditor
+- `announcement-editor-state-message`, `announcement-editor-submit-button` — AnnouncementEditor
+- `announcement-editor-…` — the shared parts inside add their own endings
+
+## SemesterShown (dashboard)
+- `semester-shown-switch`, `semester-shown-message` — SemesterShown / whether students can search the courses of a semester
+
+## CourseTable (dashboard)
+- `course-table-ask-cancel-button-<id>`, `course-table-ask-confirm-button-<id>`, `course-table-ask-content-<id>` — CourseTable / asks before a course loses its rooms
+- `course-table-content` — CourseTable
+- `course-table-empty-message`, `course-table-first-button` — CourseTable / no courses at all, and the way on
+- `course-table-list` — CourseTable / the table
+- `course-table-major-button-<id>` — CourseTable / only the courses of that major. `all` for every one
+- `course-table-new-button` — CourseTable / new course
+- `course-table-none-message`, `course-table-none-button` — CourseTable / nothing matches, and the way on
+- `course-table-open-button-<id>` — CourseTable / opens the form of a course
+- `course-table-row-<id>` — CourseTable / one course
+- `course-table-search-input` — CourseTable
+- `course-table-semester-…` — CourseTable / the shared part inside adds its own ending
+- `course-table-sort-button-<column>` — CourseTable / `code`, `name`, `majors`, `rooms` or `taught`
+- `course-table-summary-message` — CourseTable / how many courses, and how many are taught
+- `course-table-taught-switch-<id>` — CourseTable / whether it is taught in the semester
+
 ## useCourses (dashboard)
-- `courses-building-empty-message` — useCourses
-- `courses-building-list` — useCourses
-- `courses-building-…` — the shared part inside adds its own ending
-- `courses-panel-add-button` — useCourses
-- `courses-panel-empty-message` — useCourses / no course matches the search
-- `courses-panel-item-<id>` — useCourses
-- `courses-panel-list` — useCourses
+The cards and the search are for a phone. Elsewhere the table has them.
+- `courses-major-add-button` — useCourses / new course
+- `courses-major-change-button` — useCourses / opens the form of the major
+- `courses-major-empty-message` — useCourses / the major has no courses
+- `courses-major-list` — useCourses / the courses of the major
+- `courses-major-remove-…`, `courses-major-share-…`, `courses-major-…` — the shared part inside adds its own ending
+- `courses-panel-add-button` — useCourses / new major
+- `courses-panel-empty-message` — useCourses / no majors yet
+- `courses-panel-item-<id>` — useCourses / one course
+- `courses-panel-list` — useCourses / the courses found
+- `courses-panel-loose-list` — useCourses / courses without a major
+- `courses-panel-major-item-<id>` — useCourses / one major
+- `courses-panel-major-list` — useCourses
+- `courses-panel-none-message` — useCourses / no course matches the search
 - `courses-panel-search-input` — useCourses
 - `courses-panel-…` — the shared part inside adds its own ending
+- `courses-semester-add-button` — useCourses
+- `courses-semester-empty-message` — useCourses / no semesters yet
+- `courses-semester-remove-…`, `courses-semester-…` — the shared part inside adds its own ending
+
+## MajorForm, SemesterForm (dashboard)
+- `major-form-code-input` — MajorForm
+- `major-form-name-input` — MajorForm
+- `semester-form-year-input` — SemesterForm
+- `semester-form-number-…` — SemesterForm / the shared part inside adds its own ending
+- `major-form-…`, `semester-form-…` — SmallForm / `content`, `error-message`, `submit-button`
 
 ## useBuildings (dashboard)
 - `buildings-panel-add-button` — useBuildings

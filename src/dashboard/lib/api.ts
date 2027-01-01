@@ -21,9 +21,13 @@ function said({ code, message }: Problem): string {
   if (message.includes('rooms_code_id_fkey')) return 'Rooms still use this code. Give them another one first.'
   if (code === NO_TABLE && message.includes('parties')) return 'The database does not know of parties yet. Run supabase/parties.sql in the Supabase SQL editor.'
   if (message.includes('parties_building_id_key')) return 'There is a party at this building already. Reload the page to see it.'
+  if (code === NO_TABLE && message.includes('announcements')) return 'The database does not know of announcements yet. Run supabase/announcements.sql in the Supabase SQL editor.'
   if (message.includes('courses_code_key')) return 'Another course already has that code.'
   if (message.includes('course_rooms_room_id_fkey')) return 'One of these rooms is gone. Reload the page to see which are left.'
-  if (code === 'PGRST202' && message.includes('save_course')) return 'The database does not know of courses yet. Run supabase/courses.sql in the Supabase SQL editor.'
+  if (message.includes('majors_code_key')) return 'Another major already has that code.'
+  if (message.includes('semesters_year_number_key')) return 'That semester is already there.'
+  if (message.includes('_semester_id_fkey') || message.includes('major_courses_major_id_fkey')) return 'The semester or a major is gone. Reload the page to see which are left.'
+  if ((code === 'PGRST202' && /save_course|show_semester/.test(message)) || (code === 'PGRST204' && message.includes('is_current')) || (code === NO_TABLE && /majors|semesters|courses/.test(message))) return 'The database does not know of courses yet. Run supabase/courses.sql in the Supabase SQL editor.'
   if (code === 'PGRST202' || message.includes('needs a position')) return 'The database does not know this yet. Run supabase/buildings.sql in the Supabase SQL editor.'
   if (code === '42501' || message.includes('may not change it')) return 'Your account may not change this.'
   if (/fetch|network|load failed/i.test(message)) return 'The database cannot be reached. Check your connection and try again.'
@@ -56,7 +60,7 @@ async function readParties(): Promise<Rows['parties']> {
 }
 
 export async function loadCampus(): Promise<Campus> {
-  const [buildings, codes, rooms, activities, sessions, points, routes, stops, parties, courses, courseRooms] = await Promise.all([
+  const [buildings, codes, rooms, activities, sessions, points, routes, stops, parties, majors, semesters, courses, majorCourses, semesterCourses, courseRooms, announcements] = await Promise.all([
     readAll<Rows['buildings'][number]>('buildings', ['id']),
     readAll<Rows['codes'][number]>('building_codes', ['id']),
     readAll<Rows['rooms'][number]>('rooms', ['id']),
@@ -66,10 +70,16 @@ export async function loadCampus(): Promise<Campus> {
     readAll<Rows['routes'][number]>('custom_routes', ['id']),
     readAll<Rows['stops'][number]>('custom_route_stops', ['route_id', 'position']),
     readParties(),
+    readAll<Rows['majors'][number]>('majors', ['id'], true),
+    readAll<Rows['semesters'][number]>('semesters', ['id'], true),
     readAll<Rows['courses'][number]>('courses', ['id'], true),
-    readAll<Rows['courseRooms'][number]>('course_rooms', ['room_id'], true),
+    readAll<Rows['majorCourses'][number]>('major_courses', ['major_id', 'course_id'], true),
+    readAll<Rows['semesterCourses'][number]>('semester_courses', ['semester_id', 'course_id'], true),
+    // Not by the semester, which the first version of this table lacks. Asking for it would fail the whole page.
+    readAll<Rows['courseRooms'][number]>('course_rooms', ['room_id', 'created_at'], true),
+    readAll<Rows['announcements'][number]>('announcements', ['id'], true),
   ])
-  return joined({ buildings, codes, rooms, activities, sessions, points, routes, stops, parties, courses, courseRooms })
+  return joined({ buildings, codes, rooms, activities, sessions, points, routes, stops, parties, majors, semesters, courses, majorCourses, semesterCourses, courseRooms, announcements })
 }
 
 /** Row level security answers a refused delete with no rows, not with an error. */
@@ -212,9 +222,42 @@ export async function saveParty({ id, theme, building_id, spot, is_active }: Par
 }
 export const deleteParty = (id: string) => remove('parties', id)
 
-export type CourseDraft = { id: string | null; code: string; name: string; description: string; rooms: string[] }
+export type MajorDraft = { id: string | null; code: string; name: string }
 
-/** Saves a course with its rooms. A room that had another course moves to this one. */
+export async function saveMajor({ id, code, name }: MajorDraft): Promise<string> {
+  const row = { code: code.trim().toUpperCase(), name: name.trim() }
+  const table = database().from('majors')
+  const saved = check(await (id ? table.update(row).eq('id', id) : table.insert(row)).select('id'))
+  if (!saved?.length) throw new Error('Your account may not change this, or it is gone.')
+  return saved[0].id as string
+}
+export const deleteMajor = (id: string) => remove('majors', id)
+
+/** `is_current` shows its courses to students. Only when no other semester does. */
+export async function addSemester(semester: { year: number; number: number; is_current: boolean }): Promise<string> {
+  const saved = check(await database().from('semesters').insert(semester).select('id'))
+  if (!saved?.length) throw new Error('Your account may not change this.')
+  return saved[0].id as string
+}
+/** Lets students look for the courses of this semester, in place of any other. Null for none. */
+export async function showSemester(id: string | null) {
+  check(await database().rpc('show_semester', { p_id: id }))
+}
+export const deleteSemester = (id: string) => remove('semesters', id)
+
+export type CourseDraft = {
+  id: string | null
+  code: string
+  name: string
+  description: string
+  majors: string[]
+  /** The semester that `taught` and `rooms` are about. Null leaves every semester as it is. */
+  semester: string | null
+  taught: boolean
+  rooms: string[]
+}
+
+/** Saves a course with its majors and one semester of it. A room that had another course then moves to this one. */
 export async function saveCourse(course: CourseDraft): Promise<string> {
   return check(
     await database().rpc('save_course', {
@@ -222,13 +265,27 @@ export async function saveCourse(course: CourseDraft): Promise<string> {
       p_code: course.code.trim().toUpperCase(),
       p_name: course.name.trim(),
       p_description: course.description.trim(),
+      p_majors: course.majors,
+      p_semester: course.semester,
+      p_taught: course.taught,
       p_rooms: course.rooms,
     }),
   ) as string
 }
 export const deleteCourse = (id: string) => remove('courses', id)
 
-export type Showable = 'buildings' | 'activities' | 'custom_routes' | 'parties'
+export type AnnouncementDraft = { id: string | null; title: string; message: string; ends_on: string | null; is_active: boolean }
+
+export async function saveAnnouncement({ id, title, message, ...rest }: AnnouncementDraft): Promise<string> {
+  const row = { ...rest, title: title.trim(), message: message.trim() }
+  const table = database().from('announcements')
+  const saved = check(await (id ? table.update(row).eq('id', id) : table.insert(row)).select('id'))
+  if (!saved?.length) throw new Error('Your account may not change this, or it is gone.')
+  return saved[0].id as string
+}
+export const deleteAnnouncement = (id: string) => remove('announcements', id)
+
+export type Showable = 'buildings' | 'activities' | 'custom_routes' | 'parties' | 'announcements'
 
 /** Shows one of them to students or hides it, and leaves the rest of it as it is. */
 export async function showToStudents(table: Showable, id: string, is_active: boolean) {

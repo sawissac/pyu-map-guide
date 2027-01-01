@@ -1,0 +1,24 @@
+.semester-shown {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.75rem 0.5rem 0.75rem 0.875rem;
+  border-radius: 1.25rem;
+  background: var(--mist);
+}
+
+.semester-shown__text {
+  min-width: 0;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.semester-shown__note {
+  display: block;
+  color: var(--ink-soft);
+  font-size: 0.8125rem;
+  font-weight: 400;
+  line-height: 1.45;
+}

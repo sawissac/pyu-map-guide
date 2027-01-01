@@ -29,8 +29,12 @@ erDiagram
   buildings |o--o| map_points : "is at"
   activities ||--o{ activity_sessions : runs
   rooms |o--o{ activity_sessions : "takes place in"
-  rooms ||--o| course_rooms : "is given to"
-  courses ||--o{ course_rooms : "is taught in"
+  majors ||--o{ major_courses : "has"
+  courses ||--o{ major_courses : "is in"
+  semesters ||--o{ semester_courses : "has"
+  courses ||--o{ semester_courses : "is taught in"
+  semester_courses ||--o{ course_rooms : "takes place in"
+  rooms ||--o{ course_rooms : "is given in"
   map_points ||--o{ custom_routes : "from, to"
   map_points ||--o{ custom_route_stops : passes
   custom_routes ||--o{ custom_route_stops : "in order"
@@ -44,8 +48,13 @@ erDiagram
 | `rooms` | The building the room is in, the code in its name, floor, number and purpose. The number is `101`, not `PC101`; the app puts the code in front, so a changed code changes every room name with it. |
 | `activities` | Name, description, on/off. Not tied to a building. |
 | `activity_sessions` | One time an activity runs: building, room, date, start and end. An activity can have many, all in one building. The dashboard sees to that. |
-| `courses` | Code, name and description. No two share a code. Only admins can read them. |
-| `course_rooms` | The course of a room, one row for each room that has one. A course can have many rooms. |
+| `courses` | Code, name and description. No two share a code. Only admins can read the table. Visitors get the code, name and rooms of those of the shown semester, from `current_courses()`. |
+| `majors` | Code and name, such as IT, Information Technology. |
+| `major_courses` | Which courses a major has. A course can be in several. |
+| `semesters` | Academic year and number, such as 2027 and 1. `is_current` is on for the one whose courses students can look for, if any. |
+| `semester_courses` | Which courses are taught in a semester, with or without a room. |
+| `course_rooms` | The course of a room in a semester, one at most. A course can have many rooms. |
+| `announcements` | Title, message, last day if there is one, on/off. Tied to nothing else. Visitors only get those that are on and not over. |
 | `map_points` | The 60 junctions (A1, B10 and so on) with their position, and one point for each building. |
 | `custom_routes` | A route set by an admin: from, to, both ways or not, on/off. |
 | `custom_route_stops` | The junctions that route passes, in order. |
@@ -128,12 +137,22 @@ The database enforces this (row level security), not just the dashboard's screen
 - An end time before the start time is shown as "ends the next day".
 
 **Courses.**
-- List of all courses by code, with search by code, name or room. Create, edit, delete.
-- A course is saved together with its rooms, which can be chosen now or later. They come from a list of all rooms, or of one building, chosen or pressed on the map.
-- A room has one course at most. Choosing one that has another course says so, and moves it when the course is saved.
-- Pressing a building in the Courses tab shows the courses taught there.
-- Deleting a room takes it off its course. Deleting a course leaves its rooms.
+- There is no map in this tab. A table of all courses takes its place: code, name, majors, rooms and whether each is taught in the chosen semester. It is sorted by any column, narrowed down to a major, and searched by code, name or room. On a phone the courses are cards in the sheet, in three steps: a semester, a major, its courses.
+- Pressing a row opens its form in the panel beside the table. Otherwise the panel is for semesters and majors.
+- Whether a course is taught is switched right in its row, and asked first if it would lose its rooms.
+- The newest semester is chosen at first.
+- A new course starts in the major it was added from. It can be shared with other majors, and a major can take in a course of another. A course always has one major at least.
+- A course has the same code, name and description in every semester. Whether it is taught, and in which rooms, is set for the chosen semester. A new semester starts without courses: those to be taught are switched on in the table.
+- Rooms come from a list of all rooms, or of one building.
+- A room has one course at most in a semester. Choosing one that has another course says so, and moves it when the course is saved.
+- A major cannot be deleted while it is the only one of a course. Deleting a semester takes its rooms off the courses, which stay. Deleting a room takes it off its courses. Deleting a course leaves its rooms.
+- Students find the courses of one semester at a time. An admin switches it on, and it takes the place of the one before. The first semester that is added is on from the start.
 - The tables come from `supabase/courses.sql`. Until it has been run the tab is empty, and saving says what to run.
+
+**News.**
+- A table of all announcements takes the place of the map, newest first. Beside it is the form of the one that was pressed, or an empty one. On a phone the form takes the place of the table.
+- A switch in each row puts it on the map or takes it off. With a last day it leaves the map by itself after that day, and is marked as over in the table.
+- The table comes from `supabase/announcements.sql`. Until it has been run the tab is empty, and saving says what to run.
 
 ## How a route is chosen
 
@@ -173,6 +192,8 @@ All of these are in the app, most of them in `src/lib/campusData.ts`. "Today" be
 | Searches PC or PE | Both find the Pentecost Building | Today |
 | Searches GK101 under Buildings, where no rooms of GK are listed | Finds the building with the code GK, and flies there | App |
 | Searches PC101, or a Thai name, under Buildings or Directions | Finds the building. Picking a room under Buildings opens its floor | App |
+| Searches CS101, or the name of a course, under Buildings | Finds the course with its rooms of the shown semester. Pressing a room flies there and opens its floor | SQL, app |
+| Opens the map with an announcement not seen before | It comes up over the map until it is opened or dismissed. News in the menu lists all of them | SQL, app |
 | Searches 101 inside the building's details | Finds every room 101 there | Today |
 | Looks for SR201, which is in the PC building | Is sent to the PC building | SQL, app |
 | Goes from A1 to B10 with no custom route | Shortest path, 625 m | Today |

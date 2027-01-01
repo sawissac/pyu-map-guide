@@ -1,0 +1,39 @@
+.announcement-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.announcement-editor__state {
+  flex: 1;
+  min-width: 7rem;
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 0.875rem;
+  line-height: 1.4;
+}
+
+.announcement-editor__state--wrong {
+  color: var(--alert);
+  animation: announcement-editor-shake var(--steady);
+}
+
+@keyframes announcement-editor-shake {
+  25% {
+    transform: translateX(-0.4375rem);
+  }
+
+  50% {
+    transform: translateX(0.3125rem);
+  }
+
+  75% {
+    transform: translateX(-0.1875rem);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .announcement-editor__state--wrong {
+    animation: none;
+  }
+}

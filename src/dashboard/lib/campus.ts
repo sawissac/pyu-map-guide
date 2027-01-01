@@ -50,9 +50,17 @@ export type PartyRow = {
   length: number | null
   is_active: boolean
 }
+export type Major = { id: string; code: string; name: string }
+/** `is_current` for the one whose courses students can look for. Missing until supabase/courses.sql has been run again. */
+export type Semester = { id: string; year: number; number: number; is_current?: boolean }
 export type CourseRow = { id: string; code: string; name: string; description: string }
-/** A room has one course at most. */
-export type CourseRoomRow = { room_id: string; course_id: string }
+export type MajorCourseRow = { major_id: string; course_id: string }
+/** A course that is taught in a semester, with or without a room. */
+export type SemesterCourseRow = { semester_id: string; course_id: string }
+/** A room has one course at most in a semester. */
+export type CourseRoomRow = { semester_id: string; room_id: string; course_id: string }
+/** `ends_on` is the last day it shows, or null for no end. */
+export type Announcement = { id: string; title: string; message: string; ends_on: string | null; is_active: boolean; created_at: string }
 export type StopRow = { route_id: string; position: number; point_id: string }
 
 export type Building = BuildingRow & {
@@ -67,8 +75,12 @@ export type Building = BuildingRow & {
   plot: AddedPlot | null
 }
 export type Activity = ActivityRow & { sessions: Session[] }
-/** A course, with the ids of the rooms it is taught in. */
-export type Course = CourseRow & { rooms: string[] }
+/** A course, with the ids of its majors. */
+export type Course = CourseRow & {
+  majors: string[]
+  /** The semesters it is taught in, by id, each with the ids of its rooms then. */
+  taught: ReadonlyMap<string, string[]>
+}
 /** Somewhere a route can start, end or pass. */
 export type Place = {
   /** Its id in the database. */
@@ -91,7 +103,12 @@ export type Campus = {
   places: Place[]
   routes: CustomRoute[]
   parties: Party[]
+  majors: Major[]
+  /** Newest first. */
+  semesters: Semester[]
   courses: Course[]
+  /** Newest first. */
+  announcements: Announcement[]
 }
 
 export type Rows = {
@@ -104,8 +121,13 @@ export type Rows = {
   routes: RouteRow[]
   stops: StopRow[]
   parties: PartyRow[]
+  majors: Major[]
+  semesters: Semester[]
   courses: CourseRow[]
+  majorCourses: MajorCourseRow[]
+  semesterCourses: SemesterCourseRow[]
   courseRooms: CourseRoomRow[]
+  announcements: Announcement[]
 }
 
 export function middleOf(points: MapPoint[]): MapPoint {
@@ -126,6 +148,9 @@ function standsAt(slug: string): MapPoint | null {
 export const isCustom = ({ slug }: Building) => slug.startsWith('new-')
 
 const pointOf = ({ x, y }: Pick<PointRow, 'x' | 'y'>): MapPoint | null => (x === null || y === null ? null : [Number(x), Number(y)])
+
+/** 2027, semester 1. */
+export const semesterName = ({ year, number }: Pick<Semester, 'year' | 'number'>) => `${year}, semester ${number}`
 
 export const roomName = (room: Room, codes: Code[]) => `${codes.find((c) => c.id === room.code_id)?.code ?? ''}${room.number}`
 
@@ -187,11 +212,24 @@ export function joined(rows: Rows): Campus {
       const spot = row.road && at ? { road: row.road, at, length: row.length } : null
       return building || spot ? [{ ...row, building, spot }] : []
     }),
-    courses: rows.courses.map((c) => ({ ...c, rooms: rows.courseRooms.filter((r) => r.course_id === c.id).map((r) => r.room_id) })).sort((a, b) => byName(a.code, b.code)),
+    majors: rows.majors.toSorted((a, b) => byName(a.code, b.code)),
+    semesters: rows.semesters.toSorted((a, b) => b.year - a.year || b.number - a.number),
+    courses: rows.courses
+      .map((c) => ({
+        ...c,
+        majors: rows.majorCourses.filter((m) => m.course_id === c.id).map((m) => m.major_id),
+        taught: new Map(
+          rows.semesterCourses
+            .filter((s) => s.course_id === c.id)
+            .map((s) => [s.semester_id, rows.courseRooms.filter((r) => r.course_id === c.id && r.semester_id === s.semester_id).map((r) => r.room_id)]),
+        ),
+      }))
+      .sort((a, b) => byName(a.code, b.code)),
+    announcements: rows.announcements.toSorted((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at)),
   }
 }
 
-export const NO_CAMPUS: Campus = { buildings: [], codes: [], rooms: [], activities: [], places: [], routes: [], parties: [], courses: [] }
+export const NO_CAMPUS: Campus = { buildings: [], codes: [], rooms: [], activities: [], places: [], routes: [], parties: [], majors: [], semesters: [], courses: [], announcements: [] }
 
 /** The campus as it will be once some things are deleted, with all that goes with them. What is untouched stays the same object. */
 export function without(campus: Campus, gone: ReadonlySet<string>): Campus {
@@ -214,6 +252,13 @@ export function without(campus: Campus, gone: ReadonlySet<string>): Campus {
     places: campus.places.filter((p) => !lost.has(p.id)),
     routes: campus.routes.filter((r) => stays(r) && !lost.has(r.from_point_id) && !lost.has(r.to_point_id)),
     parties: campus.parties.filter((p) => stays(p) && !gone.has(p.building_id ?? '')),
-    courses: campus.courses.filter(stays).map((c) => (c.rooms.every((id) => left.has(id)) ? c : { ...c, rooms: c.rooms.filter((id) => left.has(id)) })),
+    majors: campus.majors.filter(stays),
+    semesters: campus.semesters.filter(stays),
+    announcements: campus.announcements.filter(stays),
+    courses: campus.courses.filter(stays).map((c) => ({
+      ...c,
+      majors: c.majors.filter((id) => !gone.has(id)),
+      taught: new Map([...c.taught].filter(([id]) => !gone.has(id)).map(([id, its]) => [id, its.filter((room) => left.has(room))])),
+    })),
   }
 }

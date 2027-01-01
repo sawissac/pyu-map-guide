@@ -102,6 +102,24 @@
     transform var(--steady) var(--spring);
 }
 
+/* At the corner of the icon. */
+.main-menu__fresh {
+  position: absolute;
+  top: 0.3125rem;
+  left: calc(50% + 0.25rem);
+  box-sizing: border-box;
+  min-width: 1.125rem;
+  padding: 0 0.25rem;
+  border-radius: 0.5625rem;
+  background: var(--alert);
+  color: var(--paper);
+  font-size: 0.6875rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  line-height: 1.125rem;
+  text-align: center;
+}
+
 .main-menu__icon--away {
   opacity: 0;
   rotate: 90deg;

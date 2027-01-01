@@ -1,0 +1,56 @@
+/* No background of its own, as the fields have one. */
+.small-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 0.875rem;
+  border-radius: 1.25rem;
+  box-shadow: inset 0 0 0 0.0625rem var(--mist-deep);
+  animation: small-form-open var(--steady) var(--settle);
+}
+
+@keyframes small-form-open {
+  from {
+    opacity: 0;
+    transform: translateY(-0.5rem) scale(0.97);
+  }
+}
+
+.small-form__fields {
+  display: grid;
+  grid-template-columns: 1fr 1.4fr;
+  gap: 0.625rem;
+}
+
+.small-form__problem {
+  margin: 0;
+  color: var(--alert);
+  font-size: 0.875rem;
+  line-height: 1.4;
+  animation: small-form-shake var(--steady);
+}
+
+@keyframes small-form-shake {
+  25% {
+    transform: translateX(-0.4375rem);
+  }
+
+  50% {
+    transform: translateX(0.3125rem);
+  }
+
+  75% {
+    transform: translateX(-0.1875rem);
+  }
+}
+
+.small-form__foot {
+  display: flex;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .small-form,
+  .small-form__problem {
+    animation: none;
+  }
+}

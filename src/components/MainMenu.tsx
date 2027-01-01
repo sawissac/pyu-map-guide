@@ -12,6 +12,8 @@ export type MainMenuItem = {
   open?: boolean
   /** Element id of what it opens. */
   controls?: string
+  /** How many new things are in it, shown on its icon. */
+  fresh?: number
   testId: string
   ref?: Ref<HTMLButtonElement>
   onPick: () => void
@@ -59,7 +61,7 @@ export function MainMenu({ items, upright = false, open, onOpen, more }: MainMen
         style={{ '--at': thumb.at, '--count': items.length + 1 } as CSSProperties}
         aria-hidden="true"
       />
-      {items.map(({ id, label, icon: Icon, open: isOpen, controls, testId, ref, onPick }, index) => (
+      {items.map(({ id, label, icon: Icon, open: isOpen, controls, fresh = 0, testId, ref, onPick }, index) => (
         <button
           key={id}
           ref={ref}
@@ -67,6 +69,7 @@ export function MainMenu({ items, upright = false, open, onOpen, more }: MainMen
           className={itemClass(index)}
           aria-expanded={isOpen}
           aria-controls={controls}
+          aria-label={fresh > 0 ? `${label}, ${fresh} new` : undefined}
           data-testid={testId}
           onClick={() => {
             onOpen(false)
@@ -75,6 +78,11 @@ export function MainMenu({ items, upright = false, open, onOpen, more }: MainMen
         >
           <Icon className="main-menu__icon" stroke={1.75} aria-hidden="true" />
           {label}
+          {fresh > 0 && (
+            <span className="main-menu__fresh" aria-hidden="true" data-testid="main-menu-fresh-count">
+              {fresh > 9 ? '9+' : fresh}
+            </span>
+          )}
         </button>
       ))}
       <button

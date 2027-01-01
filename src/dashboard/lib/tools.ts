@@ -4,7 +4,7 @@ import type { CampusMapProps } from '../components/CampusMap'
 import type { Campus } from './campus'
 import type { Phase, Removal } from './useRemoval'
 
-export type TabId = 'buildings' | 'custom' | 'routes' | 'activity' | 'courses' | 'party'
+export type TabId = 'buildings' | 'custom' | 'routes' | 'activity' | 'courses' | 'announcements' | 'party'
 
 /** What the page lends each tab. */
 export type Tools = {
@@ -32,6 +32,8 @@ export type Tools = {
 export type TabView = {
   map: Omit<CampusMapProps, 'buildings'>
   panel: ReactNode
+  /** Takes the place of the map, beside the panel. On a phone there is only the panel, which then has all of it. */
+  stage?: ReactNode
   /** Whether the next thing to do is on the map. On a phone the panel then makes way. */
   needsMap?: boolean
   /** Drops whatever is not saved. */
