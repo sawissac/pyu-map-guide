@@ -125,7 +125,7 @@ The buttons that open a sidebar are listed with it.
 - `music-player-error-message` — MusicPlayer / the track did not load
 
 ## MapSwitch
-- `map-switch-<3d|2d>-button` — MapSwitch / shows the campus as the model or as the 2D map
+- `map-switch-<3d|2d|lite>-button` — MapSwitch / shows the campus as the model, as the 2D map on its desk or as the flat map by itself
 
 ## App, 2D map
 - `flat-map-zoom-in-button` — App / brings the flat map nearer
@@ -173,6 +173,8 @@ Ids come from the caller.
 - `roam-controls-stick-input` — RoamControls / joystick
 - `roam-controls-jump-button` — RoamControls / jump
 - `roam-controls-boost-button` — RoamControls / hold to go faster
+- `roam-controls-sit-button` — RoamControls / sit down or stand up, at a bench or the water
+- `roam-controls-fish-button` — RoamControls / start or stop fishing, at the water
 - `roam-controls-rider-ball-button` — RoamControls / explore as the ball
 - `roam-controls-rider-bird-button` — RoamControls / explore as the bird
 - `roam-controls-rider-<boy|girl>-button` — RoamControls / explore as the boy or the girl

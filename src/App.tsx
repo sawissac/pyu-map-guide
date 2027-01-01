@@ -121,7 +121,7 @@ export default function App() {
   const [topMenu, setTopMenu] = useState(true)
   const [ends, setEnds] = useState<Record<RouteEnd, string | null>>({ from: null, to: null })
   const [choosing, setChoosing] = useState<RouteEnd | null>('from')
-  /** Whether the campus shows as a model or as a flat map. It stays as picked while the page is open. */
+  /** Whether the campus shows as a model or as a flat map, and that on its desk or by itself. It stays as picked while the page is open. */
   const [mapType, setMapType] = useState<MapType>('3d')
   const camera = useRef<CameraHandle>(null)
   /** The building whose details were last asked for. */
@@ -163,7 +163,9 @@ export default function App() {
   const route = useMemo(() => (ends.from && ends.to ? walkBetween(data, ends.from, ends.to) : null), [data, ends])
   const routing = panel === 'route'
   /** The flat map is a drawn map laid on the board and seen from straight above. Exploring is for the model. */
-  const flat = mapType === '2d' && !roaming
+  const flat = mapType !== '3d' && !roaming
+  /** The flat map by itself, without the desk and the room around it. That makes it light to draw. */
+  const lite = mapType === 'lite' && !roaming
   /** Directions on the flat map have a view of their own. */
   const viewable = !(flat && routing)
   const detailing = inDetails && panel === 'buildings' && detailsId !== null && detailsId === buildingId
@@ -188,12 +190,13 @@ export default function App() {
     setTake((n) => n + 1)
   }, [])
 
-  /** Changes between the model and the flat map, keeping to the building or the walk in view. */
+  /** Changes between the maps, keeping to the building or the walk in view. */
   const pickMap = (type: MapType) => {
     if (type === mapType) return
     setHoveredId(null)
     setMapType(type)
-    frame(shotId)
+    // Both flat maps are seen from the same spot, so the camera stays where it is.
+    if (type === '3d' || mapType === '3d') frame(shotId)
   }
 
   const say = (text: string) => setToast({ id: (messages += 1), text })
@@ -487,6 +490,7 @@ export default function App() {
               dragMode={photographing ? 'rotate' : dragMode}
               take={take}
               still={still}
+              lite={lite}
               roaming={roaming}
               rider={rider}
               markers={markers}

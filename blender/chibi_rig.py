@@ -772,6 +772,18 @@ class Actor:
             p.set("Hand_" + tag, x=16)
         return p
 
+    # ---- sitting as above, with both hands on a fishing rod. They hold still, as the map puts the rod there: see GRIP in src/scene/FishingRod.tsx
+    GRIP = (0.0, -1.55, 2.50)
+
+    def fish(self, t):
+        p = self.sit(t)
+        p.set("Head", x=5 + 1.4 * wave(2 * t, 0.12), y=2.0 * wave(t, 0.08), z=3 * wave(t, 0.2))
+        for s, tag in SIDES:
+            ahead = s * 0.20                                 # one hand before the other along the rod
+            self.hand(p, tag, vec(*self.GRIP) + vec(s * 0.34, -ahead * 0.8, ahead * 0.6), (s * 1.0, 0.3, -0.7))
+            p.set("Hand_" + tag, x=-24, z=-s * 20)
+        return p
+
     # ---- lying on the back, looking at the sky
     def lie(self, t, flat=None):
         p, g = Pose(self.rig), self.rig.girl
@@ -871,7 +883,7 @@ class Actor:
 
 
 # name: (function, seconds of one loop)
-CLIPS = {"Idle": ("idle", 3.0), "Walk": ("walk", 0.8), "Run": ("run", 0.6), "Sit": ("sit", 4.0), "Lie": ("lie", 5.0), "Tummy": ("tummy", 3.2),
+CLIPS = {"Idle": ("idle", 3.0), "Walk": ("walk", 0.8), "Run": ("run", 0.6), "Sit": ("sit", 4.0), "Fish": ("fish", 4.0), "Lie": ("lie", 5.0), "Tummy": ("tummy", 3.2),
          "Dance": ("dance", 1.6), "Cheer": ("cheer", 0.8)}
 
 
@@ -1309,7 +1321,7 @@ MAP_LEVELS = {"near": (0.012, 0.012, 0.035, 1.0, 0.006), "middle": (0.025, 0.03,
 TINY = re.compile(r"Glasses|Eyelid_Fold|Lash_Flick|Blush_Lines|Teeth|Tongue|Eye_Highlight|Eye_Glow|Belt_|Shirt_(Button|Pocket|Fold)|Shoe_(Lace|Stitch|Strap)")      # less than a dot from afar
 FAR_HAIR = 420                                               # triangles
 # Every so manieth frame is kept, and those between are blended.
-MAP_STEP = {"Idle": 3, "Walk": 1, "Run": 1, "Sit": 4, "Lie": 5, "Tummy": 3, "Dance": 2, "Cheer": 1}
+MAP_STEP = {"Idle": 3, "Walk": 1, "Run": 1, "Sit": 4, "Fish": 4, "Lie": 5, "Tummy": 3, "Dance": 2, "Cheer": 1}
 UNIT = 16 / 32767                                            # positions are kept as whole numbers of this
 
 

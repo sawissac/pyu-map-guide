@@ -10,8 +10,9 @@ import { createBall } from '../lib/characterModel'
 import { useChibiModels } from '../lib/chibiModel'
 import { createClayMaterial } from '../lib/clayMaterial'
 import { createContactShadow } from '../lib/contactShadow'
-import { pushOf, watchActionKeys, watchMoveKeys } from '../lib/moveKeys'
+import { pushOf, watchActionKeys, watchDoingKeys, watchMoveKeys } from '../lib/moveKeys'
 import { blocked, freeSpot, startAt, wallTop } from '../lib/obstacles'
+import { bankNear, benchNear, setPerchState, type Doing, type Perch } from '../lib/perch'
 import type { View } from './view'
 import { Walker } from './Walker'
 
@@ -33,6 +34,11 @@ const FLY = { speed: 9, low: 2.2, over: 1.1, ahead: [0, 1.5, 3, 4.5] }
  * them as they run to a side.
  */
 const FOOT = { speed: 3.2, boost: 1.7, jump: 4.3, turn: 11, swing: 0.9 }
+/**
+ * On the way to a bench or the water's edge, and back off a bench: how fast they walk there, how near is there, and the
+ * seconds after which they let it be. How quickly they get up onto a seat, a second.
+ */
+const SEAT = { pace: 1.5, there: 0.03, patience: 2.5, rise: 9 }
 const axle = new THREE.Vector3()
 /** Height over the ground that the camera looks at, a little above the ball. */
 const EYE = 0.9
@@ -73,6 +79,8 @@ export function Character({ rider, roaming, view }: CharacterProps) {
   const momentum = useRef({ vx: 0, vz: 0 })
   /** Which way the boy or the girl was sent last, in radians as their heading. */
   const aim = useRef(0)
+  /** Where they are walking to sit down, or from a seat, and for how long. There, `doing` starts. */
+  const errand = useRef<{ to: [x: number, z: number]; perch: Perch | null; doing: Doing | null; spent: number } | null>(null)
   /** How high it is, how fast it rises, how far the bird is through a wingbeat and how wide it beats. */
   const air = useRef({ height: 0, rise: 0, beat: 0, spread: 0.7 })
   const shapes = useMemo(() => {
@@ -130,10 +138,15 @@ export function Character({ rider, roaming, view }: CharacterProps) {
         invalidate()
       },
     )
+    const stopDoing = watchDoingKeys((doing) => {
+      character.ask = doing
+      invalidate()
+    })
     invalidate()
     return () => {
       stop()
       stopActions()
+      stopDoing()
       held.clear()
       character.stick.right = 0
       character.stick.ahead = 0
@@ -147,6 +160,11 @@ export function Character({ rider, roaming, view }: CharacterProps) {
     character.rider = roaming ? rider : null
     return () => {
       character.rider = null
+      // Nobody is left sitting on a bench, which the next one could not stand on.
+      if (character.perch) [character.x, character.z] = character.perch.exit
+      character.ask = character.doing = character.perch = errand.current = null
+      character.seat = 0
+      setPerchState()
     }
   }, [rider, roaming])
 
@@ -157,6 +175,71 @@ export function Character({ rider, roaming, view }: CharacterProps) {
     character.facing = aim.current = toViewer()
     invalidate()
   }, [invalidate, rider])
+
+  /**
+   * Sits them down, keeps them there and gets them up, and says what they could do where they are. Returns whether that
+   * is what moves them now. `pushed` is whether they are sent somewhere, which ends it, as a jump does.
+   */
+  const seated = (pushed: boolean, step: number) => {
+    const leaves = pushed || character.jump
+    const asked = character.paused ? null : character.ask
+    character.ask = null
+    const free = !character.doing && !errand.current && air.current.height === 0
+    const bench = free ? benchNear(character.x, character.z) : null
+    const bank = free ? bankNear(character.x, character.z) : null
+
+    if (character.doing) {
+      if (leaves || asked === character.doing) {
+        const { perch } = character
+        // Off a bench they have to step down. From the bank they just get up.
+        errand.current = perch && perch.seat > 0 ? { to: perch.exit, perch: null, doing: null, spent: 0 } : null
+        character.doing = character.perch = null
+      } else if (asked && (asked === 'sit' || character.perch?.cast)) {
+        character.doing = asked
+      }
+    } else if (errand.current) {
+      // On the way there they can still think better of it. On the way off a bench they cannot stop on it.
+      if (errand.current.perch && leaves) errand.current = null
+    } else if (asked && !leaves) {
+      const perch = asked === 'fish' ? (bank?.cast ? bank : null) : (bench ?? bank)
+      if (perch) errand.current = { to: [perch.x, perch.z], perch, doing: asked, spent: 0 }
+    }
+
+    const way = errand.current
+    if (way) {
+      const [dx, dz] = [way.to[0] - character.x, way.to[1] - character.z]
+      const far = Math.hypot(dx, dz)
+      const go = Math.min(far, SEAT.pace * step)
+      if (far > SEAT.there) {
+        character.x += (dx / far) * go
+        character.z += (dz / far) * go
+        aim.current = Math.atan2(-dx, -dz)
+      }
+      way.spent += step
+      if (far - go <= SEAT.there || way.spent > SEAT.patience) {
+        if (way.perch) {
+          aim.current = way.perch.facing
+          character.perch = way.perch
+          character.doing = way.doing
+        }
+        errand.current = null
+      }
+    }
+
+    const seat = character.perch?.seat ?? 0
+    character.seat = Math.abs(seat - character.seat) < 0.002 ? seat : THREE.MathUtils.damp(character.seat, seat, SEAT.rise, step)
+    setPerchState({
+      canSit: character.doing !== null || bench !== null || bank !== null,
+      canFish: character.doing ? !!character.perch?.cast : !!bank?.cast,
+      doing: character.doing,
+    })
+    if (!character.doing && !errand.current) return false
+    const off = between(character.facing, aim.current)
+    character.facing += off * (1 - Math.exp(-FOOT.turn * step))
+    character.moving = errand.current !== null || Math.abs(off) > 0.01 || character.seat !== seat
+    character.resting = !character.moving
+    return true
+  }
 
   useFrame((_, delta) => {
     if (!roaming || !whole.current || !ball.current || !bird.current || !shade.current) return
@@ -206,6 +289,10 @@ export function Character({ rider, roaming, view }: CharacterProps) {
       bird.current.rotation.x = THREE.MathUtils.damp(bird.current.rotation.x, right * 0.45, 5, step)
       bird.current.rotation.z = THREE.MathUtils.damp(bird.current.rotation.z, THREE.MathUtils.clamp(lift * 0.07, -0.25, 0.4), 5, step)
       whole.current.position.set(character.x, up.height, character.z)
+    } else if (foot && seated(right !== 0 || ahead !== 0, step)) {
+      momentum.current = { vx: 0, vz: 0 }
+      character.jump = false
+      whole.current.position.set(character.x, ground + BALL, character.z)
     } else {
       // Only off the ground. A press in mid air is dropped.
       if (character.jump && up.height === 0 && !character.paused) up.rise = foot ? FOOT.jump : JUMP
@@ -235,7 +322,7 @@ export function Character({ rider, roaming, view }: CharacterProps) {
       whole.current.position.set(character.x, ground + BALL + up.height, character.z)
     }
 
-    character.pace = Math.hypot(momentum.current.vx, momentum.current.vz)
+    character.pace = errand.current ? SEAT.pace : Math.hypot(momentum.current.vx, momentum.current.vz)
     character.height = up.height
 
     // Smaller and fainter the higher it is, which also says how high that is.
@@ -246,7 +333,7 @@ export function Character({ rider, roaming, view }: CharacterProps) {
     shadow.material.uniforms.uStrength.value = 0.6 / (1 + clear * (flying ? 0.25 : 1.2))
 
     // The camera keeps level while the ball jumps, and climbs with the bird.
-    const eye = flying ? up.height + 0.25 : ground + EYE
+    const eye = flying ? up.height + 0.25 : ground + EYE + character.seat
     character.eye = THREE.MathUtils.damp(character.eye, eye, 9, step)
     // The ball has no front. Left unturned, it rolls true whichever way it goes.
     whole.current.rotation.y = flying ? character.heading : 0

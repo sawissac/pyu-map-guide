@@ -1,3 +1,5 @@
+import type { Doing, Perch } from './perch'
+
 /** Radius of the ball, in world units. */
 export const BALL = 0.32
 
@@ -31,6 +33,13 @@ export const character = {
   boost: { key: false, button: false },
   /** A jump asked for and not yet made, by whoever is on the ground. */
   jump: false,
+  /** What the boy or the girl was asked to do and has not started on: to sit, to fish, or to stop either. */
+  ask: null as Doing | null,
+  /** What they are doing, from when they are seated until they get up, and where. */
+  doing: null as Doing | null,
+  perch: null as Perch | null,
+  /** How high they sit over the ground, in world units. */
+  seat: 0,
   /** Whether the bird is asked to fly up, by the Space key and by the button. */
   climb: { key: false, button: false },
   /** The height the camera looks at. */

@@ -282,7 +282,7 @@ if (uOpening.w > 0.0) {
 {
   // Behind the bank on this side.
   vec4 lawn = readField(mix(cameraPosition, vClayPos, cameraPosition.y / (cameraPosition.y - vClayPos.y)).xz);
-  if (lawn.z > 0.0) discard;
+  if (vClayPos.y < 0.0 && lawn.z > 0.0) discard;
   clayOcclusion *= mix(0.6, 1.0, smoothstep(-0.5, 0.0, vClayPos.y));
 }
 #endif
@@ -361,10 +361,11 @@ if (uOpening.w > 0.0) {
     layer = mix(layer, rust, smoothstep(2.6, 2.75, depth));
     layer = mix(layer, sand, smoothstep(4.6, 4.75, depth));
     diffuseColor.rgb = layer;
-    if (fd.z < 0.0 && vClayPos.y > -1.7) {
-      diffuseColor.rgb = vec3(0.020, 0.190, 0.210);
-      clayGloss = 0.8;
-    }
+    // Water that leaves the map is cut through too: a round bed, darker towards the bottom.
+    float bed = -0.5 - 1.2 * sqrt(clamp(-fd.z / 0.9, 0.0, 1.0));
+    float stream = (1.0 - smoothstep(-0.02, 0.02, fd.z)) * smoothstep(-0.03, 0.03, vClayPos.y - bed);
+    diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.004, 0.170, 0.150), vec3(0.030, 0.290, 0.225), smoothstep(-1.5, -0.6, vClayPos.y)), stream);
+    clayGloss = max(clayGloss, 0.8 * stream);
   }
   #endif
 

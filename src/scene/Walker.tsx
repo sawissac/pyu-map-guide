@@ -6,6 +6,7 @@ import type { ChibiModels } from '../lib/chibiModel'
 import { ChibiTroupe } from '../lib/chibiTroupe'
 import { sightOf } from '../lib/culling'
 import { createWalker, moveWalker } from '../lib/walker'
+import { FishingRod } from './FishingRod'
 
 /** They are drawn as if this many times as large, since everybody looks at them. */
 const KEEN = 3
@@ -29,5 +30,10 @@ export function Walker({ who, models }: { who: ChibiWho; models: ChibiModels }) 
     troupe.show([walker.figure], camera as THREE.PerspectiveCamera, size.height * KEEN, sightOf(camera))
   }, 0.6)
 
-  return <primitive object={troupe.group} />
+  return (
+    <>
+      <primitive object={troupe.group} />
+      <FishingRod />
+    </>
+  )
 }

@@ -1,8 +1,8 @@
 import * as THREE from 'three'
-import type { MapPoint } from '../data/types'
 import { HANDHELD } from './frameRate'
 import { sampleGround } from './groundField'
-import { WORLD_D, WORLD_W, mapOutline, mulberry32, pointInPolygon, toMap } from './space'
+import { RIM, insideRim } from './rim'
+import { WORLD_D, WORLD_W, mulberry32, toMap } from './space'
 
 /*
  * Soft, round-leaved grass all over the lawn, as in a painted cartoon. It only grows around what the camera looks at,
@@ -117,6 +117,14 @@ const ROWS = Math.ceil(WORLD_D / TEXEL)
 const LOW = 0.45
 /** Room a tuft needs beside it. Its leaves reach further, so they hang over the edge a little. */
 const BESIDE = 0.1
+/** What stands up from the ground by this much, such as a kerb, gets more room, or the leaves over it would look like bites out of it. */
+const RAISED = 0.09
+const BESIDE_RAISED = 0.3
+/** The eight ways around a tuft. */
+const AROUND = Array.from({ length: 8 }, (_, i) => [Math.cos((i * Math.PI) / 4), Math.sin((i * Math.PI) / 4)])
+/** Room it needs to the edge of the map, so that no leaf reaches over the rim, which stays smooth all along. */
+const FROM_EDGE = RIM + 0.25
+/** 1 where something lies in the way of the grass, and 2 where that is raised. */
 const taken = new Uint8Array(COLS * ROWS)
 const texelAt = (x: number, z: number) => Math.floor((z + WORLD_D / 2) / TEXEL) * COLS + Math.floor((x + WORLD_W / 2) / TEXEL)
 
@@ -125,32 +133,32 @@ export function keepGrassOff(geometry: THREE.BufferGeometry) {
   const at = geometry.getAttribute('position').array
   for (let i = 0; i < at.length; i += 9) {
     if (Math.min(at[i + 1], at[i + 4], at[i + 7]) > LOW) continue
+    const mark = Math.max(at[i + 1], at[i + 4], at[i + 7]) > RAISED ? 2 : 1
     const [ax, az, bx, bz, cx, cz] = [at[i], at[i + 2], at[i + 3], at[i + 5], at[i + 6], at[i + 8]]
     // Points all over the face, close enough together that no texel is missed.
     const steps = Math.ceil(Math.max(Math.hypot(bx - ax, bz - az), Math.hypot(cx - ax, cz - az), Math.hypot(cx - bx, cz - bz)) / TEXEL) || 1
     for (let u = 0; u <= steps; u++) {
       for (let v = 0; v <= steps - u; v++) {
         const [s, t] = [u / steps, v / steps]
-        taken[texelAt(ax + (bx - ax) * s + (cx - ax) * t, az + (bz - az) * s + (cz - az) * t)] = 1
+        const texel = texelAt(ax + (bx - ax) * s + (cx - ax) * t, az + (bz - az) * s + (cz - az) * t)
+        if (taken[texel] < mark) taken[texel] = mark
       }
     }
   }
 }
 
 /** How far a point is from anything in the way of the grass: 0 where it cannot grow, little at an edge, and 1 out on the lawn. */
-function room(x: number, z: number, px: number, py: number, edge: MapPoint[]) {
+function room(x: number, z: number, px: number, py: number) {
   const { road, water, building, paved } = sampleGround(px, py)
-  const free = Math.min(road, water - 0.12, building - 0.05, paved - 0.2)
-  if (free <= 0 || !pointInPolygon(px, py, edge)) return 0
+  const free = Math.min(road, water - 0.12, building - 0.05, paved - 0.2, insideRim(x, z) - FROM_EDGE)
+  if (free <= 0) return 0
   if ([[0, 0], [BESIDE, 0], [-BESIDE, 0], [0, BESIDE], [0, -BESIDE]].some(([dx, dz]) => taken[texelAt(x + dx, z + dz)])) return 0
+  if (AROUND.some(([dx, dz]) => taken[texelAt(x + dx * BESIDE_RAISED, z + dz * BESIDE_RAISED)] === 2)) return 0
   return Math.max(THREE.MathUtils.smoothstep(free, 0, 0.6), 0.001)
 }
 
-let edge: MapPoint[] | null = null
-
 /** Sows the square with its corner at `col`, `row`, the same way each time. `clear` leaves out what stands in the way. */
 export function sow(col: number, row: number, clear: (spot: { x: number; z: number }) => boolean): Sown {
-  edge ??= mapOutline()
   const random = mulberry32(col * 7919 + row * 104729 + 17)
   const spots: number[] = []
   const open: number[] = []
@@ -165,7 +173,7 @@ export function sow(col: number, row: number, clear: (spot: { x: number; z: numb
         const [turn, size] = [random() * Math.PI * 2, 0.8 + random() * 0.5]
         if (Math.abs(x) > WORLD_W / 2 || Math.abs(z) > WORLD_D / 2) continue
         const [px, py] = toMap(x, z)
-        const free = room(x, z, px, py, edge as MapPoint[])
+        const free = room(x, z, px, py)
         if (free === 0 || !clear({ x, z })) continue
         spots.push(x, z, turn, size * THREE.MathUtils.lerp(EDGE_SIZE, 1, free))
         inner.push(free)

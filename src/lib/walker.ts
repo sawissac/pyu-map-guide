@@ -9,11 +9,11 @@ import { inGrass } from './grass'
 
 /*
  * What the boy or the girl people explore as does with their body: they walk, run, jump and stand as the character is
- * moved, sit down when nothing happens for a while, and in the grass lie down after that.
+ * moved, sit or fish where they were asked to, sit down when nothing happens for a while, and in the grass lie down after that.
  */
 
 /** How tall they are, in world units: a little taller than the guests of a party, and still lower than a door. */
-const TALL = 0.72
+export const WALKER_TALL = 0.72
 /** The speed from which they run, and the least that is walking, in world units a second. */
 const RUN_FROM = 1.7
 const WALK_FROM = 0.12
@@ -35,15 +35,16 @@ export type Walker = { figure: ChibiFigure; /** Seconds since they last did some
 
 /** Somebody in the clothes and with the hair they were modelled in. */
 export const createWalker = (who: ChibiWho): Walker => ({
-  figure: { look: { who, hair: 0, face: CHIBI_FACE.smile, colors: 0, extra: false }, at: new THREE.Vector3(), turn: 0, tall: TALL, move: 'Idle', time: 0 },
+  figure: { look: { who, hair: 0, face: CHIBI_FACE.smile, colors: 0, extra: false }, at: new THREE.Vector3(), turn: 0, tall: WALKER_TALL, move: 'Idle', time: 0 },
   rested: 0,
   lift: 0,
 })
 
-const isLow = (move: ChibiMove) => move === 'Sit' || move === 'Lie'
+const isLow = (move: ChibiMove) => move === 'Sit' || move === 'Fish' || move === 'Lie'
 
 function nextMove({ figure: { move }, rested }: Walker): ChibiMove {
-  const { pace, height, x, z } = character
+  const { pace, height, x, z, doing } = character
+  if (doing) return doing === 'fish' ? 'Fish' : 'Sit'
   if (height > 0.01) return 'Cheer'
   // It takes a little less to keep running than to start.
   if (pace > RUN_FROM * (move === 'Run' ? 0.8 : 1)) return 'Run'
@@ -56,8 +57,8 @@ function nextMove({ figure: { move }, rested }: Walker): ChibiMove {
 export function moveWalker(walker: Walker, step: number, models: ChibiModels) {
   const { figure } = walker
   const { moves, speed } = models[figure.look.who]
-  const { pace, height, paused, x, z, facing } = character
-  const busy = paused || height > 0 || pace > WALK_FROM
+  const { pace, height, paused, x, z, facing, doing, seat } = character
+  const busy = doing !== null || paused || height > 0 || pace > WALK_FROM
   walker.rested = busy ? 0 : walker.rested + step
 
   const before = figure.move
@@ -72,7 +73,7 @@ export function moveWalker(walker: Walker, step: number, models: ChibiModels) {
   const rate = (move: ChibiMove) => {
     if (move === 'Cheer') return 0
     if (move !== 'Walk' && move !== 'Run') return 1
-    const natural = (speed[move] * TALL) / CHIBI_TALL
+    const natural = (speed[move] * WALKER_TALL) / CHIBI_TALL
     return THREE.MathUtils.clamp(pace / natural, LEAST, MOST)
   }
   figure.time += step * rate(figure.move)
@@ -84,7 +85,7 @@ export function moveWalker(walker: Walker, step: number, models: ChibiModels) {
   }
 
   walker.lift = THREE.MathUtils.damp(walker.lift, roadLift(x, z), STEP_UP, step)
-  figure.ground = bridgeHeight(x, z) + walker.lift
+  figure.ground = bridgeHeight(x, z) + walker.lift + seat
   figure.at.set(x, figure.ground + height, z)
   // The character's angles are from the north, and the models face south.
   figure.turn = facing + Math.PI

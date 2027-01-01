@@ -93,6 +93,8 @@ type CampusStageProps = {
   /** Changes whenever a shot is asked for, even the current one. */
   take: number
   still: boolean
+  /** Whether the flat map shows by itself, without the desk and the room around it. */
+  lite: boolean
   /** Whether someone is out exploring, with the camera behind them. */
   roaming: boolean
   rider: Rider
@@ -134,6 +136,7 @@ export default function CampusStage({
   dragMode,
   take,
   still,
+  lite,
   roaming,
   rider,
   markers,
@@ -218,7 +221,7 @@ export default function CampusStage({
         <Desk />
       </Surroundings>
       <Ground view={view} />
-      <Flattening view={view} flat={flat} still={still} onLaid={setLaid} />
+      <Flattening view={view} flat={flat} lite={lite} still={still} onLaid={setLaid} />
       <PaperMap view={view} theme={theme} flat={flat} named={photo !== null} polygons={polygons && !photo} revealed={revealed} />
       {/* Never drawn, so they answer presses on the flat map too. */}
       <BuildingPressAreas onPress={onPressBuilding} onHover={onHoverBuilding} />

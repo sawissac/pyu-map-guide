@@ -11,7 +11,7 @@ type SurroundingsProps = {
   children: ReactNode
 }
 
-/** The desk, the room and the country outside. None of it is drawn while the board fills the whole picture. */
+/** The desk, the room and the country outside. None of it is drawn while the board fills the whole picture, or the flat map shows by itself. */
 export function Surroundings({ view, revealed, children }: SurroundingsProps) {
   const gl = useThree((state) => state.gl)
   const group = useRef<Group>(null)
@@ -26,7 +26,7 @@ export function Surroundings({ view, revealed, children }: SurroundingsProps) {
   // Once the camera has moved.
   useFrame(({ camera }) => {
     if (!group.current) return
-    const visible = !revealed || !boardFills(camera)
+    const visible = !revealed || (view.blankness < 1 && !boardFills(camera))
     if (group.current.visible === visible) return
     group.current.visible = visible
     // What lies on the desk gets its shadows back at once.

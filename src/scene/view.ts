@@ -30,6 +30,8 @@ export type View = {
   lensBlur: number
   /** How far the model has turned into the flat map, from 0 to 1. Written by Flattening. */
   flatness: number
+  /** How far a plain sheet hides what is around the flat map, from 0 to 1. Written by Flattening. */
+  blankness: number
   /** Whether someone is dragging the map. Drawing gets lighter meanwhile, so it keeps up with the hand. */
   dragging: boolean
   /** Whether the camera moves over the map, by hand or by itself. Not while exploring or in photo mode. */
@@ -58,6 +60,7 @@ export function createView(): View {
     zoneStrength: 0,
     lensBlur: 1,
     flatness: 0,
+    blankness: 0,
     dragging: false,
     moving: false,
     idle: false,

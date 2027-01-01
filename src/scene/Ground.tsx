@@ -3,10 +3,9 @@ import { useEffect, useMemo } from 'react'
 import * as THREE from 'three'
 import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js'
 import { createClayMaterial } from '../lib/clayMaterial'
+import { RIM, RIM_PIECES } from '../lib/rim'
 import { SLAB_HEIGHT, mapOutline, toWorld } from '../lib/space'
 import { isBare, type View } from './view'
-
-const EDGE = 0.5
 
 function createSlab() {
   const outline = mapOutline().map((point) => {
@@ -14,14 +13,14 @@ function createSlab() {
     return new THREE.Vector2(x, -z)
   })
   const geometry = new THREE.ExtrudeGeometry(new THREE.Shape(outline.reverse()), {
-    depth: SLAB_HEIGHT - EDGE * 2,
-    bevelSize: EDGE,
-    bevelThickness: EDGE,
-    bevelOffset: -EDGE,
-    bevelSegments: 3,
+    depth: SLAB_HEIGHT - RIM * 2,
+    bevelSize: RIM,
+    bevelThickness: RIM,
+    bevelOffset: -RIM,
+    bevelSegments: RIM_PIECES,
     steps: 1,
   })
-  geometry.rotateX(-Math.PI / 2).translate(0, EDGE - SLAB_HEIGHT, 0)
+  geometry.rotateX(-Math.PI / 2).translate(0, RIM - SLAB_HEIGHT, 0)
   return toCreasedNormals(geometry, 0.7)
 }
 

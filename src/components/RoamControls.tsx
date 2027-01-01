@@ -1,6 +1,7 @@
-import { IconArrowBigUp, IconBolt } from '@tabler/icons-react'
+import { IconArmchair, IconArrowBigUp, IconBolt, IconFishHook } from '@tabler/icons-react'
 import { useEffect, useRef, type PointerEvent } from 'react'
 import { character, type Rider } from '../lib/character'
+import { usePerchState, type Doing } from '../lib/perch'
 import { PillGroup } from './PillGroup'
 import { RIDERS } from '../lib/riders'
 import './RoamControls.css'
@@ -39,6 +40,26 @@ export function RoamControls({ rider, onRider }: RoamControlsProps) {
     push(0, 0)
   }
 
+  const { canSit, canFish, doing } = usePerchState()
+  const chance = (what: Doing, label: string, Icon: typeof IconArmchair, key: string) => (
+    <button
+      type="button"
+      className={doing === what ? 'roam-controls__chance roam-controls__chance--selected' : 'roam-controls__chance'}
+      data-testid={`roam-controls-${what}-button`}
+      onClick={(event) => {
+        character.ask = what
+        // Space would press it again, and is there to jump.
+        event.currentTarget.blur()
+      }}
+    >
+      <Icon className="roam-controls__chance-icon" stroke={1.75} aria-hidden="true" />
+      {label}
+      <kbd className="roam-controls__key" aria-hidden="true">
+        {key}
+      </kbd>
+    </button>
+  )
+
   const boost = (on: boolean) => {
     character.boost.button = on
   }
@@ -57,6 +78,12 @@ export function RoamControls({ rider, onRider }: RoamControlsProps) {
       <div className="roam-controls__bar">
         <PillGroup label="Explore as" options={RIDERS} activeId={rider} onPick={onRider} testId="roam-controls-rider" />
       </div>
+      {(canSit || canFish) && (
+        <div className="roam-controls__chances" role="group" aria-label="Here you can">
+          {canSit && chance('sit', doing === 'sit' ? 'Stand up' : 'Sit', IconArmchair, 'E')}
+          {canFish && chance('fish', doing === 'fish' ? 'Stop fishing' : 'Fish', IconFishHook, 'F')}
+        </div>
+      )}
       <div className="roam-controls__hands">
         <div
           className="roam-controls__stick"

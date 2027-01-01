@@ -18,8 +18,9 @@ import type { View } from './view'
  * close to the ground at a greater height.
  */
 const GROWS_UP_TO = { wide: 40, phone: 120 }
-/** Seconds the grass takes to grow or to go, however fast the zoom goes past that height. */
-const GROW_SECONDS = 1.3
+/** Seconds the grass takes to grow, and to go, however fast the zoom goes past that height. It is there soon after a zoom in. */
+const GROW_SECONDS = 0.35
+const GO_SECONDS = 1.3
 /** Once the picture is this many times that high, a tuft is a pixel or two, so it goes this many times as fast. */
 const WELL_PAST = 1.2
 const HURRY = 5
@@ -30,8 +31,9 @@ const TUFTS_FROM = 0.3
 const ROOM = 5
 /** And beside the stage of a party, in world units. */
 const PARTY_ROOM = 0.1
-/** Most squares sown in one frame, so that none takes long. */
+/** Squares sown in one frame at least, and more for as long as this many milliseconds are not up, so that no frame takes long. */
 const SOWN_AT_ONCE = 4
+const SOWING_TIME = 8
 /** Height the camera looks at while the ball is on the ground, and once it is clear of the grass. */
 const ON_GROUND = 1
 const OFF_GROUND = 1.5
@@ -128,7 +130,8 @@ export function Grass({ view, culler, roaming, still }: GrassProps) {
     const goal = growing ? 1 : 0
     if (now.share !== goal) {
       // At once when the loading screen lifts, since the view behind it was another.
-      const step = still || now.all ? 1 : (Math.min(delta, 1 / 20) / GROW_SECONDS) * (culler.span > limit * WELL_PAST ? HURRY : 1)
+      const seconds = growing ? GROW_SECONDS : culler.span > limit * WELL_PAST ? GO_SECONDS / HURRY : GO_SECONDS
+      const step = still || now.all ? 1 : Math.min(delta, 1 / 20) / seconds
       now.share = goal > now.share ? Math.min(goal, now.share + step) : Math.max(goal, now.share - step)
       invalidate()
     }
@@ -172,10 +175,11 @@ export function Grass({ view, culler, roaming, still }: GrassProps) {
     near.sort((a, b) => a.away - b.away)
 
     let sown = 0
+    const began = performance.now()
     const ready = near.flatMap(({ col, row, key, away }) => {
       let square = field.squares.get(key)
       if (!square) {
-        if (sown === SOWN_AT_ONCE || !growing) return []
+        if (!growing || (sown >= SOWN_AT_ONCE && performance.now() - began > SOWING_TIME)) return []
         sown += 1
         square = sow(col, row, field.clear)
         field.squares.set(key, square)

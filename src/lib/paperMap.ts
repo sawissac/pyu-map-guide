@@ -54,6 +54,9 @@ const PALETTES = {
   },
 } satisfies Record<Theme, Record<string, string>>
 
+/** The colour of the land, which goes on around the map where it shows by itself. */
+export const landColor = (theme: Theme) => PALETTES[theme].land
+
 const STREETS = ROADS.filter((road) => road.kind !== 'path')
   // The highway lies over the roads that meet it.
   .sort((a, b) => Number(a.kind === 'highway') - Number(b.kind === 'highway'))

@@ -4,7 +4,7 @@ import * as THREE from 'three'
 import { cornersOnBoard } from '../lib/boardView'
 import { useCampusData } from '../lib/campusData'
 import { MapSquares, sameMap } from '../lib/mapSquares'
-import { createPaperMap, discard, SHEET_DENSITY, type Drawn, type Patch } from '../lib/paperMap'
+import { createPaperMap, discard, landColor, SHEET_DENSITY, type Drawn, type Patch } from '../lib/paperMap'
 import { MAP_H, MAP_W, MAP_X, MAP_Y, SCALE, toMap, WORLD_D, WORLD_W } from '../lib/space'
 import type { Theme } from '../lib/theme'
 import { isBare, type View } from './view'
@@ -20,6 +20,8 @@ const ORDER = 1
 const SQUARES_ORDER = 1.5
 /** Before everything, for when nothing under it is to be seen. */
 const FIRST = -1
+/** The plain sheet around it reaches farther than the camera sees. Under the map, and low enough not to come through it. */
+const BLANK = { side: 3000, low: -0.3, order: 0.9 }
 /** As good as nothing, yet drawn, so that everything it needs is loaded. */
 const FAINT = 0.002
 
@@ -76,6 +78,7 @@ export function PaperMap({ view, theme, flat, named, polygons, revealed }: Paper
   const [squares] = useState(() => new MapSquares(SQUARES_ORDER))
   const mesh = useRef<THREE.Mesh>(null)
   const material = useRef<THREE.MeshBasicMaterial>(null)
+  const blank = useRef<THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>>(null)
   const rest = useRef({ matrix: new THREE.Matrix4(), since: 0 })
   const current = sameMap(drawing, { theme, landmarks, named, polygons })
 
@@ -129,6 +132,11 @@ export function PaperMap({ view, theme, flat, named, polygons, revealed }: Paper
     material.current.depthTest = material.current.depthWrite = bare
     mesh.current.renderOrder = bare ? FIRST : ORDER
     mesh.current.position.y = bare ? 0 : LIFT
+    if (!blank.current) return
+    blank.current.visible = view.blankness > 0
+    blank.current.material.opacity = view.blankness
+    // Over the model while that still shows. After that the map is there first, and this only fills what is beside it.
+    blank.current.material.depthTest = bare
   }, -1)
 
   // Once the camera has moved.
@@ -164,6 +172,10 @@ export function PaperMap({ view, theme, flat, named, polygons, revealed }: Paper
   if (!drawing) return null
   return (
     <>
+      <mesh ref={blank} rotation-x={-Math.PI / 2} position-y={BLANK.low} renderOrder={BLANK.order} visible={false}>
+        <planeGeometry args={[BLANK.side, BLANK.side]} />
+        <meshBasicMaterial color={landColor(theme)} transparent depthTest={false} depthWrite={false} />
+      </mesh>
       <mesh ref={mesh} rotation-x={-Math.PI / 2} position-y={LIFT} renderOrder={ORDER}>
         <planeGeometry args={[WORLD_W, WORLD_D]} />
         <meshBasicMaterial ref={material} map={drawing.map} transparent opacity={FAINT} alphaTest={FAINT / 2} depthTest={false} depthWrite={false} />

@@ -1,3 +1,5 @@
+import type { Doing } from './perch'
+
 /** Keys that slide the map: how far each goes to the right, and away from the viewer. Letters go by their place on the keyboard. */
 const MOVE_KEYS: Record<string, [number, number]> = {
   ArrowUp: [0, 1],
@@ -49,6 +51,20 @@ export function pushOf(held: Set<string>): [number, number] {
   ahead = Math.sign(ahead)
   const length = Math.hypot(right, ahead) || 1
   return [right / length, ahead / length]
+}
+
+/** Keys for what the boy and the girl can do at a bench or at the water. Letters go by their place on the keyboard. */
+const DOING_KEYS: Record<string, Doing> = { KeyE: 'sit', KeyF: 'fish' }
+
+/** Calls back when one of them is pressed. Returns a function that stops listening. */
+export function watchDoingKeys(onPress: (doing: Doing) => void) {
+  const press = (event: KeyboardEvent) => {
+    if (event.ctrlKey || event.metaKey || event.altKey || event.repeat || !(event.code in DOING_KEYS)) return
+    if (event.target instanceof Element && event.target.closest(`${TYPING}, dialog`)) return
+    onPress(DOING_KEYS[event.code])
+  }
+  window.addEventListener('keydown', press)
+  return () => window.removeEventListener('keydown', press)
 }
 
 /** Keys for the character: Shift to go faster, Space to jump or fly up. Returns a function that stops listening. */

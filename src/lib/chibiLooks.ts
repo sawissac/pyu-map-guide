@@ -4,7 +4,7 @@
  */
 
 export type ChibiWho = 'boy' | 'girl'
-export type ChibiMove = 'Idle' | 'Walk' | 'Run' | 'Sit' | 'Lie' | 'Tummy' | 'Dance' | 'Cheer'
+export type ChibiMove = 'Idle' | 'Walk' | 'Run' | 'Sit' | 'Fish' | 'Lie' | 'Tummy' | 'Dance' | 'Cheer'
 
 /** What one looks like. The numbers pick from the lists in the model, and `colors` from `CHIBI_LOOKS` sets of colours. */
 export type ChibiLook = {

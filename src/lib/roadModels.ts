@@ -7,12 +7,14 @@ import { bridgeHeight } from './bridges'
 import { sampleGround } from './groundField'
 import { halfAt, Junctions, type Track } from './junctions'
 import { onPlot } from './outlines'
-import { mapOutline, pointInPolygon, toWorld } from './space'
+import { cutAlongRim, insideRim, overRim } from './rim'
+import { toWorld } from './space'
 
 /*
  * The roads of the 3D model: a tarred top just above the ground, kerbs along both sides, and painted lines. Footpaths
  * are paved. The kerbs follow the outline that all the roads have together, so they run on round every corner. The flat
- * 2D map draws its own roads and has none of this. All of it is one mesh.
+ * 2D map draws its own roads and has none of this. Where they run off the map, they are cut along its rim and bend down
+ * over it. All of it is one mesh.
  */
 
 /** How long a stretch may be before it is split, so that it can follow a bridge and stop short of a junction. */
@@ -34,13 +36,34 @@ const KERB = paint('#d9d4c6')
 const WHITE = paint('#f1eee2')
 const YELLOW = paint('#e6b84a')
 
-const ALL: Road[] = [...ROADS, ...LANES_3D]
-const EDGE = mapOutline()
+const onSlab = (at: MapPoint) => insideRim(...toWorld(at)) > 0
+
+const gap = (a: MapPoint, b: MapPoint) => Math.hypot(a[0] - b[0], a[1] - b[1])
+
+/** How near the rim a road has to end to lead off the map, in world units. */
+const LEAVES = 1
+
+/** The same road, carried on past the rim where it leads off the map, so that it reaches it over its full width. */
+function pastRim(road: Road): Road {
+  const points = [...road.points]
+  for (const turn of [0, 1]) {
+    if (turn) points.reverse()
+    const end = points[points.length - 1]
+    const before = points.findLast((p) => gap(p, end) > 1)
+    if (before && insideRim(...toWorld(end)) < LEAVES && insideRim(...toWorld(before)) > insideRim(...toWorld(end))) {
+      const far = (road.width * 2) / gap(before, end)
+      points.push([end[0] + (end[0] - before[0]) * far, end[1] + (end[1] - before[1]) * far])
+    }
+    if (turn) points.reverse()
+  }
+  return { ...road, points }
+}
+
+const ALL: Road[] = [...ROADS, ...LANES_3D].map(pastRim)
 /** The paving under the porch of the arena lies over the road. */
 const [PAVING_FROM, PAVING_TO] = ARENA_OUTLINE.forecourt.map((p) => onPlot(ARENA, p))
 const underPaving = ([x, y]: MapPoint) => x > PAVING_FROM[0] && x < PAVING_TO[0] && y > PAVING_FROM[1] && y < PAVING_TO[1]
 
-const gap = (a: MapPoint, b: MapPoint) => Math.hypot(a[0] - b[0], a[1] - b[1])
 
 /** A line with a unit vector at each point that leads across it, mitred at the bends. */
 function withSides(line: MapPoint[]) {
@@ -102,7 +125,7 @@ function buildKerbs(surface: Surface, edges: MapPoint[][], tracks: Track[]) {
       const [a, b] = [beside(i - 1, KERB_WIDE), beside(i, KERB_WIDE)]
       const middle: MapPoint = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]
       // Bridges have parapets of their own.
-      if (!pointInPolygon(...middle, EDGE) || sampleGround(...middle).building < 0 || bridgeHeight(...toWorld(line[i].at)) > 0 || bridgeHeight(...toWorld(line[i - 1].at)) > 0) continue
+      if (sampleGround(...middle).building < 0 || bridgeHeight(...toWorld(line[i].at)) > 0 || bridgeHeight(...toWorld(line[i - 1].at)) > 0) continue
       if (underPaving(middle) || open.some(({ at, half }) => gap(at, middle) < half + KERB_WIDE)) continue
       surface.kerb([beside(i - 1, -KERB_IN), beside(i, -KERB_IN)], [a, b], LIFT.main)
     }
@@ -114,18 +137,15 @@ class Surface {
   private readonly normal: number[] = []
   private readonly color: number[] = []
 
-  private point(at: MapPoint, lift: number): THREE.Vector3 {
-    const [x, z] = toWorld(at)
-    return new THREE.Vector3(x, lift + bridgeHeight(x, z), z)
-  }
-
-  private face(corners: THREE.Vector3[], out: THREE.Vector3, color: THREE.Color) {
+  /** A face that looks `out`, or up as the slab does below each corner. */
+  private face(corners: THREE.Vector3[], out: THREE.Vector3, color: THREE.Color, ups?: THREE.Vector3[]) {
     const facing = corners[1].clone().sub(corners[0]).cross(corners[2].clone().sub(corners[0]))
-    const ordered = facing.dot(out) < 0 ? [...corners].reverse() : corners
-    for (let i = 1; i < ordered.length - 1; i++) {
-      for (const p of [ordered[0], ordered[i], ordered[i + 1]]) {
+    const order = corners.map((_, i) => (facing.dot(out) < 0 ? corners.length - 1 - i : i))
+    for (let i = 1; i < order.length - 1; i++) {
+      for (const corner of [order[0], order[i], order[i + 1]]) {
+        const [p, up] = [corners[corner], ups?.[corner] ?? out]
         this.position.push(p.x, p.y, p.z)
-        this.normal.push(out.x, out.y, out.z)
+        this.normal.push(up.x, up.y, up.z)
         this.color.push(color.r, color.g, color.b)
       }
     }
@@ -133,16 +153,21 @@ class Surface {
 
   /** A flat piece of road, given in reference pixels. */
   top(corners: MapPoint[], lift: number, color: THREE.Color) {
-    this.face(corners.map((p) => this.point(p, lift)), new THREE.Vector3(0, 1, 0), color)
+    this.lay(corners, (x, z) => lift + bridgeHeight(x, z), color)
   }
 
   /** The same on the ground, going under any bridge. */
   low(corners: MapPoint[], lift: number, color: THREE.Color) {
-    const flat = corners.map((p) => {
-      const [x, z] = toWorld(p)
-      return new THREE.Vector3(x, lift, z)
-    })
-    this.face(flat, new THREE.Vector3(0, 1, 0), color)
+    this.lay(corners, () => lift, color)
+  }
+
+  private lay(corners: MapPoint[], lift: (x: number, z: number) => number, color: THREE.Color) {
+    for (const piece of cutAlongRim(corners.map(toWorld))) {
+      const laid = piece.map((spot) => overRim(spot, lift(...spot)))
+      const ups = laid.map(({ up }) => new THREE.Vector3(...up))
+      const out = ups.reduce((sum, up) => sum.add(up), new THREE.Vector3()).normalize()
+      this.face(laid.map(({ at }) => new THREE.Vector3(...at)), out, color, ups)
+    }
   }
 
   /** A round end, so that roads that meet leave no notch. */
@@ -157,13 +182,15 @@ class Surface {
 
   /** A low stone along one side: its top and both faces. */
   kerb(inner: [MapPoint, MapPoint], outer: [MapPoint, MapPoint], lift: number) {
-    const [a, b] = inner.map((p) => this.point(p, lift + KERB_HIGH))
-    const [c, d] = outer.map((p) => this.point(p, lift + KERB_HIGH))
-    this.face([a, b, d, c], new THREE.Vector3(0, 1, 0), KERB)
-    const out = c.clone().sub(a).setY(0).normalize()
-    const down = (p: THREE.Vector3) => p.clone().setY(p.y - KERB_HIGH - lift)
-    this.face([c, d, down(d), down(c)], out, KERB)
-    this.face([a, b, down(b), down(a)], out.clone().negate(), KERB)
+    this.top([inner[0], inner[1], outer[1], outer[0]], lift + KERB_HIGH, KERB)
+    const [[ax, az], [cx, cz]] = [toWorld(inner[0]), toWorld(outer[0])]
+    const out = new THREE.Vector3(cx - ax, 0, cz - az).normalize()
+    for (const [side, way] of [[outer, out], [inner, out.clone().negate()]] as const) {
+      for (const [a, b] of cutAlongRim(side.map(toWorld))) {
+        const [high, low] = [lift + KERB_HIGH, 0].map((up) => [a, b].map((spot) => new THREE.Vector3(...overRim(spot, up + bridgeHeight(...spot)).at)))
+        this.face([high[0], high[1], low[1], low[0]], way, KERB)
+      }
+    }
   }
 
   geometry() {
@@ -189,7 +216,6 @@ function build(surface: Surface, track: Track, junctions: Junctions) {
   for (let i = 1; i < line.length; i++) {
     const [a, b] = [line[i - 1].at, line[i].at]
     const middle: MapPoint = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]
-    if (!pointInPolygon(...middle, EDGE)) continue
     // A footpath over water is a plank bridge, which is its own surface.
     if (road.kind === 'path' && (bridgeHeight(...toWorld(middle)) > 0 || sampleGround(...middle).water < 0)) continue
     const [h0, h1] = [halfAt(track, (i - 1) * piece), halfAt(track, i * piece)]
@@ -206,7 +232,7 @@ function build(surface: Surface, track: Track, junctions: Junctions) {
   }
 
   for (const { at, half, on } of ends) {
-    if (!pointInPolygon(...at, EDGE) || (road.kind === 'path' && sampleGround(...at).water < 0)) continue
+    if (!onSlab(at) || (road.kind === 'path' && sampleGround(...at).water < 0)) continue
     // A round end not as wide as the road it stops on, so that it does not bulge out of the far side.
     const radius = on ? Math.min(half, on.track.road.width / 2) - 1 : half
     // Just under the strips, so that the two do not flicker where they overlap.
@@ -220,7 +246,7 @@ export function createRoads() {
   const paths = new Junctions(ALL.filter(({ kind }) => kind === 'path'))
   for (const track of [...paths.tracks, ...junctions.tracks]) build(surface, track, junctions)
   const { edges, corners } = junctions.trace()
-  for (const corner of corners) if (pointInPolygon(...corner[0], EDGE)) surface.low(corner, LIFT.main - 0.001, TOP.main)
+  for (const corner of corners) surface.low(corner, LIFT.main - 0.001, TOP.main)
   buildKerbs(surface, edges, junctions.tracks)
   return surface.geometry()
 }
