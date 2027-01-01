@@ -6,8 +6,9 @@ export default defineConfig({
   plugins: [react()],
   build: {
     rolldownOptions: {
-      // Two pages, so that students do not download the dashboard. Cloudflare serves dashboard.html at /dashboard.
-      input: ['index.html', 'dashboard.html'],
+      // Three pages, so that students do not download the dashboard, nor visitors of /welcome the map.
+      // Cloudflare serves dashboard.html at /dashboard and welcome.html at /welcome.
+      input: ['index.html', 'dashboard.html', 'welcome.html'],
     },
   },
 })

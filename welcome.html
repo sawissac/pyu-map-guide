@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>Find your way around Payap: the 3D campus map</title>
+    <meta name="description" content="The whole Payap University campus in 3D. Search a building or a room, follow the blue line to it, and explore before your first day. Free, in your browser." />
+    <meta name="theme-color" content="#d3e4ee" />
+    <meta name="color-scheme" content="light" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="canonical" href="%VITE_SITE_URL%/welcome" />
+
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="%VITE_SITE_URL%/welcome" />
+    <meta property="og:site_name" content="PAYAP University" />
+    <meta property="og:locale" content="en_US" />
+    <meta property="og:title" content="Find your way around Payap" />
+    <meta property="og:description" content="The whole campus in 3D. Search a building, follow the blue line, walk in." />
+    <!-- Raise the number after ?v= when the picture changes, or apps keep showing the old one. -->
+    <meta property="og:image" content="%VITE_SITE_URL%/welcome.jpg?v=1" />
+    <meta property="og:image:type" content="image/jpeg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="A boy and a girl lean over a miniature model of the Payap campus. A blue route leads from a map pin off the edge of the desk." />
+    <meta name="twitter:card" content="summary_large_image" />
+
+    <link rel="stylesheet" href="/src/welcome/welcome.css" />
+  </head>
+  <body class="page">
+    <div class="welcome">
+      <header class="masthead">
+        <a class="masthead__name" href="/welcome">
+          <img class="masthead__mark" src="/favicon.svg" alt="" width="32" height="32" />
+          PAYAP University
+        </a>
+        <a class="masthead__link" href="/">Open the map</a>
+      </header>
+
+      <main class="welcome__main">
+        <section class="hero">
+          <picture class="hero__frame">
+            <source media="(max-width: 860px)" srcset="/src/welcome/media/hero-tall.webp" width="1136" height="1408" />
+            <img
+              class="hero__picture"
+              src="/src/welcome/media/hero.webp"
+              alt="A boy and a girl lean over a miniature model of the campus on a wooden desk. A blue route runs from a map pin across the model and off the edge of the desk."
+              width="1680"
+              height="944"
+              fetchpriority="high"
+            />
+          </picture>
+          <h1 class="hero__title">Find your way around&nbsp;Payap</h1>
+          <div class="hero__words">
+            <p class="hero__lead">The whole campus in 3D, small enough for a desk. Free, in your browser, no sign-in.</p>
+            <a class="action" href="/">Open the map</a>
+          </div>
+        </section>
+
+        <!-- The line and who walks it are drawn by welcome.ts, through every [data-pin]. -->
+        <div class="journey" data-journey>
+          <svg class="journey__map" aria-hidden="true" focusable="false">
+            <!-- The colours along the way: those of the line in the first picture, then those in the last. -->
+            <defs>
+              <linearGradient id="route-core" data-shade gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stop-color="#0a7bfe" />
+                <stop offset="0.8" stop-color="#0a7bfe" />
+                <stop offset="1" stop-color="#0062fd" />
+              </linearGradient>
+              <linearGradient id="route-rim" data-shade gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stop-color="#b7dffd" />
+                <stop offset="0.8" stop-color="#b7dffd" />
+                <stop offset="1" stop-color="#3a91fe" />
+              </linearGradient>
+              <linearGradient id="route-glow" data-shade gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0.86" stop-color="#0062fd" stop-opacity="0" />
+                <stop offset="0.97" stop-color="#0062fd" stop-opacity="0.13" />
+              </linearGradient>
+            </defs>
+            <path class="journey__ahead" data-line />
+            <g class="journey__walked" data-walked>
+              <path class="journey__glow journey__glow--far" data-stroke stroke="url(#route-glow)" />
+              <path class="journey__glow" data-stroke stroke="url(#route-glow)" />
+              <path class="journey__glow journey__glow--near" data-stroke stroke="url(#route-glow)" />
+              <path class="journey__rim" data-stroke stroke="url(#route-rim)" />
+              <path class="journey__core" data-stroke stroke="url(#route-core)" />
+            </g>
+          </svg>
+          <img class="journey__walker" data-walker src="/src/chibi/girl/walk.webp" alt="" width="610" height="990" />
+
+          <div class="journey__start">
+            <p class="journey__sign" data-sign>
+              <strong class="journey__from">Main Gate to the PC building</strong>
+              A real route from the map: 325 m, 4 minutes on foot. Scroll to walk it.
+            </p>
+          </div>
+
+          <section class="stop">
+            <span class="stop__pin" data-pin>C4</span>
+            <div class="stop__words">
+              <p class="stop__distance">5 m from the gate</p>
+              <h2 class="stop__title">Type the code, get the room</h2>
+              <p class="stop__text">Search for a building, a room or a course. The map flies there and lists the rooms on every floor.</p>
+            </div>
+            <div class="stop__media">
+              <div class="clip">
+                <video class="clip__film clip__film--panel" data-clip muted loop playsinline preload="none" width="1280" height="720" poster="/src/welcome/media/search.webp" src="/src/welcome/media/search.mp4" aria-label="Typing PC into the search. The map flies to the building and lists its rooms."></video>
+              </div>
+            </div>
+          </section>
+
+          <section class="stop stop--mirrored">
+            <span class="stop__pin" data-pin>C2</span>
+            <div class="stop__words">
+              <p class="stop__distance">145 m</p>
+              <h2 class="stop__title">Follow the blue line</h2>
+              <p class="stop__text">Say where you are and where you need to be. You get every turn, the distance and the minutes on foot, on the 3D model or on a flat map.</p>
+            </div>
+            <div class="stop__media">
+              <div class="clip">
+                <video class="clip__film clip__film--panel" data-clip muted loop playsinline preload="none" width="1280" height="720" poster="/src/welcome/media/route.webp" src="/src/welcome/media/route.mp4" aria-label="Choosing a destination. A blue route appears with its turns, first in 3D and then on the flat map."></video>
+              </div>
+            </div>
+          </section>
+
+          <section class="stop">
+            <span class="stop__pin" data-pin>A15</span>
+            <div class="stop__words">
+              <p class="stop__distance">230 m</p>
+              <h2 class="stop__title">Take the long way, just for fun</h2>
+              <p class="stop__text">Explore as a girl, a boy, a football or a macaw. Cut across the lawns, circle the lake, and see whose party is on the street.</p>
+            </div>
+            <div class="stop__media">
+              <div class="clip">
+                <video class="clip__film" data-clip muted loop playsinline preload="none" width="1280" height="720" poster="/src/welcome/media/walk.webp" src="/src/welcome/media/walk.mp4" aria-label="A boy walks a path across the campus lawn."></video>
+              </div>
+              <img class="stop__still" src="/src/welcome/media/festival.webp" alt="A street party on campus, with stalls, lanterns and a crowd of students." width="1280" height="720" loading="lazy" />
+              <img class="stop__still" src="/src/welcome/media/pond.webp" alt="A girl stands by the lake under a tree." width="1280" height="720" loading="lazy" />
+            </div>
+          </section>
+
+          <section class="stop stop--mirrored">
+            <span class="stop__pin" data-pin>A12</span>
+            <div class="stop__words">
+              <p class="stop__distance">300 m</p>
+              <h2 class="stop__title">Bring the whole squad</h2>
+              <p class="stop__text">Photo mode has room for up to 150 chibis. Pose them, try nine filters by day or night, add stickers and save the picture.</p>
+            </div>
+            <div class="stop__media">
+              <div class="clip">
+                <video class="clip__film" data-clip muted loop playsinline preload="none" width="1280" height="720" poster="/src/welcome/media/look.webp" src="/src/welcome/media/look.mp4" aria-label="A group of chibi students in photo mode while the filters change from vivid to night."></video>
+              </div>
+            </div>
+          </section>
+
+          <div class="journey__dusk"></div>
+        </div>
+
+        <section class="arrival">
+          <div class="arrival__scene">
+            <img class="arrival__picture" src="/src/welcome/media/arrive.webp" alt="Night on campus. The blue route ends at a big map pin, and the boy and the girl jump for joy beside it." width="1680" height="944" loading="lazy" />
+            <h2 class="arrival__title"><span class="arrival__half">You’re</span> <span class="arrival__half arrival__half--after">here.</span></h2>
+          </div>
+          <div class="arrival__words">
+            <p class="arrival__lead">325 m, and you never left your chair. Now try it with your own classroom.</p>
+            <a class="action action--night" href="/">Open the map</a>
+          </div>
+        </section>
+      </main>
+
+      <footer class="colophon">
+        <p class="colophon__line">Map data © <a class="colophon__link" href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>. Character art made with AI.</p>
+      </footer>
+    </div>
+    <script type="module" src="/src/welcome/welcome.ts"></script>
+  </body>
+</html>

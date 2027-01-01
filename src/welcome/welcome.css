@@ -1,0 +1,601 @@
+/* The page at /welcome. Plain HTML: no React, no three.js. Type and motion tokens are those of the map. */
+@import '@fontsource-variable/anuphan';
+@import '@fontsource/zen-maru-gothic/latin-500.css';
+@import '@fontsource/zen-maru-gothic/latin-700.css';
+@import '@fontsource/zen-maru-gothic/latin-900.css';
+@import '../index.css';
+@import 'lenis/dist/lenis.css';
+
+.welcome {
+  /* The wall and the night sky in the two pictures, so that the page goes on where they end. */
+  --wall: #d3e4ee;
+  --night: #040a18;
+  /* As wide as the line is where it leaves the picture of the desk, and where it enters the one of the night. */
+  --line: 1.5vw;
+  --line-end: 1.6vw;
+  --edge: clamp(20px, 5vw, 88px);
+
+  position: relative;
+  overflow-x: clip;
+  background: var(--wall);
+  color: var(--ink);
+  font-family: var(--writing);
+  font-size: 1.125rem;
+  font-weight: 500;
+  line-height: 1.6;
+}
+
+.welcome__main {
+  display: block;
+}
+
+/* The top of the page */
+
+.masthead {
+  position: absolute;
+  z-index: 2;
+  inset: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  box-sizing: border-box;
+  height: 76px;
+  padding: 0 var(--edge);
+}
+
+.masthead__name {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  color: var(--accent);
+  font-family: var(--lettering);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.masthead__mark {
+  width: 28px;
+  height: 28px;
+}
+
+.masthead__link {
+  padding: 10px 0;
+  color: var(--ink);
+  font-weight: 700;
+  text-decoration: underline;
+  text-decoration-color: transparent;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 6px;
+  transition: text-decoration-color var(--quick);
+}
+
+.masthead__link:hover {
+  text-decoration-color: currentcolor;
+}
+
+.masthead__name:focus-visible,
+.masthead__link:focus-visible {
+  border-radius: 8px;
+  outline: 3px solid var(--route);
+  outline-offset: 4px;
+}
+
+/* The one button */
+
+.action {
+  display: inline-block;
+  padding: 0.85em 1.7em;
+  border-radius: 999px;
+  background: var(--accent);
+  box-shadow: 0 2px 6px var(--shade), 0 14px 32px rgb(9 122 186 / 0.28);
+  color: var(--on-accent);
+  font-family: var(--lettering);
+  font-size: 1.1875rem;
+  font-weight: 700;
+  line-height: 1.2;
+  text-decoration: none;
+  transition: transform var(--steady) var(--spring), background-color var(--quick);
+}
+
+.action:hover {
+  background: #086aa2;
+  transform: translateY(-2px);
+}
+
+.action:active {
+  transform: scale(0.97);
+}
+
+.action:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 4px;
+}
+
+.action--night {
+  background: #fafdff;
+  box-shadow: 0 0 60px rgb(79 180 234 / 0.35);
+  color: #075f92;
+}
+
+.action--night:hover {
+  background: #ffffff;
+}
+
+.action--night:focus-visible {
+  outline-color: #4fb4ea;
+}
+
+/* The desk. The words lie on the wall above the heads and between them. */
+
+.hero {
+  position: relative;
+  padding-top: max(0px, calc(88px - 3.2vw));
+}
+
+.hero__frame {
+  display: block;
+}
+
+.hero__picture {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.hero__title {
+  position: absolute;
+  top: 84px;
+  right: 0;
+  left: 0;
+  margin: 0;
+  font-family: var(--lettering);
+  font-size: 5.3vw;
+  font-weight: 900;
+  letter-spacing: -0.025em;
+  line-height: 1.1;
+  text-align: center;
+}
+
+.hero__words {
+  position: absolute;
+  top: calc(84px + 7.2vw);
+  left: 34.5%;
+  display: flex;
+  flex-direction: column;
+  gap: clamp(14px, 1.7vw, 30px);
+  align-items: center;
+  width: 31%;
+  text-align: center;
+}
+
+.hero__lead {
+  margin: 0;
+  font-size: clamp(1rem, 1.45vw, 1.625rem);
+  line-height: 1.5;
+  text-wrap: balance;
+}
+
+/* The way from the gate to the building */
+
+.journey {
+  position: relative;
+}
+
+.journey__map {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.journey__ahead {
+  fill: none;
+  stroke: #fafdff;
+  stroke-dasharray: 0.1 calc(var(--line) * 1.5);
+  /* The first dot is clear of the picture above. */
+  stroke-dashoffset: calc(var(--line) * -1);
+  stroke-linecap: round;
+  stroke-width: calc(var(--line) * 0.5);
+}
+
+/* A lit rim, a flat core and, at night, a glow, as the line is painted in the pictures. --walked goes from 0 to 1. */
+.journey__walked {
+  --breadth: calc(var(--line) + (var(--line-end) - var(--line)) * var(--walked, 0));
+
+  fill: none;
+}
+
+.journey__rim {
+  stroke-width: var(--breadth);
+}
+
+/* By day the light comes from the left, and only that side is lit. At night both are. */
+.journey__core {
+  stroke-width: calc(var(--breadth) * (0.88 - 0.1 * var(--walked, 0)));
+  transform: translateX(calc(var(--breadth) * 0.06 * (1 - var(--walked, 0))));
+}
+
+.journey__glow {
+  stroke-width: calc(var(--breadth) * 1.24);
+}
+
+.journey__glow--near {
+  stroke-width: calc(var(--breadth) * 1.1);
+}
+
+.journey__glow--far {
+  stroke-width: calc(var(--breadth) * 1.45);
+}
+
+.journey__walker {
+  position: absolute;
+  z-index: 2;
+  top: 0;
+  left: 0;
+  width: clamp(44px, 5vw, 84px);
+  height: auto;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--quick);
+}
+
+.journey__walker--out {
+  opacity: 1;
+}
+
+.journey__start {
+  position: relative;
+  padding: clamp(40px, 6vw, 96px) var(--edge) 0;
+}
+
+.journey__sign {
+  box-sizing: border-box;
+  width: 50%;
+  margin: 0;
+  padding-right: clamp(32px, 5vw, 88px);
+  color: var(--ink-soft);
+  text-align: right;
+  text-wrap: balance;
+}
+
+.journey__from {
+  display: block;
+  color: var(--ink);
+  font-family: var(--lettering);
+  font-size: 1.375rem;
+  font-weight: 700;
+}
+
+/* Day turns to night on the last stretch. */
+.journey__dusk {
+  height: clamp(420px, 70vh, 800px);
+  background: linear-gradient(var(--wall), #9dbfd6 18%, #5a88ab 40%, #28506f 62%, #0f263d 82%, var(--night));
+}
+
+/* A stop on the way. The line runs down the gap between the words and the film. */
+
+.stop {
+  position: relative;
+  display: grid;
+  grid-template-areas: 'words gap media';
+  grid-template-columns: minmax(0, 4fr) clamp(96px, 11vw, 190px) minmax(0, 7fr);
+  align-items: center;
+  padding: clamp(110px, 13vw, 220px) var(--edge) clamp(40px, 5vw, 80px);
+}
+
+.stop--mirrored {
+  grid-template-areas: 'media gap words';
+  grid-template-columns: minmax(0, 7fr) clamp(96px, 11vw, 190px) minmax(0, 4fr);
+}
+
+.stop__pin {
+  /* In front of who walks by, so that it can always be read. */
+  position: relative;
+  z-index: 3;
+  grid-area: gap;
+  align-self: center;
+  justify-self: center;
+  min-width: 1.6em;
+  padding: 0.3em 0.75em;
+  border: 4px solid #fafdff;
+  border-radius: 999px;
+  background: #c5d9e5;
+  box-shadow: var(--float);
+  color: var(--ink-soft);
+  font-family: var(--lettering);
+  font-size: clamp(1rem, 1.5vw, 1.5rem);
+  font-weight: 700;
+  line-height: 1.2;
+  text-align: center;
+  transition: background-color var(--quick), color var(--quick), transform var(--steady) var(--spring);
+}
+
+.stop__pin--reached {
+  background: #0b6ef0;
+  color: #ffffff;
+  transform: scale(1.12);
+}
+
+.stop__words {
+  grid-area: words;
+}
+
+.stop__distance {
+  margin: 0 0 0.5em;
+  color: #075f92;
+  font-weight: 700;
+}
+
+.stop__title {
+  margin: 0 0 0.45em;
+  font-family: var(--lettering);
+  font-size: clamp(2rem, 3.5vw, 4rem);
+  font-weight: 900;
+  letter-spacing: -0.02em;
+  line-height: 1.12;
+  text-wrap: balance;
+}
+
+.stop__text {
+  max-width: 32em;
+  margin: 0;
+  color: #2f4f62;
+  font-size: clamp(1.0625rem, 1.3vw, 1.375rem);
+  text-wrap: pretty;
+}
+
+.stop__media {
+  display: grid;
+  grid-area: media;
+  grid-template-columns: 1fr 1fr;
+  gap: clamp(10px, 1.2vw, 20px);
+}
+
+.stop__still {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  height: auto;
+  border: clamp(4px, 0.5vw, 8px) solid #fafdff;
+  border-radius: clamp(16px, 1.6vw, 26px);
+  box-shadow: var(--float);
+}
+
+/* A film of the map */
+
+.clip {
+  position: relative;
+  grid-column: 1 / -1;
+  overflow: hidden;
+  border: clamp(4px, 0.5vw, 8px) solid #fafdff;
+  border-radius: clamp(20px, 2vw, 34px);
+  background: #fafdff;
+  box-shadow: var(--raise);
+}
+
+.clip__film {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: clamp(14px, 1.5vw, 26px);
+}
+
+.clip__toggle {
+  position: absolute;
+  bottom: 12px;
+  /* Between the buttons and the panel of the map in the film. */
+  left: calc(50% - 22px);
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgb(4 10 24 / 0.62);
+  color: #ffffff;
+  cursor: pointer;
+}
+
+.clip__toggle:focus-visible {
+  outline: 3px solid #ffffff;
+  outline-offset: -6px;
+}
+
+.clip__icon {
+  width: 20px;
+  height: 20px;
+  fill: currentcolor;
+}
+
+/* The end of the line */
+
+.arrival {
+  background: var(--night);
+  color: #edf3f7;
+}
+
+.arrival__scene {
+  position: relative;
+  /* Over the end of the line, or a hair of the night shows between them. */
+  margin-top: -1px;
+}
+
+.arrival__picture {
+  display: block;
+  width: 100%;
+  height: auto;
+  mask-image: linear-gradient(#000 82%, transparent);
+}
+
+.arrival__title {
+  position: absolute;
+  top: 6%;
+  right: 0;
+  left: 0;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 7vw;
+  margin: 0;
+  font-family: var(--lettering);
+  font-size: 9vw;
+  font-weight: 900;
+  letter-spacing: -0.03em;
+  line-height: 1.1;
+}
+
+.arrival__half {
+  text-align: right;
+}
+
+.arrival__half--after {
+  text-align: left;
+}
+
+.arrival__words {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+  align-items: center;
+  padding: 24px var(--edge) clamp(72px, 9vw, 140px);
+  text-align: center;
+}
+
+.arrival__lead {
+  max-width: 26em;
+  margin: 0;
+  font-size: clamp(1.1875rem, 1.7vw, 1.75rem);
+  line-height: 1.45;
+  text-wrap: balance;
+}
+
+/* The small print */
+
+.colophon {
+  padding: 0 var(--edge) 36px;
+  background: var(--night);
+  color: #a3b1bc;
+  font-size: 0.9375rem;
+  text-align: center;
+}
+
+.colophon__line {
+  margin: 0;
+}
+
+.colophon__link {
+  color: inherit;
+  text-underline-offset: 3px;
+}
+
+.colophon__link:hover,
+.colophon__link:focus-visible {
+  color: #ffffff;
+}
+
+/* Phones and upright tablets: the tall picture, and the line down the left side. */
+@media (max-width: 860px) {
+  .welcome {
+    --wall: #cde1ef;
+    --line: 2.25vw;
+    --line-end: 2.85vw;
+    --lane: clamp(60px, 12vw, 92px);
+
+    font-size: 1.0625rem;
+  }
+
+  .masthead {
+    height: 64px;
+  }
+
+  .hero {
+    display: flex;
+    flex-direction: column;
+    padding-top: 76px;
+  }
+
+  .hero__title {
+    position: static;
+    padding: 0 var(--edge);
+    font-size: clamp(2.5rem, 11.5vw, 5.5rem);
+    text-wrap: balance;
+  }
+
+  .hero__words {
+    position: relative;
+    z-index: 1;
+    gap: 20px;
+    box-sizing: border-box;
+    width: 100%;
+    margin-top: 16px;
+    padding: 0 var(--edge);
+    inset: auto;
+  }
+
+  .hero__lead {
+    max-width: 24em;
+    font-size: clamp(1.0625rem, 2.6vw, 1.375rem);
+  }
+
+  /* The bare wall at the top of the picture lies behind the words. */
+  .hero__frame {
+    order: 1;
+    margin-top: -18vw;
+  }
+
+  .journey__start {
+    padding: 48px var(--edge) 0 calc(var(--edge) + var(--lane));
+  }
+
+  .journey__sign {
+    width: 100%;
+    padding: 56px 0 0;
+    text-align: left;
+  }
+
+  .stop,
+  .stop--mirrored {
+    grid-template-areas:
+      'gap words'
+      '. media';
+    grid-template-columns: var(--lane) minmax(0, 1fr);
+    gap: 24px 0;
+    align-items: start;
+    padding: 88px var(--edge) 0;
+  }
+
+  .stop__pin {
+    align-self: start;
+    justify-self: start;
+    /* All of one width, so that the line through them is straight. */
+    box-sizing: border-box;
+    width: 3em;
+    padding: 0.25em 0;
+    border-width: 3px;
+    font-size: 0.9375rem;
+  }
+
+  /* The panel is on the right of the film, and is what there is to read. */
+  .clip__film--panel {
+    aspect-ratio: 1;
+    object-fit: cover;
+    object-position: right;
+  }
+
+  .clip__toggle {
+    left: 12px;
+  }
+
+  .arrival__picture {
+    aspect-ratio: 1;
+    object-fit: cover;
+  }
+
+  .arrival__title {
+    top: 8%;
+    gap: 12vw;
+    font-size: 13vw;
+  }
+}
