@@ -2,6 +2,7 @@ import type { LandmarkUse } from '../../data/campus'
 import type { PartyThemeId, RoadSpot } from '../../data/parties'
 import type { MapPoint } from '../../data/types'
 import { joined, type Building, type Campus, type Rows } from './campus'
+import type { Drawing } from './drawing'
 import type { RoomRow } from './roomsCsv'
 import { database } from './supabase'
 
@@ -22,6 +23,8 @@ function said({ code, message }: Problem): string {
   if (code === NO_TABLE && message.includes('parties')) return 'The database does not know of parties yet. Run supabase/parties.sql in the Supabase SQL editor.'
   if (message.includes('parties_building_id_key')) return 'There is a party at this building already. Reload the page to see it.'
   if (code === NO_TABLE && message.includes('announcements')) return 'The database does not know of announcements yet. Run supabase/announcements.sql in the Supabase SQL editor.'
+  if ((code === NO_TABLE && message.includes('map_questions')) || (code === 'PGRST202' && message.includes('order_map_questions'))) return 'The database does not know of questions yet. Run supabase/questions.sql in the Supabase SQL editor.'
+  if (message.includes('map_questions_') && message.includes('_fkey')) return 'This place is gone. Reload the page and choose another one.'
   if (message.includes('courses_code_key')) return 'Another course already has that code.'
   if (message.includes('course_rooms_room_id_fkey')) return 'One of these rooms is gone. Reload the page to see which are left.'
   if (message.includes('majors_code_key')) return 'Another major already has that code.'
@@ -60,7 +63,7 @@ async function readParties(): Promise<Rows['parties']> {
 }
 
 export async function loadCampus(): Promise<Campus> {
-  const [buildings, codes, rooms, activities, sessions, points, routes, stops, parties, majors, semesters, courses, majorCourses, semesterCourses, courseRooms, announcements] = await Promise.all([
+  const [buildings, codes, rooms, activities, sessions, points, routes, stops, parties, majors, semesters, courses, majorCourses, semesterCourses, courseRooms, announcements, questions] = await Promise.all([
     readAll<Rows['buildings'][number]>('buildings', ['id']),
     readAll<Rows['codes'][number]>('building_codes', ['id']),
     readAll<Rows['rooms'][number]>('rooms', ['id']),
@@ -78,8 +81,9 @@ export async function loadCampus(): Promise<Campus> {
     // Not by the semester, which the first version of this table lacks. Asking for it would fail the whole page.
     readAll<Rows['courseRooms'][number]>('course_rooms', ['room_id', 'created_at'], true),
     readAll<Rows['announcements'][number]>('announcements', ['id'], true),
+    readAll<Rows['questions'][number]>('map_questions', ['id'], true),
   ])
-  return joined({ buildings, codes, rooms, activities, sessions, points, routes, stops, parties, majors, semesters, courses, majorCourses, semesterCourses, courseRooms, announcements })
+  return joined({ buildings, codes, rooms, activities, sessions, points, routes, stops, parties, majors, semesters, courses, majorCourses, semesterCourses, courseRooms, announcements, questions })
 }
 
 /** Row level security answers a refused delete with no rows, not with an error. */
@@ -285,7 +289,25 @@ export async function saveAnnouncement({ id, title, message, ...rest }: Announce
 }
 export const deleteAnnouncement = (id: string) => remove('announcements', id)
 
-export type Showable = 'buildings' | 'activities' | 'custom_routes' | 'parties' | 'announcements'
+/** A question with the place or the route that answers it. A place is the start of a drawing without an end. */
+export type QuestionDraft = Drawing & { id: string | null; title: string; description: string; kind: 'place' | 'route'; is_active: boolean }
+
+/** `position` is for a new one. One that is there already keeps its place. */
+export async function saveQuestion({ id, title, description, kind, from, to, stops, is_active }: QuestionDraft, position: number): Promise<string> {
+  const routed = kind === 'route'
+  const row = { title: title.trim(), description: description.trim() || null, from_point_id: from, to_point_id: routed ? to : null, via: routed ? stops : [], is_active }
+  const table = database().from('map_questions')
+  const saved = check(await (id ? table.update(row).eq('id', id) : table.insert({ ...row, position })).select('id'))
+  if (!saved?.length) throw new Error('Your account may not change this, or it is gone.')
+  return saved[0].id as string
+}
+/** Puts them in the order of `ids`. */
+export async function orderQuestions(ids: string[]) {
+  check(await database().rpc('order_map_questions', { p_ids: ids }))
+}
+export const deleteQuestion = (id: string) => remove('map_questions', id)
+
+export type Showable = 'buildings' | 'activities' | 'custom_routes' | 'parties' | 'announcements' | 'map_questions'
 
 /** Shows one of them to students or hides it, and leaves the rest of it as it is. */
 export async function showToStudents(table: Showable, id: string, is_active: boolean) {

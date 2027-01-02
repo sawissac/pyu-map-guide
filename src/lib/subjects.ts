@@ -6,6 +6,7 @@ import type { AddedPlot } from './addedPlots'
 import { addedTop } from './addedHouse'
 import { roofTop } from './buildingGeometry'
 import { BUILDINGS } from './plainBuildings'
+import { JUNCTIONS } from './routes'
 import { SHOTS } from './shots'
 import { SCALE, toWorld } from './space'
 import { TOWER_HEIGHT, TOWER_SPOTS } from './towers'
@@ -97,7 +98,7 @@ function towerSubject({ x, z }: (typeof TOWER_SPOTS)[number]): Subject {
   }
 }
 
-/** Where a landmark or a tower stands, and how big it is. */
+/** Where a landmark or a tower stands, and how big it is. Or where a junction is, with the ground around it. */
 export function subjectFor(id: string | null): Subject | null {
   if (!id) return null
   // Added in the dashboard, where it can also be moved.
@@ -110,7 +111,8 @@ export function subjectFor(id: string | null): Subject | null {
     return known.get(key) ?? null
   }
   const tower = TOWER_SPOTS.find(({ placeId }) => placeId === id)
-  if (!known.has(id)) known.set(id, tower ? towerSubject(tower) : id === 'sport-field' ? sportField() : buildingSubject(id))
+  const junction = JUNCTIONS.find((j) => j.id === id)
+  if (!known.has(id)) known.set(id, tower ? towerSubject(tower) : junction ? plainSubject(junction.at) : id === 'sport-field' ? sportField() : buildingSubject(id))
   return known.get(id) ?? null
 }
 

@@ -1,3 +1,6 @@
+import { useState } from 'react'
+import boy from '../chibi/peek-boy.webp'
+import girl from '../chibi/peek-girl.webp'
 import { CAMPUS_NAME } from '../data/campus'
 import {
   SKETCH,
@@ -30,9 +33,19 @@ const CLOUDS = ['west', 'east', 'south'] as const
 const CLOUD = 'M34 92a26 26 0 0 1 2-52a40 40 0 0 1 74-14a32 32 0 0 1 52 20a24 24 0 0 1 4 46z'
 const CLOUD_SHADE = 'M34 92a26 26 0 0 1-25-20c18 9 34 4 44-4c14 14 40 12 52 0c16 12 40 8 58-14a24 24 0 0 1 3 38z'
 
+/** They look over the upper edge of the sheet. Both pictures are of the same size, with each of them in place. */
+const FRIENDS = { boy, girl }
+
 type StageLoadingProps = {
   step: LoadingStep
   done: boolean
+}
+
+/** Comes up from behind the sheet, but not before the picture is there. */
+function Friend({ who }: { who: keyof typeof FRIENDS }) {
+  const [here, setHere] = useState(false)
+  const className = ['stage-loading__friend', `stage-loading__friend--${who}`, here && 'stage-loading__friend--here'].filter(Boolean).join(' ')
+  return <img className={className} src={FRIENDS[who]} alt="" width="840" height="434" onLoad={() => setHere(true)} />
 }
 
 /** Covers the stage until the model is loaded and runs smoothly, then grows into it. The campus is drawn as it is, in the ink and flat shades of an anime map. */
@@ -88,6 +101,10 @@ export function StageLoading({ step, done }: StageLoadingProps) {
               </span>
             )
           })}
+          <span className="stage-loading__friends">
+            <Friend who="boy" />
+            <Friend who="girl" />
+          </span>
           {CLOUDS.map((side) => (
             <svg key={side} className={`stage-loading__cloud stage-loading__cloud--${side}`} viewBox="0 0 200 100">
               <path className="stage-loading__puff" d={CLOUD} />

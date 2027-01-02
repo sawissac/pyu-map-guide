@@ -1,5 +1,5 @@
 import { IconFocusCentered, IconMinus, IconPlus, type TablerIcon } from '@tabler/icons-react'
-import { memo, useCallback, useEffect, useImperativeHandle, useRef, type CSSProperties, type MouseEvent, type PointerEvent, type Ref } from 'react'
+import { memo, useCallback, useEffect, useImperativeHandle, useRef, useState, type CSSProperties, type MouseEvent, type PointerEvent, type Ref } from 'react'
 import { CAR_PARKS, COURTS, LANDMARKS, PONDS, TRACK } from '../../data/campus'
 import { SignIcon } from '../../components/SignIcon'
 import { ROADS, WATERWAYS } from '../../data/roads'
@@ -122,6 +122,9 @@ type Props = CampusMapProps & {
   ref: Ref<MapHandle>
 }
 
+/** Farther out than this the junctions are small dots, which would cover the buildings otherwise. */
+const FAR = 0.4
+
 /** The campus from above, to press buildings and junctions on. */
 export function CampusMap({ buildings, loading, isGoing, selectedIds, onPressBuilding, onPlace, pin, pinned, junctions, onPressJunction, steps, lines = [], counts, onPressRoad, parties = [], onPressParty, freeOf, ref }: Props) {
   const root = useRef<HTMLDivElement>(null)
@@ -131,11 +134,13 @@ export function CampusMap({ buildings, loading, isGoing, selectedIds, onPressBui
   const flight = useRef(0)
   const pointers = useRef(new Map<number, [number, number]>())
   const travelled = useRef(0)
+  const [far, setFar] = useState(false)
 
   const apply = useCallback(() => {
     const { x, y, zoom } = view.current
     layer.current?.style.setProperty('transform', `translate(${x}px, ${y}px) scale(${zoom})`)
     layer.current?.style.setProperty('--unzoom', String(1 / zoom))
+    setFar(zoom < FAR)
   }, [])
 
   const flyTo = useCallback(
@@ -300,7 +305,7 @@ export function CampusMap({ buildings, loading, isGoing, selectedIds, onPressBui
   const ownerOf = new Map(buildings.flatMap((b) => b.shapes.map((id) => [id, b] as const)))
 
   return (
-    <div className="campus-map">
+    <div className={far ? 'campus-map campus-map--far' : 'campus-map'}>
       <div
         ref={root}
         className={onPlace ? 'campus-map__stage campus-map__stage--placing' : 'campus-map__stage'}

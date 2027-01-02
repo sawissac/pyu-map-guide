@@ -13,10 +13,11 @@ const TWICE = 2
 const SETTLES = 1000
 
 /**
- * What the map is doing: moving over the model from nearby, from afar, or over the flat map, standing still, out
- * exploring, or in photo mode. Each is a different amount of work, so a device that is too slow for one may do another.
+ * What the map is doing: moving over the model from nearby, from afar, over the flat map, or from one to the other,
+ * standing still, out exploring, or in photo mode. Each is a different amount of work, so a device that is too slow for
+ * one may do another.
  */
-export type Sight = 'near' | 'far' | 'flat' | 'still' | 'explore' | 'photo'
+export type Sight = 'near' | 'far' | 'flat' | 'blend' | 'still' | 'explore' | 'photo'
 const LASTING: readonly Sight[] = ['still', 'explore', 'photo']
 
 const fresh = () => ({ last: 0, from: 0, frames: 0, time: 0, late: 0 })
@@ -27,6 +28,7 @@ export class Pace {
     near: fresh(),
     far: fresh(),
     flat: fresh(),
+    blend: fresh(),
     still: fresh(),
     explore: fresh(),
     photo: fresh(),

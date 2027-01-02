@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react'
+import { opened } from './viewLink'
 
 /*
  * The weather at the campus right now, from Open-Meteo (https://open-meteo.com, CC BY 4.0). It needs no key, and is told
@@ -166,7 +167,8 @@ function readSeason(): Season {
   }
 }
 
-let season = readSeason()
+// A link can ask for one, for as long as the page is open.
+let season = opened.season ?? readSeason()
 const seasonListeners = new Set<() => void>()
 
 export function setSeason(next: Season) {

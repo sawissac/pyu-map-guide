@@ -1,0 +1,14 @@
+/* Dark on white in both themes, as cameras expect. */
+.qr-code {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 12rem;
+  height: auto;
+  border-radius: 1.25rem;
+  background: #ffffff;
+}
+
+.qr-code__squares {
+  fill: #090d12;
+}

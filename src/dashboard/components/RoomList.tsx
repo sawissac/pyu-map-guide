@@ -128,7 +128,7 @@ export function RoomList({ tools, building }: { tools: Tools; building: Building
       )}
       <AddButton label="Add a room" open={editing === 'new'} onPress={() => setEditing(editing === 'new' ? null : 'new')} testId="room-list-add-button" />
       {staying.length > 0 && (
-        <div className="room-list__clear">
+        <div className="panel__actions">
           {/* A building with one floor needs no more than the other button. */}
           {top > 1 && stayingHere.length > 0 && (
             <RemoveButton

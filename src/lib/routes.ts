@@ -206,12 +206,11 @@ export const junctionAt = (p: MapPoint): Junction | undefined => JUNCTIONS.find(
 /** How far beside the middle of a path a press still counts, in reference pixels. */
 const PATH_REACH = 17
 
-/** Junction to use for a press on the map: the nearest one along the path under it. Null away from any path. */
-export function junctionNear(p: MapPoint): string | null {
+/** The two ends of the piece of path under a press, with how far each is from it. Null away from any path. */
+function pieceUnder(p: MapPoint): [node: number, away: number][] | null {
   const { nodes } = network
   let nearest = PATH_REACH
-  /** Distance to each spot reached, by node. Starts as the two ends of the path that was pressed. */
-  let reached = new Map<number, number>()
+  let piece: [number, number][] | null = null
   nodes.forEach((node, i) => {
     for (const { to } of node.links) {
       if (to < i) continue
@@ -219,12 +218,18 @@ export function junctionNear(p: MapPoint): string | null {
       const d = distance(spot, p)
       if (d >= nearest) continue
       nearest = d
-      reached = new Map([[i, distance(spot, node.at)], [to, distance(spot, nodes[to].at)]])
+      piece = [[i, distance(spot, node.at)], [to, distance(spot, nodes[to].at)]]
     }
   })
+  return piece
+}
 
-  // Walk outwards from the press, always from the nearest spot reached so far.
-  const done = new Set<number>()
+/** The first junction on the way out from some nodes, each that far away already. Never by way of `shut`. */
+function firstJunction(from: [node: number, away: number][], shut: number[] = []): string | null {
+  const { nodes } = network
+  const reached = new Map(from)
+  // Always on from the nearest spot reached so far.
+  const done = new Set(shut)
   for (;;) {
     let here = -1
     for (const [i, d] of reached) if (!done.has(i) && (here < 0 || d < (reached.get(here) ?? Infinity))) here = i
@@ -237,6 +242,21 @@ export function junctionNear(p: MapPoint): string | null {
       if (walked + length < (reached.get(to) ?? Infinity)) reached.set(to, walked + length)
     }
   }
+}
+
+/** Junction to use for a press on the map: the nearest one along the path under it. Null away from any path. */
+export function junctionNear(p: MapPoint): string | null {
+  const piece = pieceUnder(p)
+  return piece && firstJunction(piece)
+}
+
+/** The junctions at either end of the stretch of path under a press, the nearest first. One where it is a dead end. */
+export function junctionsAround(p: MapPoint): string[] {
+  const piece = pieceUnder(p)
+  if (!piece) return []
+  const [a, b] = piece
+  const ends = [firstJunction(piece), firstJunction([a], [b[0]]), firstJunction([b], [a[0]])]
+  return [...new Set(ends.filter((end) => end !== null))]
 }
 
 export type RouteStop = {

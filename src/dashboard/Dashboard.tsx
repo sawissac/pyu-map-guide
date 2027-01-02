@@ -1,7 +1,8 @@
-import { IconBook2, IconBuilding, IconBuildingPlus, IconCalendarEvent, IconConfetti, IconLogout, IconMoon, IconRoute, IconSpeakerphone, IconSun, type TablerIcon } from '@tabler/icons-react'
+import { IconBook2, IconBuilding, IconBuildingPlus, IconCalendarEvent, IconConfetti, IconLink, IconLogout, IconMap, IconMoon, IconRoute, IconSpeakerphone, IconSun, type TablerIcon } from '@tabler/icons-react'
+import { parseAsStringLiteral, useQueryState } from 'nuqs'
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react'
 import { Toast, type ToastMessage } from '../components/Toast'
-import { ToolButton } from '../components/ToolButton'
+import { ToolButton, ToolLink } from '../components/ToolButton'
 import { setTheme, useTheme } from '../lib/theme'
 import { CampusMap, type MapHandle } from './components/CampusMap'
 import { Gate } from './components/Gate'
@@ -22,6 +23,7 @@ import { useActivity } from './useActivity'
 import { useAnnouncements } from './useAnnouncements'
 import { useBuildings } from './useBuildings'
 import { useCourses } from './useCourses'
+import { useLinks } from './useLinks'
 import { useParties } from './useParties'
 import { useRoutes } from './useRoutes'
 
@@ -33,7 +35,15 @@ const TABS: { id: TabId; label: string; icon: TablerIcon }[] = [
   { id: 'courses', label: 'Courses', icon: IconBook2 },
   { id: 'announcements', label: 'News', icon: IconSpeakerphone },
   { id: 'party', label: 'Party', icon: IconConfetti },
+  { id: 'links', label: 'Links', icon: IconLink },
 ]
+/** The address says which tab is open, so that a reload or a bookmark comes back to it. */
+const TAB = parseAsStringLiteral(TABS.map(({ id }) => id)).withDefault('buildings')
+/** These have a table in place of the map. */
+const TABLES: TabId[] = ['courses', 'announcements']
+
+/** In a low window not all tabs are in sight. */
+const bringIntoView = (tab: HTMLElement | null) => tab?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
 
 const signOut = () => void supabase?.auth.signOut({ scope: 'local' })
 
@@ -129,7 +139,7 @@ type BoardProps = {
 }
 
 function Board({ campus: loaded, onCampus, email }: BoardProps) {
-  const [tab, setTab] = useState<TabId>('buildings')
+  const [tab, setTab] = useQueryState('tab', TAB)
   const [message, setMessage] = useState<ToastMessage | null>(null)
   /** What to go on with once it is settled what happens to changes that are not saved. */
   const [held, setHeld] = useState<(() => void) | null>(null)
@@ -140,7 +150,7 @@ function Board({ campus: loaded, onCampus, email }: BoardProps) {
   const map = useRef<MapHandle>(null)
   const theme = useTheme()
   const beside = !useStacked()
-  const { stop, setStop, raise, lower, sheet, handlers } = useSheet()
+  const { stop, setStop, raise, lower, sheet, handlers } = useSheet(TABLES.includes(tab) ? 'full' : 'mid')
 
   const onDirty = useCallback((is: boolean) => {
     dirty.current = is
@@ -200,7 +210,7 @@ function Board({ campus: loaded, onCampus, email }: BoardProps) {
     open: (goal, buildingId) =>
       guard(() => {
         views[tab].discard()
-        setTab(goal)
+        void setTab(goal)
         views[goal].select(buildingId)
       }),
     seeCodes: () => {
@@ -208,7 +218,7 @@ function Board({ campus: loaded, onCampus, email }: BoardProps) {
       setSeeingCodes(true)
     },
   }
-  const views = { buildings: useBuildings(tools), custom: useBuildings(tools, true), routes: useRoutes(tools), activity: useActivity(tools), courses: useCourses(tools), announcements: useAnnouncements(tools), party: useParties(tools) }
+  const views = { buildings: useBuildings(tools), custom: useBuildings(tools, true), routes: useRoutes(tools), activity: useActivity(tools), courses: useCourses(tools), announcements: useAnnouncements(tools), party: useParties(tools), links: useLinks(tools) }
   const view = views[tab]
   const at = TABS.findIndex((t) => t.id === tab)
   const needsMap = view.needsMap ?? false
@@ -252,6 +262,7 @@ function Board({ campus: loaded, onCampus, email }: BoardProps) {
           {TABS.map(({ id, label, icon: Icon }) => (
             <button
               key={id}
+              ref={id === tab ? bringIntoView : undefined}
               type="button"
               className={id === tab ? 'dashboard__tab dashboard__tab--selected' : 'dashboard__tab'}
               aria-current={id === tab ? 'page' : undefined}
@@ -262,7 +273,7 @@ function Board({ campus: loaded, onCampus, email }: BoardProps) {
                 if (id === tab) return
                 guard(() => {
                   view.discard()
-                  setTab(id)
+                  void setTab(id)
                   // There is no map behind it to leave in sight.
                   if (views[id].stage) setStop('full')
                 })
@@ -276,6 +287,8 @@ function Board({ campus: loaded, onCampus, email }: BoardProps) {
       </header>
 
       <div className="dashboard__tools" role="group" aria-label="You and the page">
+        {/* In a tab of its own, so that what is being changed here stays as it is. */}
+        <ToolLink label="Open the map" icon={IconMap} tipSide={beside ? 'right' : 'left'} href="/" target="_blank" rel="noopener" data-testid="dashboard-map-link" />
         <ToolButton label={theme === 'dark' ? 'Light theme' : 'Dark theme'} icon={IconMoon} activeIcon={IconSun} active={theme === 'dark'} tipSide={beside ? 'right' : 'left'} data-testid="dashboard-theme-button" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')} />
         <ToolButton label={email ? `Sign out ${email}` : 'Sign out'} disabled={!email} icon={IconLogout} tipSide={beside ? 'right' : 'left'} data-testid="dashboard-sign-out-button" aria-haspopup="dialog" onClick={() => setLeaving({ unsaved: dirty.current })} />
       </div>

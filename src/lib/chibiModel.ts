@@ -71,10 +71,13 @@ const WARDROBE = {
   eyes: ['#e8a67e', '#8fd08a', '#8fc3f0', '#c9aaf0', '#c3c8d2', '#e8a67e'],
   skin: ['', '#ffe9db', '#fbcfae', '#fbcfae', '#e5ab80', '#c98d64', '#93624a'],
   shirt: ['', '#f3eef6', '#bcdcf2', '#f8e3a0', '#f4c3c6', '#c5e3c4', '#d9cbf0', '#f6c9a2', '#7fb6c9', '#e58f7b'],
-  tie: ['', '#b23a3c', '#33406e', '#c9912e', '#7a4f9a', '#d2628a', '#2f8a8a'],
   legs: ['', '#4a4653', '#a38a60', '#3e5a4c', '#7a3f46', '#4d6f9c', '#6a5a8c', '#c08a4a'],
   shoes: ['', '#643631', '#3a3640', '#e9e2da', '#b04a42', '#3d5a80'],
 }
+
+/** His and her tie, and her bow, are always in the blue of the app: `--accent` of the light theme in index.css. The drawings in src/chibi have the same. */
+const UNIFORM = { color: '#097aba', light: '#4fa3d8' }
+const UNIFORMED = ['Tie', 'Ribbon']
 
 /** What each paint is on the drawing of the eyes, see the shader. */
 const DRAWN: Record<string, number> = { Eye_White: 1, Iris: 2, Face_Line: 3 }
@@ -87,8 +90,8 @@ const INK: Record<string, [color: string, wide: number]> = {
   Skin: ['#7a3f33', 0.022],
   Hair: ['#22100f', 0.016],
   Shirt: ['#5e4e62', 0.018],
-  Tie: ['#0c261d', 0.018],
-  Ribbon: ['#0a2219', 0.016],
+  Tie: ['#04202f', 0.018],
+  Ribbon: ['#04202f', 0.016],
   Trousers: ['#10142c', 0.02],
   Skirt: ['#10142c', 0.018],
   Sock: ['#5e4e62', 0.016],
@@ -118,7 +121,7 @@ function paintAll({ slots, looks }: Header, who: ChibiWho) {
       if (last !== undefined) data[at + 3] = last
     }
     for (const slot of slots) {
-      const look = looks[slot]
+      const look = UNIFORMED.includes(slot) ? { ...looks[slot], ...UNIFORM } : looks[slot]
       base.set(look.color)
       set(slot, 0, base, look.rough ?? 0.6)
       set(slot, 1, look.light ? other.set(look.light) : other.copy(base).multiplyScalar(1.25), look.lift ?? 0)
@@ -164,10 +167,9 @@ function paintAll({ slots, looks }: Header, who: ChibiWho) {
     set('Iris', 1, eyes)
     set('Pupil', 0, tint(eyes, 0.017, 0.016, 0.03))
     dye('Shirt', pick(WARDROBE.shirt), '#ffffff', 0.6)
-    const tie = pick(WARDROBE.tie)
+    // The ties were picked here. Without this, all that comes after would change for everyone.
+    random()
     const lower = who === 'girl' ? 'Skirt' : 'Trousers'
-    set('Tie', 5, dye('Tie', tie, '#ffffff', 0.14).multiplyScalar(0.14))
-    set('Ribbon', 5, dye('Ribbon', tie, '#ffffff', 0.2).multiplyScalar(0.14))
     set(lower, 5, dye(lower, pick(WARDROBE.legs), '#c8d0ff', 0.12).multiplyScalar(0.14))
     const shoes = dye('Shoe_Leather', pick(WARDROBE.shoes), '#ffffff', 0.2)
     set('Shoe_Leather', 2, other.copy(shoes).lerp(new THREE.Color('#ffd9cc'), 0.2))

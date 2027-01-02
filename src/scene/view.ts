@@ -32,6 +32,8 @@ export type View = {
   flatness: number
   /** How far a plain sheet hides what is around the flat map, from 0 to 1. Written by Flattening. */
   blankness: number
+  /** Whether the memory of all but the Lite map is free, so that nothing may be drawn that would fill it again. Written by LiteMemory. */
+  freed: boolean
   /** Whether someone is dragging the map. Drawing gets lighter meanwhile, so it keeps up with the hand. */
   dragging: boolean
   /** Whether the camera moves over the map, by hand or by itself. Not while exploring or in photo mode. */
@@ -61,6 +63,7 @@ export function createView(): View {
     lensBlur: 1,
     flatness: 0,
     blankness: 0,
+    freed: false,
     dragging: false,
     moving: false,
     idle: false,

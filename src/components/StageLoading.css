@@ -18,6 +18,8 @@
   --wall: light-dark(#ffe9c4, #ffcf7a);
   --cloud: light-dark(#ffffff, #55648f);
   --cloud-shade: light-dark(#cfe6f7, #3d4a73);
+  /* How wide the boy and the girl are together. They are about half as high. */
+  --friends: 16.5rem;
 
   position: absolute;
   inset: 0;
@@ -40,6 +42,8 @@
   display: grid;
   justify-items: center;
   gap: 2.25rem;
+  /* Room for those who look over the sheet, so that they and it are in the middle together. */
+  padding-top: calc(var(--friends) * 0.5);
 }
 
 /* A width that divides by three, or a gap would show between the folds. */
@@ -211,6 +215,38 @@
   fill: var(--leaf-lit);
 }
 
+/* Shows them only above the edge of the sheet, and their fingers, which lie over it. */
+.stage-loading__friends {
+  position: absolute;
+  bottom: calc(100% - var(--friends) * 0.0165);
+  left: 50%;
+  z-index: 1;
+  width: var(--friends);
+  aspect-ratio: 840 / 434;
+  overflow: hidden;
+  translate: -50% 0;
+}
+
+.stage-loading__friend {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  translate: 0 100%;
+  transition: translate var(--grand) var(--settle);
+}
+
+/* Once the sheet lies open, one after the other. */
+.stage-loading__friend--here {
+  translate: none;
+  transition-delay: 1.1s;
+}
+
+.stage-loading__friend--girl.stage-loading__friend--here {
+  transition-delay: 1.35s;
+}
+
 /* They drift for as long as it takes, and blow outwards at the end. */
 .stage-loading__cloud {
   position: absolute;
@@ -373,7 +409,12 @@
   }
 }
 
-@media (max-width: 720px) {
+/* Also a low window, where the sheet and those above it need the room. */
+@media (max-width: 720px), (max-height: 680px) {
+  .stage-loading {
+    --friends: 12rem;
+  }
+
   .stage-loading__middle {
     gap: 1.75rem;
   }
@@ -395,8 +436,12 @@
 
 /* A phone on its side. */
 @media (max-height: 460px) {
+  .stage-loading {
+    --friends: 7.5rem;
+  }
+
   .stage-loading__middle {
-    gap: 1rem;
+    gap: 0.75rem;
   }
 
   .stage-loading__map {
@@ -421,6 +466,7 @@
     animation: none;
   }
 
+  .stage-loading__friend,
   .stage-loading__drawing--roofs {
     transition: none;
   }

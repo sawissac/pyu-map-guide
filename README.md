@@ -31,6 +31,8 @@ On phones and tablets, the top menu makes way while the map is being moved, and 
 
 After a minute without a touch, or as soon as someone goes to another tab or app, the map stands still behind an idle screen, which saves battery. The boy and the girl of photo mode sleep on its card (`src/chibi/asleep.webp`). With the window still in sight beside the other one, it takes three seconds. It carries on by itself when they are back: a move of the mouse, a touch or a key is enough, and presses nothing on the map. Music goes on playing. The times are in `src/lib/idle.ts`.
 
+On the loading screen the two look over the campus map as it unfolds (`src/chibi/peek-boy.webp` and `peek-girl.webp`, placed by `StageLoading.css`). They were made in Canva Dream Lab with GPT Image 2.6 Sunburst, from that picture of them asleep.
+
 Full screen, under More, hides the browser around the map. Escape or the same switch brings it back. Browsers on an iPhone do not allow it, so the switch is left out there.
 
 ## Weather
@@ -42,6 +44,26 @@ The weather comes from [Open-Meteo](https://open-meteo.com) every quarter of an 
 Each weather has a film look of its own, in `weathered` in `src/lib/cinemaPipeline.ts`: silver under clouds, teal in rain, darker and bluer in a storm, pearl in fog and pale blue in the cold. A sunny day has none.
 
 While developing, `/?weather=rain` shows a sample instead. The others are `sunny`, `partly`, `cloudy`, `drizzle`, `storm`, `fog` and `cold`.
+
+## Links to a view
+
+The address of the map says what it shows, such as `/?place=sr&map=lite`. The map opens as its address asks and keeps it up to date after, so it can be copied at any time. Admins build such links in the **Links** tab of the dashboard, which also draws a QR code to print. Nothing of a link is saved in the database.
+
+| Part | Values |
+| --- | --- |
+| `map` | `2d` or `lite`. Left out for 3D. |
+| `panel` | `buildings`, `details`, `directions`, `questions`, `activity` or `news` |
+| `place` | What the camera goes to: a building, such as `sr`, or a point, such as `A14` |
+| `room` | A room to show in the details of the place, such as `PC101` |
+| `from`, `to` | The ends of a walk, with `panel=directions`. One can be left for the visitor to choose. |
+| `question` | The id of a question whose answer shows |
+| `theme` | `light` or `dark`, for this visit only |
+| `season` | `live`, `winter`, `summer` or `rainy`, for this visit only |
+| `codes` | `false` hides the codes on the buildings |
+
+What makes no sense is passed over, and a place or question that is gone is told to the visitor. Points such as `A14` are named by where they are among the paths, so their names can change when the paths do. The names of buildings stay.
+
+The parts are in `src/lib/viewLink.ts`, and [nuqs](https://nuqs.dev) keeps them in the address. The dashboard keeps its open tab there too, as `/dashboard?tab=routes`. The links that are built start with `VITE_SITE_URL`, or with the address of this computer while developing.
 
 ## Credits
 
@@ -68,7 +90,7 @@ The stickers are drawn in `src/lib/stickerArt.ts`, which gives each its white ed
 
 ## The boy and the girl in 3D
 
-The same two models are at the parties, in Explore and in photo mode. `src/chibi/boy.bin` and `girl.bin` hold them: three hairstyles, four faces, nine moves and three levels of detail each. A fourth level, for those only a few pixels high, is worked out from the third as they load. `src/lib/chibiLooks.ts` lists what they can look like and do, `WARDROBE` in `src/lib/chibiModel.ts` has the colours, and `src/lib/chibiTroupe.ts` draws any number of them, with one draw call for each hairstyle and level of detail, and one more for the ink line around those that are near.
+The same two models are at the parties, in Explore and in photo mode. `src/chibi/boy.bin` and `girl.bin` hold them: three hairstyles, four faces, nine moves and three levels of detail each. A fourth level, for those only a few pixels high, is worked out from the third as they load. `src/lib/chibiLooks.ts` lists what they can look like and do, `WARDROBE` in `src/lib/chibiModel.ts` has the colours (ties and bows are always in the blue of the app, `UNIFORM`, as they are in the drawings and on the welcome page), and `src/lib/chibiTroupe.ts` draws any number of them, with one draw call for each hairstyle and level of detail, and one more for the ink line around those that are near.
 
 They look the same on the map as on the page that shows them by themselves. `src/lib/chibiMaterial.ts` lights them with the soft lamps of that page, which go around with the camera, and not with the sun of the map. `src/lib/film.ts` has the colours that the map is graded with, and also works out which light comes through them as a given colour. So the grade changes the map and leaves the boy and the girl as they are.
 
@@ -84,7 +106,7 @@ They are made by scripts in Blender. `blender/chibi.py` shapes them, and `blende
 
 The 3D, 2D and Lite buttons switch between the model, a 2D map on its desk, and a light map that is nothing but the flat picture, with directions open or without. On a phone they are at the top right. The 2D map is the same desk seen from straight above, north up, with a flat drawing of the campus (`src/lib/paperMap.ts`) on the board over the model. `src/scene/Flattening.tsx` blends one into the other while the camera travels: it writes `view.flatness`, from 0 to 1, which the model (`Scenery.tsx`), the drawing (`PaperMap.tsx`), the labels and the film grade follow. Back in 3D, the camera returns to the view it left, unless another building was picked meanwhile or directions are open. The drawing is in the manner of a phone's street map, with flat building shapes, and its colours for both themes are in `paperMap.ts`. It slides and zooms, but does not turn.
 
-Lite is the same map without the desk and the room: a plain sheet in the colour of the land goes on around it (`view.blankness`, and the sheet in `PaperMap.tsx`), and nothing in 3D is drawn. Buildings can be pressed on it as on the others. That makes it the one for a slow phone, tablet or computer. Exploring still takes place on the model.
+Lite is the same map without the desk and the room: a plain sheet in the colour of the land goes on around it (`view.blankness`, and the sheet in `PaperMap.tsx`), and nothing in 3D is drawn. Once it shows, all that the other two maps keep on the graphics card is freed (`src/scene/LiteMemory.tsx`, `src/lib/freeMemory.ts`), which leaves about a fifth on a computer and a tenth on a phone. It comes back from the originals when 3D or 2D is picked again. Buildings can be pressed on it as on the others. That makes it the one for a slow phone, tablet or computer. Like the map of the dashboard, both flat maps stay right under the hand, zoom where the pointer is, and on a computer are drawn as often as the screen shows a picture for as long as they move (`AnimationClock.tsx`). The model keeps to 30 a second there. Exploring still takes place on the model.
 
 It stays sharp at any zoom: once the camera is still, `PaperMap.tsx` draws the part in the picture again at the screen's own resolution, up to `FLAT_PIXELS` in `src/lib/frameRate.ts`. It does so in squares (`src/lib/mapSquares.ts`), a few for each frame and the middle first, and stops when the map moves. A slide only needs the squares that come into the picture, and those far outside it are let go of. The whole drawing lies under them, so there is never a gap. A tablet or phone keeps only a rough one of that (`WIDTH` in `paperMap.ts`), which saves most of the memory. The ground under the drawing is not worked out at all, and a tablet or phone draws the desk around it with fewer pixels than the map (`drawBare` in `src/lib/cinemaPipeline.ts`). The buildings' names are HTML (`src/components/MapName.tsx`), so they keep their size however far the map is. `placeNames` in `src/lib/markerLayout.ts` finds each a place by its tag, and leaves out one that has no room until the map is closer. Only in photo mode are they part of the drawing, so that they come out in the picture. While nothing moves, the flat map rests: it is drawn once a second, and the frame counter says so.
 
@@ -116,11 +138,15 @@ With reduced motion the times are 0, so anything timed by them is there at once.
 
 ## Dashboard
 
-Admins change buildings, special routes, activities, courses, announcements and parties at `/dashboard`. The student map reads them from the database (`src/lib/campusData.ts`) without a sign-in, when it is opened and when somebody comes back to its tab. If the database cannot be reached it shows the last copy that browser read, or else the data in `src/data`. The 3D shapes come from the code. A building added in the dashboard gets a small one with its door to the nearest road (`src/lib/addedPlots.ts` places it, `src/lib/addedHouse.ts` builds it). `docs/plan.md` has the whole plan.
+Admins change buildings, special routes, questions, activities, courses, announcements and parties at `/dashboard`. The student map reads them from the database (`src/lib/campusData.ts`) without a sign-in, when it is opened and when somebody comes back to its tab. If the database cannot be reached it shows the last copy that browser read, or else the data in `src/data`. The 3D shapes come from the code. A building added in the dashboard gets a small one with its door to the nearest road (`src/lib/addedPlots.ts` places it, `src/lib/addedHouse.ts` builds it). `docs/plan.md` has the whole plan.
 
 The **Courses** tab has a table in place of the map, to sort, search and turn courses on for a semester. Choose a semester of an academic year, then a major, then add its courses with their code, name and description and choose the rooms they are taught in. A course such as English can be in several majors. Each semester has its own rooms: a course can have many, and a room has one course in a semester. Students find a course by its code or name in the building search of the map, which leads to its rooms. They only get the courses of one semester: the one with **Students can search it** switched on.
 
 The **News** tab has a table of announcements, each with a title, a message and, if it should leave by itself, a last day. The newest that a visitor has not seen comes up over the map, and **News** in the menu of the map lists them all.
+
+The **Routes** tab has the questions of the map, such as “Where is the library?”, and the special routes. Each question is answered by one place, which is a building or a point, or by a route of its own, drawn on the map like a special route. It can have a description. Its route can also start from a special route that is there already, which it takes a copy of. Such a route only answers its question, and leaves the normal directions as they are. The arrows in the list put the questions in order. Visitors find them under **Directions**, on a side of their own beside planning a walk (`src/components/RouteQuestions.tsx`). Pressing one shows its description and draws its route, or flies to its place, from where **Directions to here** plans a walk. Nothing is kept of what visitors press. Without questions the switch between the two sides is not there.
+
+Both kinds of route are drawn the same way (`src/dashboard/components/RouteDrawing.tsx`, `src/dashboard/lib/drawing.ts`). The start and the end are pressed on the map or chosen by name, and can be swapped. Pressing a road or a path then leads the route along it, and pressing a round point leads it past that. Each new point goes where on the way it adds the least, so they can be pressed in any order, and the arrows in the list still change it. In the lists, pointing at a question or a special route shows its walk on the map.
 
 In the **Party** tab, press any road, footpath or building, and choose a party for it: birthday, concert, Yi Peng, Christmas, food fair or graduation. The picture in the panel shows it in 3D before it is saved. A road can have a short stretch, a longer one or all of it, and cars turn round before it. Whoever is out exploring can go in at both ends and through the middle: the barriers leave the road open, and the stage, the cake or the like stands beside it. To add a kind of party, start at `src/data/parties.ts`, which lists them. `src/lib/partyKit.ts` builds the pieces, and `src/lib/partyPlan.ts` sets them out around a building or along a road, the same way every time. All parties on the map share these pieces, so each kind of piece is one draw call.
 
@@ -129,7 +155,7 @@ Boys and girls come to each party, with hair, faces and colours by chance: they 
 To set it up on a Supabase project:
 
 1. Put the project's address and publishable key in `.env`, as `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY`. Never the secret key.
-2. In the SQL editor of an empty project, run `supabase/schema.sql`, `supabase/buildings.sql` and `supabase/seed.sql`, in that order. Then run `supabase/hearts.sql`, `supabase/admins.sql`, `supabase/parties.sql`, `supabase/courses.sql` and `supabase/announcements.sql`. These five and `buildings.sql` can be run again, and have to be when they change. `npm run seed` writes `seed.sql` anew from `src/data`. With the Supabase CLI signed in, `supabase db query --remote=<project ref> -f <file>` does the same.
+2. In the SQL editor of an empty project, run `supabase/schema.sql`, `supabase/buildings.sql` and `supabase/seed.sql`, in that order. Then run `supabase/hearts.sql`, `supabase/admins.sql`, `supabase/parties.sql`, `supabase/courses.sql`, `supabase/announcements.sql` and `supabase/questions.sql`. These six and `buildings.sql` can be run again, and have to be when they change. `npm run seed` writes `seed.sql` anew from `src/data`. With the Supabase CLI signed in, `supabase db query --remote=<project ref> -f <file>` does the same.
 3. Under Authentication, add the admin as a user with a password, and turn off sign-ups for new users.
 4. Put them on the list, in the SQL editor: `insert into public.admins (user_id, email) select id, email from auth.users where email = 'admin@example.com';` To turn one off later, set `status` to `disabled` in the `admins` table in Supabase's Table Editor. They are signed out within seconds, and cannot sign in until it is `active` again.
 

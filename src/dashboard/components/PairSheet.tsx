@@ -60,7 +60,7 @@ export function PairSheet({ tools, building, other, code, onCancel, onDone, test
         </p>
       ) : (
         <p className="pair-sheet__text">
-          {building.name} and {other.name} trade places on the map, with their names, icons, codes, rooms and activities. The shapes stay, and so do special routes, which lead to a place. Swap again to put them back.
+          {building.name} and {other.name} trade places on the map, with their names, icons, codes, rooms and activities. The shapes stay, and so do special routes and questions, which lead to a place. Swap again to put them back.
           {leaving && ` ${leaving.name} leaves the map, because the other has no spot on it yet.`}
         </p>
       )}

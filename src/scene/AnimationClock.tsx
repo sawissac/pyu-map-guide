@@ -47,7 +47,8 @@ function hasMoved({ elements: from }: Matrix4, { elements: to }: Matrix4, distan
 }
 
 /**
- * Draws every frame, never more than MAX_FPS a second, or SWIFT_FPS on a tablet or phone that keeps up. In a window that
+ * Draws every frame, never more than MAX_FPS a second, or SWIFT_FPS on a tablet or phone that keeps up. The flat map is
+ * so little work that a computer draws it as often as its screen shows one, for as long as it moves. In a window that
  * is not in use the set stands still, so a second copy of the map costs nothing. The same goes for behind the idle
  * screen. With `still` nothing moves by itself, so the canvas draws on demand instead.
  */
@@ -104,14 +105,16 @@ export function AnimationClock({ view, still, routed }: { view: View; still: boo
       const left = quiet > IDLE_AFTER && (character.rider === null || character.paused)
       view.idle = drawn > SETTLED && (laid || (PORTABLE && left) || (character.resting && quiet > REST_IDLE_AFTER))
       const afar = frameCount.span > AFAR
-      const over: Sight = view.flatness > 0 ? 'flat' : afar ? 'far' : 'near'
+      const flat = view.flatness === 1
+      const over: Sight = flat ? 'flat' : view.flatness > 0 ? 'blend' : afar ? 'far' : 'near'
       view.moving = !view.photo && character.rider === null && now - moved < MOVING
       const sight: Sight = view.photo ? 'photo' : character.rider !== null ? 'explore' : view.moving ? over : 'still'
       // A map that keeps up with the screen is what feels smooth. The first seconds go to loading, and say nothing about
       // how fast the device is.
-      const swift = PORTABLE && !view.idle && !view.polygons && (view.moving || drawn > SETTLED) && pace.keepsUp(sight)
+      const quick = PORTABLE ? view.moving || drawn > SETTLED : sight === 'flat'
+      const swift = quick && !view.idle && !view.polygons && pace.keepsUp(sight)
       if (swift) pace.drew(now, sight)
-      due = Math.max(due + (view.idle ? (laid ? LAID_STEP : IDLE_STEP) : swift ? SWIFT_STEP : STEP), now)
+      due = Math.max(due + (view.idle ? (laid ? LAID_STEP : IDLE_STEP) : swift ? (PORTABLE ? SWIFT_STEP : 0) : STEP), now)
       const passed = Math.min(Math.max(0, now - last) / 1000, LONGEST)
       last = now
       clayUniforms.uStepTime.value += passed

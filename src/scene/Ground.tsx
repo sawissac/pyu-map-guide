@@ -1,5 +1,5 @@
 import { useFrame } from '@react-three/fiber'
-import { useEffect, useMemo } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js'
 import { createClayMaterial } from '../lib/clayMaterial'
@@ -27,6 +27,7 @@ function createSlab() {
 /** The slab the campus is modelled on. */
 export function Ground({ view }: { /** Left out where there is no flat map. */ view?: View }) {
   const slab = useMemo(() => createSlab(), [])
+  const mesh = useRef<THREE.Mesh>(null)
   const material = useMemo(() => createClayMaterial({ variant: 'ground', roughness: 0.74, dent: 0.42 }), [])
 
   useEffect(
@@ -39,10 +40,12 @@ export function Ground({ view }: { /** Left out where there is no flat map. */ v
 
   // Just behind the flat map, which lies at the same height and is drawn first. None of the ground is worked out then.
   useFrame(() => {
+    // The Lite map has a sheet of its own around it, and frees what the ground takes.
+    if (mesh.current) mesh.current.visible = !(view && isBare(view) && view.blankness === 1)
     material.polygonOffset = view !== undefined && isBare(view)
     material.polygonOffsetFactor = material.polygonOffsetUnits = material.polygonOffset ? 4 : 0
   }, -1)
 
   // Drawn after the rest, so that no work goes into ground that something stands on.
-  return <mesh geometry={slab} material={material} renderOrder={1} castShadow receiveShadow />
+  return <mesh ref={mesh} geometry={slab} material={material} renderOrder={1} castShadow receiveShadow />
 }

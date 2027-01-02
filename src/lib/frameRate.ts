@@ -1,4 +1,7 @@
-/** Most frames drawn in a second on a computer, and on a tablet or phone that does not keep up with SWIFT_FPS. */
+/**
+ * Most frames drawn in a second on a computer, and on a tablet or phone that does not keep up with SWIFT_FPS. The flat map
+ * goes by the computer's screen instead while it moves. See AnimationClock.
+ */
 export const MAX_FPS = 30
 
 /** Most on a tablet or phone, also where the screen could show more. */

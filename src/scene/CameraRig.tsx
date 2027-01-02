@@ -162,6 +162,8 @@ const HANDLING = {
   mouse: { rotateSpeed: 0.5, dampingFactor: 0.08 },
   finger: { rotateSpeed: 0.75, dampingFactor: 0.22 },
 }
+/** How much nearer a mouse wheel brings the flat map for each pixel it turns. As much as on the map of the dashboard. */
+const FLAT_WHEEL = 0.0016
 /** How far the camera may tip, in radians from straight above. */
 const TIP: [number, number] = [0.005, 1.42]
 /** Without a word from the trackpad for this long, the hand has left the map, in milliseconds. */
@@ -560,6 +562,18 @@ export function CameraRig({ ref, view, shotId, buildingId, area, dragMode, take,
       camera.position.setFromSpherical(spot).add(target)
       camera.lookAt(target)
     }
+    const zoomTo = (nearer: number, x: number, y: number, fresh: boolean) => {
+      const target = grab(fresh)
+      if (!target) return
+      const box = canvas.getBoundingClientRect()
+      const spot = groundAt(camera, new THREE.Vector2(((x - box.left) / box.width) * 2 - 1, 1 - ((y - box.top) / box.height) * 2), target)
+      const offset = camera.position.clone().sub(target)
+      const distance = offset.length()
+      const share = THREE.MathUtils.clamp(distance / nearer, MIN_DISTANCE, MAX_DISTANCE) / distance
+      camera.position.copy(target).addScaledVector(offset, share)
+      // Everything draws in towards that spot, so it stays under the pointer.
+      slideOver(camera, target, spot.sub(target).multiplyScalar(1 - share))
+    }
     const layer = markerLayer()
     const unwatch = watchTrackpad(layer ? [canvas, layer] : [canvas], {
       onSlide: (dx, dy, { fresh, turning }) => {
@@ -576,17 +590,12 @@ export function CameraRig({ ref, view, shotId, buildingId, area, dragMode, take,
         const azimuth = THREE.MathUtils.radToDeg(Math.atan2(offset.x, offset.z))
         slideOver(camera, target, cameraRight(azimuth).multiplyScalar(dx * each).addScaledVector(cameraRight(azimuth + 90), -dy * each))
       },
-      onPinch: (nearer, x, y, { fresh }) => {
-        const target = grab(fresh)
-        if (!target) return
-        const box = canvas.getBoundingClientRect()
-        const spot = groundAt(camera, new THREE.Vector2(((x - box.left) / box.width) * 2 - 1, 1 - ((y - box.top) / box.height) * 2), target)
-        const offset = camera.position.clone().sub(target)
-        const distance = offset.length()
-        const share = THREE.MathUtils.clamp(distance / nearer, MIN_DISTANCE, MAX_DISTANCE) / distance
-        camera.position.copy(target).addScaledVector(offset, share)
-        // Everything draws in towards that spot, so it stays under the pointer.
-        slideOver(camera, target, spot.sub(target).multiplyScalar(1 - share))
+      onPinch: (nearer, x, y, { fresh }) => zoomTo(nearer, x, y, fresh),
+      onNotch: (down, x, y) => {
+        // The controls take it over the model.
+        if (!isFlat()) return false
+        zoomTo(Math.exp(-down * FLAT_WHEEL), x, y, true)
+        return true
       },
       onTwist: (turn, { fresh }) => {
         const target = !isFlat() && grab(fresh)
@@ -730,9 +739,10 @@ export function CameraRig({ ref, view, shotId, buildingId, area, dragMode, take,
       mouseButtons={flat ? FLAT_BUTTONS : DRAG_BUTTONS[dragMode]}
       touches={flat ? FLAT_TOUCHES : DRAG_TOUCHES[dragMode]}
       enableRotate={!flat}
-      enableDamping
+      // The flat map stays under the hand, and stops where that stops.
+      enableDamping={!flat}
       {...HANDLING[HANDHELD || size.width <= PHONE_WIDTH ? 'finger' : 'mouse']}
-      zoomSpeed={0.6}
+      zoomSpeed={flat ? 1 : 0.6}
       screenSpacePanning={false}
       minDistance={MIN_DISTANCE}
       maxDistance={MAX_DISTANCE}

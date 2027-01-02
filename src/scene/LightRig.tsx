@@ -139,12 +139,19 @@ export function LightRig({ view, theme, still }: LightRigProps) {
   useFrame(() => {
     const lights = [key.current, sun.current]
     const s = shade.current
+    if (view.freed) {
+      // There is nothing to cast one. Both are drawn anew as soon as there is.
+      gl.shadowMap.needsUpdate = false
+      return
+    }
     if (gl.shadowMap.needsUpdate) s.owed = lights.length
     const now = performance.now()
-    const wait = PORTABLE && !still && now - s.at < (view.moving ? SHADOW_REST : SHADOW_LEAST)
-    gl.shadowMap.needsUpdate = !wait && (s.owed > 0 || view.shadowDue)
+    // At first, and after the Lite map, they have none yet. Those cannot wait.
+    const missing = lights.some((light) => !light?.shadow.map)
+    const wait = !missing && PORTABLE && !still && now - s.at < (view.moving ? SHADOW_REST : SHADOW_LEAST)
+    gl.shadowMap.needsUpdate = !wait && (missing || s.owed > 0 || view.shadowDue)
     if (!gl.shadowMap.needsUpdate) return
-    const both = still || lights.some((light) => !light?.shadow.map)
+    const both = still || missing
     view.shadowDue = false
     s.turn = 1 - s.turn
     s.at = now

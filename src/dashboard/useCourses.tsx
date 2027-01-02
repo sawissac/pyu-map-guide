@@ -122,10 +122,10 @@ export function useCourses(tools: Tools): TabView {
         </PanelPart>
         <PanelPart title="This major">
           {form === 'major' && <MajorForm key={m.id} tools={tools} major={m} onSaved={() => setForm(null)} />}
-          <div className="use-courses__actions">
+          <div className="panel__actions">
             <button type="button" className="use-courses__change" aria-expanded={form === 'major'} data-testid="courses-major-change-button" onClick={() => setForm(form === 'major' ? null : 'major')}>
               {form === 'major' ? <IconX className="use-courses__icon" stroke={2} aria-hidden="true" /> : <IconPencil className="use-courses__icon" stroke={1.9} aria-hidden="true" />}
-              {form === 'major' ? 'Cancel' : 'Change code or name'}
+              {form === 'major' ? 'Cancel' : 'Edit major'}
             </button>
             <RemoveButton
               label="Delete major"
@@ -164,7 +164,7 @@ export function useCourses(tools: Tools): TabView {
             }}
           />
         )}
-        <div className="use-courses__actions">
+        <div className="panel__actions">
           <AddButton label="New semester" open={form === 'semester'} onPress={() => setForm(form === 'semester' ? null : 'semester')} testId="courses-semester-add-button" />
           {semester && form !== 'semester' && (
             <RemoveButton

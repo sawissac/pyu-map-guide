@@ -27,8 +27,8 @@ export const freeOf = (box: { width: number; height: number }) =>
   stacked.matches ? { top: BUTTONS, width: box.width, height: box.height * (1 - MID) - BUTTONS } : { top: 0, width: box.width - Math.min(25 * 16, window.innerWidth * 0.46) - 16, height: box.height }
 
 /** The panel as a sheet to drag up and down by whatever has `data-grip`. Beside the map it does nothing. */
-export function useSheet() {
-  const [stop, setStop] = useState<Stop>('mid')
+export function useSheet(first: Stop = 'mid') {
+  const [stop, setStop] = useState<Stop>(first)
   const sheet = useRef<HTMLElement>(null)
   const drag = useRef<{ id: number; from: number; height: number; y: number; at: number; speed: number; moved: boolean } | null>(null)
   /** Set from the end of a drag until the click that follows it. */
@@ -86,9 +86,9 @@ export function useSheet() {
     event.stopPropagation()
     event.preventDefault()
   }
-  /** Typing needs room above the keyboard. */
+  /** Typing needs room above the keyboard, and a list to choose from needs it for itself. */
   const onFocus = (event: FocusEvent<HTMLElement>) => {
-    if (stacked.matches && event.target.matches('input, textarea')) setStop('full')
+    if (stacked.matches && event.target.matches('input, textarea, [role=option]')) setStop('full')
   }
 
   /** At least half open, for something that was just opened. */

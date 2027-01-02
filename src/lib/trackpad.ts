@@ -4,6 +4,8 @@ type Trackpad = {
   onSlide: (dx: number, dy: number, now: { fresh: boolean; turning: boolean }) => void
   /** Two fingers went apart or together: how many times nearer, and where in the window. */
   onPinch: (nearer: number, x: number, y: number, now: { fresh: boolean }) => void
+  /** A mouse wheel turned by a notch: how far down, in CSS pixels, and where in the window. Answers whether that did anything. */
+  onNotch?: (down: number, x: number, y: number) => boolean
   /** Two fingers twisted, clockwise, in radians. Only Safari tells. */
   onTwist?: (turn: number, now: { fresh: boolean }) => void
 }
@@ -87,11 +89,12 @@ const learn = (device: Device) => {
 }
 
 /**
- * Listens for a trackpad over `nodes`. The notches of a mouse wheel pass by untouched, for whoever else listens there.
+ * Listens for a trackpad over `nodes`. The notches of a mouse wheel that `onNotch` has no use for pass by untouched, for
+ * whoever else listens there.
  * A wheel that scrolls smoothly counts as a pinch, since it sends far too many events to take each for a notch.
  * `fresh` marks the start of a swipe. The rest includes its run-out, which a Mac sends on after the fingers have left.
  */
-export function watchTrackpad(nodes: Element[], { onSlide, onPinch, onTwist }: Trackpad) {
+export function watchTrackpad(nodes: Element[], { onSlide, onPinch, onNotch, onTwist }: Trackpad) {
   const watch = new AbortController()
   const { signal } = watch
   /** The scroll under way: whether it goes by notches, how many events it has had, and which ways it went. */
@@ -146,7 +149,10 @@ export function watchTrackpad(nodes: Element[], { onSlide, onPinch, onTwist }: T
       scroll.notched = true
       learn('wheel')
     }
-    if (scroll.notched) return
+    if (scroll.notched) {
+      if (onNotch?.(pixelsDown(event), event.clientX, event.clientY)) take(event)
+      return
+    }
     take(event)
     scroll.across ||= event.deltaX !== 0
     scroll.down ||= event.deltaY !== 0

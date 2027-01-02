@@ -45,6 +45,7 @@ import { Grass } from './Grass'
 import { Ground } from './Ground'
 import { GroundPaint } from './GroundPaint'
 import { LightRig } from './LightRig'
+import { LiteMemory } from './LiteMemory'
 import { MarkerProjector } from './MarkerProjector'
 import { Meadow } from './Meadow'
 import { PaperMap } from './PaperMap'
@@ -272,6 +273,7 @@ export default function CampusStage({
         onReframe={onReframe}
       />
       <Culling view={view} culler={culler} revealed={revealed} />
+      <LiteMemory view={view} flat={flat} />
       <CinemaRenderer view={view} polygons={polygons} />
       <MarkerProjector view={view} nodes={markers} anchors={anchors} names={names} />
       {!revealed && <RouteWarmUp />}

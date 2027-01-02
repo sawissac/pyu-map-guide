@@ -1,5 +1,6 @@
 import { IconBuildings, IconCalendarEvent, IconDoorExit, IconMap2, IconMinus, IconPlus, IconRoute, IconSpeakerphone } from '@tabler/icons-react'
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { useQueryStates } from 'nuqs'
+import { lazy, Suspense, useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import type { Rider } from './lib/character'
 import './App.css'
 import { ActivityPanel } from './components/ActivityPanel'
@@ -34,7 +35,7 @@ import { Toast, type ToastMessage } from './components/Toast'
 import { ToolButton } from './components/ToolButton'
 import type { Activity } from './data/activities'
 import { CAMPUS_NAME, type Landmark } from './data/campus'
-import { useCampusData, walkBetween } from './lib/campusData'
+import { useCampusData, useCampusSettled, walkBetween, walkFor } from './lib/campusData'
 import type { MarkerNodes } from './lib/markerNodes'
 import { JUNCTIONS, junctionsAlong } from './lib/routes'
 import { markRead, useReadAnnouncements } from './lib/readAnnouncements'
@@ -43,7 +44,8 @@ import { mapUnder, useDragThrough } from './lib/dragThrough'
 import type { DragMode, ShotId } from './lib/shots'
 import type { CameraHandle } from './scene/view'
 import { setTheme, useTheme } from './lib/theme'
-import { useWeather } from './lib/weather'
+import { opened, VIEW, type ViewLink } from './lib/viewLink'
+import { useSeason, useWeather } from './lib/weather'
 
 const loadStage = () => import('./scene/CampusStage')
 const CampusStage = lazy(loadStage)
@@ -108,7 +110,7 @@ export default function App() {
   const photoNodes: PhotoNodes = { frame: photoFrame, focus: photoFocus }
   /** Bumped on every request, so asking for the current shot again re-frames it. */
   const [take, setTake] = useState(0)
-  const [showCodes, setShowCodes] = useState(true)
+  const [showCodes, setShowCodes] = useState(opened.codes ?? true)
   /** Whether the map shows the polygons it is built of, be it the model or the flat one. */
   const [polygons, setPolygons] = useState(false)
   /** On a phone, the building sidebar folds down to the picked building. */
@@ -121,8 +123,15 @@ export default function App() {
   const [topMenu, setTopMenu] = useState(true)
   const [ends, setEnds] = useState<Record<RouteEnd, string | null>>({ from: null, to: null })
   const [choosing, setChoosing] = useState<RouteEnd | null>('from')
+  /** Whether the directions show the questions that admins answered, in place of a walk of one's own. */
+  const [questioning, setQuestioning] = useState(false)
+  /** The question whose place or route is on the map. */
+  const [questionId, setQuestionId] = useState<string | null>(null)
   /** Whether the campus shows as a model or as a flat map, and that on its desk or by itself. It stays as picked while the page is open. */
-  const [mapType, setMapType] = useState<MapType>('3d')
+  const [mapType, setMapType] = useState<MapType>(opened.map ?? '3d')
+  const [, setAddress] = useQueryStates(VIEW)
+  /** What the address asked for when the page was opened, until the map shows it. */
+  const [wanted, setWanted] = useState<ViewLink | null>(opened)
   const camera = useRef<CameraHandle>(null)
   /** The building whose details were last asked for. */
   const [detailsId, setDetailsId] = useState<string | null>(null)
@@ -155,13 +164,23 @@ export default function App() {
   const savedIds = useSavedPlaces()
 
   const data = useCampusData()
-  const { landmarks, activities, announcements } = data
+  const settled = useCampusSettled()
+  const season = useSeason()
+  const { landmarks, activities, announcements, questions } = data
   const readIds = useReadAnnouncements()
   const unread = announcements.filter((a) => !readIds.includes(a.id))
   const isShown = (id: string) => landmarks.some((l) => l.id === id) || JUNCTIONS.some((j) => j.id === id) || isTower(id)
 
-  const route = useMemo(() => (ends.from && ends.to ? walkBetween(data, ends.from, ends.to) : null), [data, ends])
   const routing = panel === 'route'
+  /** Fresh data can take the questions away, and then there is nothing but the directions. */
+  const asking = routing && questioning && questions.length > 0
+  const question = (asking && questions.find((q) => q.id === questionId)) || null
+  /** The place that answers it, if that is not a route. */
+  const answerId = question && !question.to ? question.from : null
+  const route = useMemo(() => {
+    if (asking) return question && walkFor(data, question)
+    return ends.from && ends.to ? walkBetween(data, ends.from, ends.to) : null
+  }, [asking, data, ends, question])
   /** The flat map is a drawn map laid on the board and seen from straight above. Exploring is for the model. */
   const flat = mapType !== '3d' && !roaming
   /** The flat map by itself, without the desk and the room around it. That makes it light to draw. */
@@ -174,14 +193,14 @@ export default function App() {
   /** While an activity shows, its building has the only marker on the map. */
   const onlyId = shownActivity ? buildingId : null
   /** Beside directions, buildings show no more than their codes. Any building can still be pressed on the model. */
-  const markedIds = useMemo(() => (onlyId ? [onlyId] : landmarks.filter((l) => !routing || l.codes?.length).map((l) => l.id)), [landmarks, onlyId, routing])
+  const markedIds = useMemo(() => (onlyId ? [onlyId] : landmarks.filter((l) => !routing || l.codes?.length || l.id === answerId).map((l) => l.id)), [answerId, landmarks, onlyId, routing])
   /** Every point is on the map while an end is being chosen. After that, only the chosen ones are. */
-  const choosingOnMap = routing && choosing !== null
+  const choosingOnMap = routing && !asking && choosing !== null
   const pointIds = useMemo(
-    () => JUNCTIONS.map((j) => j.id).filter((id) => choosingOnMap || (route && (id === route.from || id === route.to))),
-    [choosingOnMap, route],
+    () => JUNCTIONS.map((j) => j.id).filter((id) => choosingOnMap || id === answerId || id === buildingId || (route && (id === route.from || id === route.to))),
+    [answerId, buildingId, choosingOnMap, route],
   )
-  const activeIds = route || routing ? [ends.from, ends.to] : [buildingId]
+  const activeIds = asking ? [answerId ?? route?.from, route?.to] : route || routing ? [ends.from, ends.to] : [buildingId]
 
   const frame = useCallback((id: ShotId) => {
     // Any view of the map takes the camera back from the ball.
@@ -320,10 +339,53 @@ export default function App() {
     if (shotId === 'route') frame(hasRoom() ? 'route' : 'campus')
   }
 
+  /** Goes back to the whole map from the answer of a question. */
+  const leaveAnswer = () => {
+    setQuestionId(null)
+    setBuildingId(null)
+    if (shotId === 'route' || shotId === 'closeup') frame(hasRoom() ? 'route' : 'campus')
+  }
+
+  /** Changes between the directions and the questions. Each starts over, as they share the map. */
+  const ask = (next: boolean) => {
+    if (next === asking) return
+    setBuildingId(null)
+    setFolded(false)
+    setQuestionId(null)
+    setQuestioning(next)
+    forgetRoute()
+    frame(hasRoom() ? 'route' : 'campus')
+  }
+
+  /** Plans a walk to the place that answers a question. Only its start is left to choose. */
+  const walkToAnswer = (id: string) => {
+    setBuildingId(null)
+    setQuestionId(null)
+    setQuestioning(false)
+    forgetRoute()
+    setEnds({ from: null, to: id })
+    frame(hasRoom() ? 'route' : 'campus')
+  }
+
+  /** Shows the place or the route of a question on the map, or all questions again. */
+  const pickQuestion = (id: string | null) => {
+    const picked = questions.find((q) => q.id === id)
+    if (!picked) {
+      setFolded(false)
+      leaveAnswer()
+      return
+    }
+    setQuestionId(picked.id)
+    setFolded(true)
+    // A place is shown as a picked building is.
+    setBuildingId(picked.to ? null : picked.from)
+    frame(picked.to ? 'route' : 'closeup')
+  }
+
   /** Folds the phone's panel. The map fills the room this makes, so that places can be pressed on it. */
   const foldPanel = (next: boolean) => {
     setFolded(next)
-    if (choosing) frame(next ? 'above' : 'route')
+    if (asking ? !question : choosing) frame(next ? 'above' : 'route')
   }
 
   const openPanel = (next: Panel) => {
@@ -339,8 +401,11 @@ export default function App() {
     // A route is only there while its panel is.
     if (routing) {
       forgetRoute()
-      if (shotId === 'route') frame('campus')
+      if (answerId) setBuildingId(null)
+      if (shotId === 'route' || answerId) frame('campus')
     }
+    setQuestioning(false)
+    setQuestionId(null)
     if (next === 'route') {
       // Looking for a place means sliding along the map, not turning it.
       setDragMode('move')
@@ -366,8 +431,10 @@ export default function App() {
     setActivityId(null)
     if (!routing) return
     forgetRoute()
+    setQuestionId(null)
+    if (answerId) setBuildingId(null)
     // A phone also looks from above while places are pressed on the map.
-    if (shotId === 'route' || (shotId === 'above' && narrowQuery.matches)) frame('campus')
+    if (shotId === 'route' || answerId || (shotId === 'above' && narrowQuery.matches)) frame('campus')
   }
 
   /** Opens photo mode on the view as it is now. */
@@ -410,11 +477,74 @@ export default function App() {
   if (laidOut !== landmarks) {
     setLaidOut(landmarks)
     if ([ends.from, ends.to].some((id) => id && !isShown(id))) clearRoute()
+    if (questionId && !questions.some((q) => q.id === questionId)) leaveAnswer()
     if (buildingId && !isShown(buildingId)) {
       setBuildingId(null)
       if (shotId === 'closeup') frame('campus')
     }
   }
+
+  /** Shows what the address asks for. Does nothing yet while that may still come with the data. */
+  const follow = useEffectEvent((link: ViewLink) => {
+    const known = (id: string | null) => id !== null && isShown(id)
+    const asksFor = link.question ? [questions.some((q) => q.id === link.question)] : link.panel === 'directions' ? [link.from, link.to].filter((id) => id !== null).map(known) : link.place ? [known(link.place)] : []
+    if (asksFor.includes(false)) {
+      if (!settled) return
+      say('What this link leads to is no longer on the map.')
+      setWanted(null)
+      return
+    }
+    setWanted(null)
+    if (link.question) {
+      setPanel('route')
+      setQuestioning(true)
+      pickQuestion(link.question)
+    } else if (link.panel === 'directions' || link.panel === 'questions') {
+      const walk = link.from && link.to && link.from !== link.to ? walkBetween(data, link.from, link.to) : null
+      setPanel('route')
+      setQuestioning(link.panel === 'questions')
+      setEnds(walk || !link.from || !link.to ? { from: link.from, to: link.to } : { from: null, to: link.to })
+      setChoosing(walk ? null : link.from && !link.to ? 'to' : 'from')
+      setFolded(walk !== null)
+      frame(walk || hasRoom() ? 'route' : 'campus')
+    } else if (link.place) {
+      const id = link.place
+      const building = data.buildings.some((b) => b.id === id)
+      const activity = link.panel === 'activity' && activities.find((a) => a.landmarkId === id)
+      if (activity) return pickActivity(activity)
+      setBuildingId(id)
+      setListFolded(true)
+      // There is no more to tell about a tower or a point of the paths.
+      if (landmarks.some((l) => l.id === id)) setPanel('buildings')
+      if (building && (link.panel === 'details' || link.room)) openDetails(id, link.room ?? undefined)
+      frame('closeup')
+    } else if (link.panel === 'news') setPanel('announcements')
+    else if (link.panel === 'buildings' || link.panel === 'activity') setPanel(link.panel)
+  })
+  useEffect(() => {
+    if (!ready || !wanted) return
+    const timer = setTimeout(() => follow(wanted))
+    return () => clearTimeout(timer)
+  }, [data, ready, settled, wanted])
+
+  /** The view as the address tells it. What is as always is left out. */
+  const address: ViewLink = {
+    map: mapType === '3d' ? null : mapType,
+    panel: routing ? (asking ? (question ? null : 'questions') : 'directions') : detailing ? 'details' : panel === 'announcements' ? 'news' : panel === 'activity' ? 'activity' : panel === 'buildings' && !buildingId ? 'buildings' : null,
+    place: routing ? null : buildingId,
+    room: detailing ? (wantedRoom ?? null) : null,
+    from: routing && !asking ? ends.from : null,
+    to: routing && !asking ? ends.to : null,
+    question: question?.id ?? null,
+    // These are only there while they are as the link asked.
+    theme: theme === opened.theme ? theme : null,
+    season: season === opened.season ? season : null,
+    codes: showCodes ? null : false,
+  }
+  const written = JSON.stringify(address)
+  useEffect(() => {
+    if (!wanted) void setAddress(JSON.parse(written) as ViewLink)
+  }, [setAddress, wanted, written])
 
   /** On the map, a press picks an end of the route while one is being chosen, and a building otherwise. */
   const press = (id: string) => {
@@ -424,8 +554,9 @@ export default function App() {
     if (!isShown(id)) return
     if (isTower(id)) {
       toggleTower(id)
-    } else if (routing && choosing) pickEnd(id)
-    else if (!route) toggleBuilding(id)
+    } else if (choosingOnMap) pickEnd(id)
+    // The questions are left alone by a press beside them, as its panel would take their place.
+    else if (!route && !asking) toggleBuilding(id)
   }
 
   // The pointer can leave the window straight from a building.
@@ -484,8 +615,8 @@ export default function App() {
               shotId={flat ? 'flat' : shotId}
               // The camera stays with the picked building while directions open. Only its colour stops standing out.
               buildingId={buildingId}
-              highlighted={!routing}
-              flatOn={shotId === 'closeup' && !routing && !isTower(buildingId) ? buildingId : null}
+              highlighted={!routing || answerId !== null}
+              flatOn={shotId === 'closeup' && (!routing || answerId) && !isTower(buildingId) ? buildingId : null}
               // A camera is turned to aim it. Two fingers or the other button slide it along.
               dragMode={photographing ? 'rotate' : dragMode}
               take={take}
@@ -690,6 +821,12 @@ export default function App() {
                     route={route}
                     problem={problem}
                     savedIds={savedIds}
+                    questions={questions}
+                    asking={asking}
+                    onAsking={ask}
+                    question={question}
+                    onQuestion={pickQuestion}
+                    onWalkTo={walkToAnswer}
                   />
                 </div>
 

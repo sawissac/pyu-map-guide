@@ -45,7 +45,7 @@
 }
 
 .small-form__foot {
-  display: flex;
+  display: grid;
 }
 
 @media (prefers-reduced-motion: reduce) {

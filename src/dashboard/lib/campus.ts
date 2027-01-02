@@ -61,6 +61,17 @@ export type SemesterCourseRow = { semester_id: string; course_id: string }
 export type CourseRoomRow = { semester_id: string; room_id: string; course_id: string }
 /** `ends_on` is the last day it shows, or null for no end. */
 export type Announcement = { id: string; title: string; message: string; ends_on: string | null; is_active: boolean; created_at: string }
+/** What visitors ask, with its answer: the route from one point to another, past the junctions of `via`. Without an end it is just the place of `from_point_id`. */
+export type Question = {
+  id: string
+  title: string
+  description: string | null
+  from_point_id: string
+  to_point_id: string | null
+  via: string[]
+  position: number
+  is_active: boolean
+}
 export type StopRow = { route_id: string; position: number; point_id: string }
 
 export type Building = BuildingRow & {
@@ -109,6 +120,8 @@ export type Campus = {
   courses: Course[]
   /** Newest first. */
   announcements: Announcement[]
+  /** In the order visitors see them. */
+  questions: Question[]
 }
 
 export type Rows = {
@@ -128,6 +141,7 @@ export type Rows = {
   semesterCourses: SemesterCourseRow[]
   courseRooms: CourseRoomRow[]
   announcements: Announcement[]
+  questions: Question[]
 }
 
 export function middleOf(points: MapPoint[]): MapPoint {
@@ -226,10 +240,11 @@ export function joined(rows: Rows): Campus {
       }))
       .sort((a, b) => byName(a.code, b.code)),
     announcements: rows.announcements.toSorted((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at)),
+    questions: rows.questions.toSorted((a, b) => a.position - b.position || byName(a.title, b.title)),
   }
 }
 
-export const NO_CAMPUS: Campus = { buildings: [], codes: [], rooms: [], activities: [], places: [], routes: [], parties: [], majors: [], semesters: [], courses: [], announcements: [] }
+export const NO_CAMPUS: Campus = { buildings: [], codes: [], rooms: [], activities: [], places: [], routes: [], parties: [], majors: [], semesters: [], courses: [], announcements: [], questions: [] }
 
 /** The campus as it will be once some things are deleted, with all that goes with them. What is untouched stays the same object. */
 export function without(campus: Campus, gone: ReadonlySet<string>): Campus {
@@ -255,6 +270,7 @@ export function without(campus: Campus, gone: ReadonlySet<string>): Campus {
     majors: campus.majors.filter(stays),
     semesters: campus.semesters.filter(stays),
     announcements: campus.announcements.filter(stays),
+    questions: campus.questions.filter((q) => stays(q) && !lost.has(q.from_point_id) && !lost.has(q.to_point_id ?? '')),
     courses: campus.courses.filter(stays).map((c) => ({
       ...c,
       majors: c.majors.filter((id) => !gone.has(id)),

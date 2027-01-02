@@ -177,7 +177,7 @@ export function ActivityEditor({ tools, activity, start, pressed, onPlace, onBac
                     <div className="activity-editor__row">
                       <button type="button" className="activity-editor__small" disabled={!row.on_date} data-testid={`activity-editor-repeat-button-${row.key}`} onClick={() => repeat(row)}>
                         <IconCalendarPlus className="activity-editor__icon" stroke={1.9} aria-hidden="true" />
-                        Again a week later
+                        Again in a week
                       </button>
                       {draft.sessions.length > 1 && (
                         <button type="button" className="activity-editor__small" data-testid={`activity-editor-time-remove-button-${row.key}`} onClick={() => set({ sessions: draft.sessions.filter((s) => s !== row) })}>

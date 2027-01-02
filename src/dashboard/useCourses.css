@@ -97,18 +97,10 @@
   translate: 0.25rem;
 }
 
-/* What can be done with the thing above. A question of the second takes the whole width. */
-.use-courses__actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.25rem;
-}
-
 .use-courses__change {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 0.5rem;
   min-height: 2.5rem;
   margin: 0;

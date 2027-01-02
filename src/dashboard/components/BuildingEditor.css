@@ -192,7 +192,7 @@
 .building-editor__link {
   display: inline-flex;
   align-items: center;
-  align-self: flex-start;
+  justify-content: center;
   gap: 0.5rem;
   min-height: 2.5rem;
   margin: 0;

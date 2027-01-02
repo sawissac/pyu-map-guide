@@ -1,17 +1,24 @@
-import { IconAlertCircle, IconArrowsUpDown, IconSearch, IconX } from '@tabler/icons-react'
+import { IconAlertCircle, IconArrowsUpDown, IconRoute, IconSearch, IconX } from '@tabler/icons-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Landmark } from '../data/campus'
-import { answersTo, roomFor, useCampusData } from '../lib/campusData'
+import { answersTo, roomFor, useCampusData, type CampusQuestion } from '../lib/campusData'
 import { lettersFor } from '../lib/landmarkIcons'
 import { useMorph } from '../lib/motion'
 import { JUNCTIONS, type Route, type RouteStop } from '../lib/routes'
 import { Confetti } from './Confetti'
 import { CodeGroup } from './CodeGroup'
+import { RouteQuestions } from './RouteQuestions'
 import { SignIcon } from './SignIcon'
 import './RoutePanel.css'
 
 /** One end of the route. */
 export type RouteEnd = 'from' | 'to'
+
+/** The two sides of the panel. They know nothing of each other's route. */
+const SIDES = [
+  { id: 'walk', label: 'Plan a walk', asking: false },
+  { id: 'questions', label: 'Questions', asking: true },
+] as const
 
 type RoutePanelProps = {
   open: boolean
@@ -31,6 +38,17 @@ type RoutePanelProps = {
   /** What went wrong with the last pick, in words. `id` changes on every try. */
   problem: { id: number; text: string } | null
   savedIds: readonly string[]
+  /** What admins have answered. Without any there is nothing but the directions. */
+  questions: CampusQuestion[]
+  /** Whether the questions show in place of the directions. */
+  asking: boolean
+  onAsking: (asking: boolean) => void
+  /** The question whose answer is on the map. `route` is then its walk, if it has one and the paths still lead there. */
+  question: CampusQuestion | null
+  /** Null for going back to all of them. */
+  onQuestion: (id: string | null) => void
+  /** Plans a walk to the place that answers a question. */
+  onWalkTo: (id: string) => void
 }
 
 const PROMPTS: Record<RouteEnd, string> = {
@@ -68,6 +86,41 @@ function PoppingNumber({ value }: { value: number }) {
   )
 }
 
+/** How long a walk takes, and its steps. */
+function Walk({ route, landmarks }: { route: Route; landmarks: Landmark[] }) {
+  return (
+    <>
+      <div className="route-panel__summary">
+        <span className="route-panel__success" aria-hidden="true">
+          <svg className="route-panel__tick" viewBox="0 0 24 24">
+            <path className="route-panel__tick-line" d="M5.5 12.5l4.3 4.3l8.7 -9.3" pathLength="1" />
+          </svg>
+          <Confetti />
+        </span>
+        <p className="route-panel__time">
+          <PoppingNumber value={route.minutes} />
+          <span className="route-panel__unit">min walk</span>
+        </p>
+        <p className="route-panel__distance">{route.metres.toLocaleString('en')} m</p>
+      </div>
+      <ol className="route-panel__steps" data-testid="route-panel-step-list">
+        {route.stops.map((stop, i) => (
+          <li key={`${stop.id}-${stop.after}`} className="route-panel__step" style={{ animationDelay: `${0.3 + Math.min(i, 9) * 0.05}s` }}>
+            <span className="route-panel__stop">{stop.id}</span>
+            <span className="route-panel__step-text">{TURNS[stop.turn]}</span>
+            <span className="route-panel__step-distance">{stop.after} m</span>
+          </li>
+        ))}
+        <li className="route-panel__step" style={{ animationDelay: `${0.3 + Math.min(route.stops.length, 9) * 0.05}s` }}>
+          <span className="route-panel__stop route-panel__stop--end" aria-hidden="true" />
+          <span className="route-panel__step-text">Arrive at {placeName(landmarks, route.to)}</span>
+          <span className="route-panel__step-distance">{route.metres} m</span>
+        </li>
+      </ol>
+    </>
+  )
+}
+
 /** Asks where to start and where to go, then shows the way. */
 export function RoutePanel({
   open,
@@ -84,6 +137,12 @@ export function RoutePanel({
   route,
   problem,
   savedIds,
+  questions,
+  asking,
+  onAsking,
+  question,
+  onQuestion,
+  onWalkTo,
 }: RoutePanelProps) {
   const [query, setQuery] = useState('')
   /** Text that was just cleared, kept for as long as it takes to dissolve. */
@@ -102,12 +161,12 @@ export function RoutePanel({
   const junctions = useMemo(() => JUNCTIONS.filter((j) => matches(`point ${j.id}`, query)), [query])
 
   // The list of places folds by itself. The steps leave at once, so the sheet closes over them.
-  useMorph(panel, open && route && !choosing ? String(folded) : null)
+  useMorph(panel, open && route && (asking || !choosing) ? String(folded) : null)
 
   useEffect(() => {
     // Leave the keyboard down on phones, where the list is what people need to see.
-    if (open && choosing && window.matchMedia('(hover: hover)').matches) search.current?.focus({ preventScroll: true })
-  }, [open, choosing])
+    if (open && choosing && !asking && window.matchMedia('(hover: hover)').matches) search.current?.focus({ preventScroll: true })
+  }, [open, choosing, asking])
 
   const pick = (id: string) => {
     setQuery('')
@@ -119,11 +178,14 @@ export function RoutePanel({
     search.current?.focus()
   }
 
-  const foldLabel = choosing ? (folded ? 'Show list' : 'Use map') : folded ? 'Show steps' : 'Hide steps'
-  const panelClass = ['route-panel', open && 'route-panel--open', folded && 'route-panel--folded', route && !choosing && 'route-panel--following']
+  const listing = asking ? !question : choosing !== null
+  const foldLabel = listing ? (folded ? 'Show list' : 'Use map') : folded ? 'Show steps' : 'Hide steps'
+  const panelClass = ['route-panel', open && 'route-panel--open', folded && 'route-panel--folded', route && !listing && 'route-panel--following']
     .filter(Boolean)
     .join(' ')
-  const heading = choosing ? PROMPTS[choosing] : route ? 'Follow the blue line' : 'Plan a walk'
+  const planning = choosing ? PROMPTS[choosing] : route ? 'Follow the blue line' : 'Plan a walk'
+  const answered = question && !question.to ? 'Here it is' : route ? 'Follow the blue line' : 'No path leads there now'
+  const heading = asking ? (question ? answered : 'What are you looking for?') : planning
   const ends = [
     { end: 'from', label: 'Start', value: placeName(landmarks, from) },
     { end: 'to', label: 'Destination', value: placeName(landmarks, to) },
@@ -166,141 +228,152 @@ export function RoutePanel({
         <h2 key={heading} className="route-panel__heading" aria-live="polite">
           {heading}
         </h2>
-        <button type="button" className="route-panel__fold" data-testid="route-panel-fold-button" onClick={() => onFold(!folded)}>
-          {foldLabel}
-        </button>
+        {/* Without a route there is nothing to fold away. */}
+        {(listing || route) && (
+          <button type="button" className="route-panel__fold" data-testid="route-panel-fold-button" onClick={() => onFold(!folded)}>
+            {foldLabel}
+          </button>
+        )}
         <button type="button" className="route-panel__close" data-testid="route-panel-close-button" onClick={onClose}>
           <IconX className="route-panel__close-icon" stroke={1.9} aria-hidden="true" />
           <span className="route-panel__close-label">Close</span>
         </button>
       </div>
 
-      <div key={problem?.id} className={problem ? 'route-panel__ends route-panel__ends--wrong' : 'route-panel__ends'}>
-        <div className="route-panel__fields">
-          {ends.map(({ end, label, value }) => (
+      {questions.length > 0 && (
+        <div className="route-panel__sides" role="group" aria-label="Directions or questions">
+          {SIDES.map(({ id, label, asking: on }) => (
             <button
-              key={end}
+              key={id}
               type="button"
-              className={choosing === end ? 'route-panel__field route-panel__field--choosing' : 'route-panel__field'}
-              aria-expanded={choosing === end}
-              aria-controls="route-panel-picker"
-              data-testid={`route-panel-${end}-button`}
-              onClick={() => onChoose(choosing === end && from && to ? null : end)}
+              className={on === asking ? 'route-panel__side route-panel__side--selected' : 'route-panel__side'}
+              aria-pressed={on === asking}
+              data-testid={`route-panel-${id}-side-button`}
+              onClick={() => onAsking(on)}
             >
-              <span className={end === 'from' ? 'route-panel__dot' : 'route-panel__dot route-panel__dot--end'} aria-hidden="true" />
-              <span className="route-panel__field-text">
-                <span className="route-panel__field-label">{label}</span>
-                <span key={value} className={value ? 'route-panel__value' : 'route-panel__value route-panel__value--empty'}>
-                  {value ?? 'Choose'}
-                </span>
-              </span>
+              {label}
             </button>
           ))}
         </div>
-        <button
-          type="button"
-          className="route-panel__swap"
-          aria-label="Swap start and destination"
-          disabled={!from && !to}
-          data-testid="route-panel-swap-button"
-          onClick={onSwap}
-        >
-          <IconArrowsUpDown className="route-panel__swap-icon" stroke={1.75} aria-hidden="true" />
-        </button>
-      </div>
-
-      {problem && (
-        <p className="route-panel__problem" role="alert" data-testid="route-panel-error-message">
-          <IconAlertCircle className="route-panel__problem-icon" stroke={2} aria-hidden="true" />
-          {problem.text}
-        </p>
       )}
 
-      <div id="route-panel-picker" className={choosing ? 'route-panel__picker route-panel__picker--open' : 'route-panel__picker'} inert={!choosing}>
-        <div className="route-panel__picker-inner">
-          <div className="route-panel__search">
-            <IconSearch className="route-panel__search-icon" stroke={1.75} aria-hidden="true" />
-            <input
-              ref={search}
-              type="text"
-              className="route-panel__input"
-              value={query}
-              placeholder="Name, code, room or point"
-              aria-label="Search places"
-              autoComplete="off"
-              spellCheck={false}
-              data-testid="route-panel-search-input"
-              onChange={(event) => setQuery(event.target.value)}
-              onKeyDown={(event) => {
-                const first = places[0]?.id ?? junctions[0]?.id
-                if (event.key === 'Enter' && query && first) pick(first)
-              }}
-            />
-            {cleared !== null && (
-              <span className="route-panel__ghost" aria-hidden="true" onAnimationEnd={() => setCleared(null)}>
-                {cleared}
-              </span>
-            )}
-            {query && (
-              <button type="button" className="route-panel__erase" aria-label="Clear search" data-testid="route-panel-erase-button" onClick={clearSearch}>
-                <IconX className="route-panel__erase-icon" stroke={2} aria-hidden="true" />
+      {asking ? (
+        <RouteQuestions questions={questions} question={question} folded={folded} onPick={onQuestion} onBack={() => onQuestion(null)}>
+          {question && !question.to && (
+            <div className="route-panel__place" data-testid="route-panel-place-content">
+              <p className="route-panel__place-name">{placeName(landmarks, question.from)}</p>
+              <button type="button" className="route-panel__walk-to" data-testid="route-panel-walk-to-button" onClick={() => onWalkTo(question.from)}>
+                <IconRoute className="route-panel__walk-to-icon" stroke={2} aria-hidden="true" />
+                Directions to here
               </button>
-            )}
+            </div>
+          )}
+          {question?.to && (route ? <Walk route={route} landmarks={landmarks} /> : <p className="route-panel__lost" data-testid="route-panel-lost-message">Ask somebody on campus for the way.</p>)}
+        </RouteQuestions>
+      ) : (
+        <>
+          <div key={problem?.id} className={problem ? 'route-panel__ends route-panel__ends--wrong' : 'route-panel__ends'}>
+            <div className="route-panel__fields">
+              {ends.map(({ end, label, value }) => (
+                <button
+                  key={end}
+                  type="button"
+                  className={choosing === end ? 'route-panel__field route-panel__field--choosing' : 'route-panel__field'}
+                  aria-expanded={choosing === end}
+                  aria-controls="route-panel-picker"
+                  data-testid={`route-panel-${end}-button`}
+                  onClick={() => onChoose(choosing === end && from && to ? null : end)}
+                >
+                  <span className={end === 'from' ? 'route-panel__dot' : 'route-panel__dot route-panel__dot--end'} aria-hidden="true" />
+                  <span className="route-panel__field-text">
+                    <span className="route-panel__field-label">{label}</span>
+                    <span key={value} className={value ? 'route-panel__value' : 'route-panel__value route-panel__value--empty'}>
+                      {value ?? 'Choose'}
+                    </span>
+                  </span>
+                </button>
+              ))}
+            </div>
+            <button
+              type="button"
+              className="route-panel__swap"
+              aria-label="Swap start and destination"
+              disabled={!from && !to}
+              data-testid="route-panel-swap-button"
+              onClick={onSwap}
+            >
+              <IconArrowsUpDown className="route-panel__swap-icon" stroke={1.75} aria-hidden="true" />
+            </button>
           </div>
-          <div className="route-panel__options" data-testid="route-panel-place-list">
-            {!query && <p className="route-panel__hint">Or press a building, a point such as A4, or any path on the map.</p>}
-            <ul className="route-panel__group">{places.map((l) => {
-              const room = roomFor(data, l.id, query)
-              return option(l.id, l.name, room ? `Room ${room} is here` : l.detail, l)
-            })}</ul>
-            {junctions.length > 0 && (
-              <>
-                <h3 className="route-panel__group-title">Points on the map</h3>
-                <ul className="route-panel__group">{junctions.map((j) => option(j.id, `Point ${j.id}`, 'Where paths meet', null))}</ul>
-              </>
-            )}
-            {places.length === 0 && junctions.length === 0 && (
-              <p className="route-panel__hint" data-testid="route-panel-empty-message">
-                Nothing here is called that. Try a building name, a code such as SR, or a point such as A4.
-              </p>
-            )}
-          </div>
-        </div>
-      </div>
 
-      {route && !choosing && (
-        <div key={`${route.from}-${route.to}`} className="route-panel__result" data-testid="route-panel-result-content">
-          <div className="route-panel__summary">
-            <span className="route-panel__success" aria-hidden="true">
-              <svg className="route-panel__tick" viewBox="0 0 24 24">
-                <path className="route-panel__tick-line" d="M5.5 12.5l4.3 4.3l8.7 -9.3" pathLength="1" />
-              </svg>
-              <Confetti />
-            </span>
-            <p className="route-panel__time">
-              <PoppingNumber value={route.minutes} />
-              <span className="route-panel__unit">min walk</span>
+          {problem && (
+            <p className="route-panel__problem" role="alert" data-testid="route-panel-error-message">
+              <IconAlertCircle className="route-panel__problem-icon" stroke={2} aria-hidden="true" />
+              {problem.text}
             </p>
-            <p className="route-panel__distance">{route.metres.toLocaleString('en')} m</p>
+          )}
+
+          <div id="route-panel-picker" className={choosing ? 'route-panel__picker route-panel__picker--open' : 'route-panel__picker'} inert={!choosing}>
+            <div className="route-panel__picker-inner">
+              <div className="route-panel__search">
+                <IconSearch className="route-panel__search-icon" stroke={1.75} aria-hidden="true" />
+                <input
+                  ref={search}
+                  type="text"
+                  className="route-panel__input"
+                  value={query}
+                  placeholder="Name, code, room or point"
+                  aria-label="Search places"
+                  autoComplete="off"
+                  spellCheck={false}
+                  data-testid="route-panel-search-input"
+                  onChange={(event) => setQuery(event.target.value)}
+                  onKeyDown={(event) => {
+                    const first = places[0]?.id ?? junctions[0]?.id
+                    if (event.key === 'Enter' && query && first) pick(first)
+                  }}
+                />
+                {cleared !== null && (
+                  <span className="route-panel__ghost" aria-hidden="true" onAnimationEnd={() => setCleared(null)}>
+                    {cleared}
+                  </span>
+                )}
+                {query && (
+                  <button type="button" className="route-panel__erase" aria-label="Clear search" data-testid="route-panel-erase-button" onClick={clearSearch}>
+                    <IconX className="route-panel__erase-icon" stroke={2} aria-hidden="true" />
+                  </button>
+                )}
+              </div>
+              <div className="route-panel__options" data-testid="route-panel-place-list">
+                {!query && <p className="route-panel__hint">Or press a building, a point such as A4, or any path on the map.</p>}
+                <ul className="route-panel__group">{places.map((l) => {
+                  const room = roomFor(data, l.id, query)
+                  return option(l.id, l.name, room ? `Room ${room} is here` : l.detail, l)
+                })}</ul>
+                {junctions.length > 0 && (
+                  <>
+                    <h3 className="route-panel__group-title">Points on the map</h3>
+                    <ul className="route-panel__group">{junctions.map((j) => option(j.id, `Point ${j.id}`, 'Where paths meet', null))}</ul>
+                  </>
+                )}
+                {places.length === 0 && junctions.length === 0 && (
+                  <p className="route-panel__hint" data-testid="route-panel-empty-message">
+                    Nothing here is called that. Try a building name, a code such as SR, or a point such as A4.
+                  </p>
+                )}
+              </div>
+            </div>
           </div>
-          <ol className="route-panel__steps" data-testid="route-panel-step-list">
-            {route.stops.map((stop, i) => (
-              <li key={`${stop.id}-${stop.after}`} className="route-panel__step" style={{ animationDelay: `${0.3 + Math.min(i, 9) * 0.05}s` }}>
-                <span className="route-panel__stop">{stop.id}</span>
-                <span className="route-panel__step-text">{TURNS[stop.turn]}</span>
-                <span className="route-panel__step-distance">{stop.after} m</span>
-              </li>
-            ))}
-            <li className="route-panel__step" style={{ animationDelay: `${0.3 + Math.min(route.stops.length, 9) * 0.05}s` }}>
-              <span className="route-panel__stop route-panel__stop--end" aria-hidden="true" />
-              <span className="route-panel__step-text">Arrive at {placeName(landmarks, route.to)}</span>
-              <span className="route-panel__step-distance">{route.metres} m</span>
-            </li>
-          </ol>
-          <button type="button" className="route-panel__clear" data-testid="route-panel-clear-button" onClick={onClear}>
-            Clear route
-          </button>
-        </div>
+
+          {route && !choosing && (
+            <div key={`${route.from}-${route.to}`} className="route-panel__result" data-testid="route-panel-result-content">
+              <Walk route={route} landmarks={landmarks} />
+              <button type="button" className="route-panel__clear" data-testid="route-panel-clear-button" onClick={onClear}>
+                Clear route
+              </button>
+            </div>
+          )}
+        </>
       )}
     </aside>
   )

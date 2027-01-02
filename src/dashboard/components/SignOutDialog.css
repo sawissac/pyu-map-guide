@@ -45,9 +45,8 @@
 }
 
 .sign-out-dialog__row {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
   gap: 0.5rem;
   margin-top: 1.25rem;
 }
@@ -55,7 +54,7 @@
 .sign-out-dialog__choice {
   min-height: 2.75rem;
   margin: 0;
-  padding: 0.375rem 1.25rem;
+  padding: 0.375rem 0.5rem;
   border: 0;
   border-radius: 1.375rem;
   background: var(--mist);

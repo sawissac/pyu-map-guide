@@ -93,6 +93,17 @@ One line per id: `<testid>` — Component / element.
 - `route-panel-result-content` — RoutePanel / time, distance and steps
 - `route-panel-step-list` — RoutePanel / list of steps
 - `route-panel-clear-button` — RoutePanel / clears the route
+- `route-panel-walk-side-button` — RoutePanel / shows the directions
+- `route-panel-questions-side-button` — RoutePanel / shows the questions in their place
+- `route-panel-place-content`, `route-panel-walk-to-button` — RoutePanel / the place that answers a question, and directions to it
+- `route-panel-lost-message` — RoutePanel / said when no path leads to the answer any more
+
+## RouteQuestions
+- `route-questions-list` — RouteQuestions / list of questions
+- `route-questions-item-<id>` — RouteQuestions / one question
+- `route-questions-answer-content` — RouteQuestions / the question whose answer is on the map
+- `route-questions-back-button` — RouteQuestions / back to all questions
+- `route-questions-description-content` — RouteQuestions / the description of that question
 
 ## MainMenu and MoreMenu
 The buttons that open a sidebar are listed with it.
@@ -226,6 +237,7 @@ Ids come from the caller.
 ## Dashboard (dashboard)
 - `dashboard-grip-button` — Dashboard / phones only, makes the panel taller or folds it
 - `dashboard-loading-message` — Skeleton / says in a panel that the campus is loading
+- `dashboard-map-link` — Dashboard / opens the map in a new tab
 - `dashboard-message-button` — Dashboard
 - `dashboard-message-content` — Dashboard
 - `dashboard-sign-out-button` — Dashboard
@@ -487,18 +499,20 @@ The cards and the search are for a phone. Elsewhere the table has them.
 - `weather-card-temperature-message` — WeatherCard / the temperature
 
 ## useRoutes (dashboard)
-- `route-editor-<toLowerCase>-clear-button` — useRoutes
+- `route-editor-<start or end>-clear-button` — RouteDrawing
+- `route-editor-<start or end>-…` — Picker inside adds its own endings
 - `route-editor-active-input` — useRoutes
 - `route-editor-both-ways-input` — useRoutes
 - `route-editor-length-content` — useRoutes
 - `route-editor-note-input` — useRoutes
 - `route-editor-remove-…` — the shared part inside adds its own ending
-- `route-editor-stop-earlier-button-<label>` — useRoutes
-- `route-editor-stop-item-<label>` — useRoutes
-- `route-editor-stop-later-button-<label>` — useRoutes
-- `route-editor-stop-list` — useRoutes
-- `route-editor-stop-remove-button-<label>` — useRoutes
+- `route-editor-stop-earlier-button-<label>` — RouteDrawing
+- `route-editor-stop-item-<label>` — RouteDrawing
+- `route-editor-stop-later-button-<label>` — RouteDrawing
+- `route-editor-stop-list` — RouteDrawing
+- `route-editor-stop-remove-button-<label>` — RouteDrawing
 - `route-editor-submit-button` — useRoutes
+- `route-editor-swap-button` — RouteDrawing / swaps the start and the end
 - `route-editor-…` — the shared part inside adds its own ending
 - `routes-panel-add-button` — useRoutes
 - `routes-panel-empty-message` — useRoutes
@@ -506,6 +520,43 @@ The cards and the search are for a phone. Elsewhere the table has them.
 - `routes-panel-shown-switch-<id>` — useRoutes / shows the route to students, or hides it
 - `routes-panel-list` — useRoutes
 - `routes-panel-…` — the shared part inside adds its own ending
+
+## useQuestions (dashboard)
+- `question-editor-active-input` — useQuestions / shows the question to visitors
+- `question-editor-choose-button` — useQuestions / phones only, makes the panel way for the map
+- `question-editor-description-input` — useQuestions
+- `question-editor-length-content` — useQuestions / how long the route is
+- `question-editor-place-…` — useQuestions / the place that answers, the Picker inside adds its own endings
+- `question-editor-<place|route>-kind-button` — useQuestions / answered by one place or by a route
+- `question-editor-remove-…` — the shared part inside adds its own ending
+- `question-editor-special-…` — useQuestions / takes over a special route, the Picker inside adds its own endings
+- `question-editor-state-message` — useQuestions
+- `question-editor-submit-button` — useQuestions
+- `question-editor-title-input` — useQuestions
+- `question-editor-…` — RouteDrawing and Panel inside add their own endings
+- `questions-panel-add-button` — useQuestions
+- `questions-panel-earlier-button-<id>` — useQuestions / moves a question up
+- `questions-panel-empty-message` — useQuestions
+- `questions-panel-item-<id>` — useQuestions
+- `questions-panel-later-button-<id>` — useQuestions / moves a question down
+- `questions-panel-list` — useQuestions
+- `questions-panel-shown-switch-<id>` — useQuestions / shows the question to visitors, or hides it
+
+## useLinks (dashboard)
+- `links-panel` — useLinks / base of Panel
+- `links-panel-<campus|place|route|question>-kind-button` — useLinks / what the link opens
+- `links-panel-beside` — useLinks / base of Picker, the panel beside the whole campus
+- `links-panel-place`, `links-panel-from`, `links-panel-to`, `links-panel-question` — useLinks / base of Picker
+- `links-panel-map`, `links-panel-theme`, `links-panel-season`, `links-panel-codes` — useLinks / base of Picker, how it looks
+- `links-panel-details-input` — useLinks / opens the details of the building
+- `links-panel-choose-button` — useLinks / phones only, makes the panel way for the map
+- `links-panel-no-questions-message` — useLinks
+- `links-panel-missing-message` — useLinks / what the link still needs
+- `links-panel-address-content` — useLinks / the link itself
+- `links-panel-copy-button` — useLinks
+- `links-panel-open-link` — useLinks / opens the link in a new tab
+- `links-panel-code-content` — useLinks / QrCode
+- `links-panel-download-button` — useLinks / saves the QR code
 
 ## useParties (dashboard)
 - `party-editor-active-input` — useParties / shows the party to students

@@ -183,6 +183,7 @@ export function BuildingEditor({ tools, building, spot, onMove, placing, onBack,
   /** Rooms elsewhere that are named with a code of this one, which the database keeps from going. */
   const borrowed = campus.rooms.filter((r) => r.building_id !== building?.id && building?.codes.some((c) => c.id === r.code_id)).length
   const routes = campus.routes.filter((r) => campus.places.some((p) => p.building?.id === building?.id && (p.id === r.from_point_id || p.id === r.to_point_id))).length
+  const questions = campus.questions.filter((q) => campus.places.some((p) => p.building?.id === building?.id && (p.id === q.from_point_id || p.id === q.to_point_id))).length
 
   return (
     <Panel
@@ -360,6 +361,7 @@ export function BuildingEditor({ tools, building, spot, onMove, placing, onBack,
               building.rooms.length && some(building.rooms.length, 'room'),
               sessions.length && some(sessions.length, 'activity time'),
               routes && some(routes, 'special route'),
+              questions && some(questions, 'question'),
             ]
               .filter(Boolean)
               .map((part, i) => (i === 0 ? ` with its ${part}` : ` and ${part}`))

@@ -13,6 +13,20 @@ type ToolButtonProps = Omit<ComponentProps<'button'>, 'children' | 'className'> 
   tipSide?: 'left' | 'right'
 }
 
+type ToolLinkProps = Omit<ComponentProps<'a'>, 'children' | 'className'> & Pick<ToolButtonProps, 'label' | 'icon' | 'tipSide'>
+
+/** The same for what leads to another page. */
+export function ToolLink({ label, icon: Icon, tipSide = 'left', ...props }: ToolLinkProps) {
+  return (
+    <a className={tipSide === 'right' ? 'tool-button tool-button--tip-right' : 'tool-button'} aria-label={label} {...props}>
+      <Icon className="tool-button__icon" stroke={1.75} aria-hidden="true" />
+      <span className="tool-button__tip" aria-hidden="true">
+        {label}
+      </span>
+    </a>
+  )
+}
+
 /** Round button with an icon only. Its name slides out beside it on hover and on keyboard focus. */
 export function ToolButton({ label, icon: Icon, activeIcon: ActiveIcon, active = false, tipSide = 'left', ...props }: ToolButtonProps) {
   const className = [

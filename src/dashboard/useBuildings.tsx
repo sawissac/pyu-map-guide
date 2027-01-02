@@ -117,7 +117,9 @@ export function useBuildings(tools: Tools, custom = false): TabView {
           testId={custom ? 'custom-panel' : 'buildings-panel'}
         >
           <div className="panel__actions">
-            <AddButton label="Add a building" disabled={loading} onPress={add} testId={custom ? 'custom-panel-add-button' : 'buildings-panel-add-button'} />
+            <div className="panel__main">
+              <AddButton label="Add a building" disabled={loading} onPress={add} testId={custom ? 'custom-panel-add-button' : 'buildings-panel-add-button'} />
+            </div>
             {!custom && (
               <>
                 <button type="button" className="panel__add" disabled={loading} data-testid="buildings-panel-codes-button" onClick={seeCodes}>

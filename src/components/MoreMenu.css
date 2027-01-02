@@ -166,11 +166,6 @@
   background: var(--mist);
 }
 
-/* Four of them. --at is the one that is picked. */
-.more-menu__options--seasons {
-  grid-template-columns: repeat(4, 1fr);
-}
-
 /* Slides under the one that is picked. */
 .more-menu__options::before {
   content: '';
@@ -188,9 +183,11 @@
   translate: 100% 0;
 }
 
+/* Two rows of two. --across and --down are where the one that is picked is. */
 .more-menu__options--seasons::before {
-  width: calc((100% - 0.25rem) / 4);
-  translate: calc(var(--at) * 100%) 0;
+  bottom: auto;
+  height: calc((100% - 0.25rem) / 2);
+  translate: calc(var(--across) * 100%) calc(var(--down) * 100%);
 }
 
 .more-menu__option {
@@ -208,11 +205,6 @@
   font-weight: 600;
   cursor: pointer;
   transition: color var(--quick);
-}
-
-.more-menu__option--compact {
-  padding: 0;
-  font-size: 0.8125rem;
 }
 
 .more-menu__option--selected {

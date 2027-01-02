@@ -24,6 +24,9 @@ export type CampusParty = { id: string; theme: PartyThemeId; spot: RoadSpot | { 
 /** Something the admins want everybody on the map to know. `on` is the day it was made, on campus. */
 export type Announcement = { id: string; title: string; message: string; on: string }
 
+/** What visitors ask about the campus, with the walk that answers it: from one end to the other, past the junctions of `via`. */
+export type CampusQuestion = { id: string; title: string; description: string | null; /** Where its route starts, or the place that is the answer by itself. */ from: string; /** Null without a route. */ to: string | null; via: string[] }
+
 /** A course, with the rooms it is taught in. */
 export type Course = { code: string; name: string; rooms: { room: string; floor: number; landmarkId: string }[] }
 
@@ -42,6 +45,8 @@ export type CampusData = {
   parties: CampusParty[]
   /** Newest first. */
   announcements: Announcement[]
+  /** In the order of the dashboard. */
+  questions: CampusQuestion[]
   /** Those of the semester that admins show, in the order of their codes. Null while they show none. */
   semester: { year: number; number: number; courses: Course[] } | null
   /** How many visitors gave each a heart. Left out when that is not known. */
@@ -64,10 +69,12 @@ type Rows = {
   /** The same. */
   announcements?: { id: string; title: string; message: string; ends_on: string | null; created_at: string }[]
   /** The same. */
+  map_questions?: { id: string; title: string; description: string | null; from_point_id: string; to_point_id: string | null; via: string[] }[]
+  /** The same. */
   semester?: { year: number; number: number; courses: { code: string; name: string; rooms: string[] }[] } | null
 }
 
-const BUILT_IN: CampusData = { landmarks: LANDMARKS, buildings: CAMPUS_BUILDINGS, places: PLACES, details: BUILDING_DETAILS, activities: ACTIVITIES, routes: [], hiddenSites: [], parties: [], announcements: [], semester: null }
+const BUILT_IN: CampusData = { landmarks: LANDMARKS, buildings: CAMPUS_BUILDINGS, places: PLACES, details: BUILDING_DETAILS, activities: ACTIVITIES, routes: [], hiddenSites: [], parties: [], announcements: [], questions: [], semester: null }
 
 /** Uses that put a new building among the places nearby. */
 const NEARBY: LandmarkUse[] = ['gate', 'stop', 'atm', 'store', 'sport']
@@ -215,6 +222,13 @@ function compose(rows: Rows, now = Date.now()): CampusData {
     .filter((a) => !a.ends_on || campusTime(a.ends_on, 24) > now)
     .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))
     .map(({ id, title, message, created_at }): Announcement => ({ id, title, message, on: campusDay(new Date(created_at)) }))
+  const questions = (rows.map_questions ?? []).flatMap(({ id, title, description, from_point_id, to_point_id, via }): CampusQuestion[] => {
+    const [from, past] = [keyOf(from_point_id), via.map(keyOf)]
+    if (from && !to_point_id) return [{ id, title, description, from, to: null, via: [] }]
+    const to = to_point_id && keyOf(to_point_id)
+    // As with the special routes, only the whole walk will do.
+    return from && to && past.every((key) => key !== undefined) ? [{ id, title, description, from, to, via: past }] : []
+  })
   const semester = rows.semester
     ? {
         ...rows.semester,
@@ -235,7 +249,7 @@ function compose(rows: Rows, now = Date.now()): CampusData {
     : null
   // A database that is not updated yet has no such column.
   const hearts = rows.buildings.every((b) => b.hearts !== undefined) ? Object.fromEntries(rows.buildings.map((b) => [b.slug, b.hearts ?? 0])) : undefined
-  return { landmarks: [...buildings, ...places], buildings, places, details, activities, routes, hiddenSites, parties, announcements, semester, hearts }
+  return { landmarks: [...buildings, ...places], buildings, places, details, activities, routes, hiddenSites, parties, announcements, questions, semester, hearts }
 }
 
 const STORE_KEY = 'campus-map-data-1'
@@ -274,9 +288,9 @@ async function readSemester(): Promise<Rows['semester']> {
 }
 
 /** For tables that came later. A database that is not updated yet does not know of them, and the rest of the campus is there without. */
-async function readNewer<T extends 'parties' | 'announcements'>(table: T, columns: string): Promise<Rows[T] | []> {
+async function readNewer<T extends 'parties' | 'announcements' | 'map_questions'>(table: T, columns: string, order?: string): Promise<Rows[T] | []> {
   try {
-    return await read(table, columns)
+    return await read(table, columns, order)
   } catch (error) {
     if (error instanceof Error && error.message.endsWith(' 404')) return []
     throw error
@@ -284,7 +298,7 @@ async function readNewer<T extends 'parties' | 'announcements'>(table: T, column
 }
 
 async function readAll(): Promise<Rows> {
-  const [buildings, building_codes, rooms, activities, activity_sessions, map_points, custom_routes, custom_route_stops, hidden_sites, parties, announcements, semester] = await Promise.all([
+  const [buildings, building_codes, rooms, activities, activity_sessions, map_points, custom_routes, custom_route_stops, hidden_sites, parties, announcements, map_questions, semester] = await Promise.all([
     // All of it, as asking for a column that a database not yet updated lacks would fail.
     read('buildings', '*'),
     read('building_codes', 'id,building_id,code,position'),
@@ -297,9 +311,10 @@ async function readAll(): Promise<Rows> {
     readHiddenSites(),
     readNewer('parties', 'id,theme,building_id,road,x,y,length'),
     readNewer('announcements', 'id,title,message,ends_on,created_at'),
+    readNewer('map_questions', 'id,title,description,from_point_id,to_point_id,via', 'position,title,id'),
     readSemester(),
   ])
-  return { buildings, building_codes, rooms, activities, activity_sessions, map_points, custom_routes, custom_route_stops, hidden_sites, parties, announcements, semester }
+  return { buildings, building_codes, rooms, activities, activity_sessions, map_points, custom_routes, custom_route_stops, hidden_sites, parties, announcements, map_questions, semester }
 }
 
 function lastCopy(): CampusData | null {
@@ -314,6 +329,8 @@ function lastCopy(): CampusData | null {
 
 let current: CampusData = (URL_BASE && lastCopy()) || BUILT_IN
 let asked = 0
+/** Whether the database has answered, or cannot. */
+let settled = !URL_BASE || !KEY
 const listeners = new Set<() => void>()
 
 async function refresh() {
@@ -336,6 +353,11 @@ async function refresh() {
   } catch (error) {
     // The map works without it.
     console.warn('The campus data could not be read, so the map shows what it had.', error)
+  } finally {
+    if (!settled) {
+      settled = true
+      listeners.forEach((listener) => listener())
+    }
   }
 }
 
@@ -355,6 +377,9 @@ export function subscribeToCampus(listener: () => void) {
 
 export const useCampusData = () => useSyncExternalStore(subscribeToCampus, campusData)
 
+/** Whether the data is as new as it gets, so that what is not in it is not there at all. */
+export const useCampusSettled = () => useSyncExternalStore(subscribeToCampus, () => settled)
+
 let plotsOf: { data: CampusData; plots: AddedPlot[] } | null = null
 
 /** Ground that the small buildings take which were added in the dashboard. */
@@ -370,10 +395,17 @@ export function useAddedPlots(): AddedPlot[] {
   return useMemo(() => JSON.parse(key) as AddedPlot[], [key])
 }
 
+/** The network knows nothing of added buildings. Their door, or else their spot, is reached from the nearest path. */
+const addedSpots = (landmarks: Landmark[]) => Object.fromEntries(landmarks.flatMap((l) => (l.at ? [[l.id, l.plot?.door ?? l.at] as const] : [])))
+
+/** The walk that answers a question. Null for one with a place, and when the paths no longer lead there. */
+export function walkFor({ landmarks }: CampusData, { from, to, via }: CampusQuestion): Route | null {
+  return to ? findRoute(from, to, via, addedSpots(landmarks)) : null
+}
+
 /** The walk to show between two ends: the one an admin chose for them, or else the shortest. */
 export function walkBetween({ landmarks, routes }: CampusData, from: string, to: string): Route | null {
-  // The network knows nothing of added ones. Their door, or else their spot, is reached from the nearest path.
-  const spots = Object.fromEntries(landmarks.flatMap((l) => (l.at ? [[l.id, l.plot?.door ?? l.at] as const] : [])))
+  const spots = addedSpots(landmarks)
   const chosen = routes.find((r) => r.from === from && r.to === to)
   const back = chosen ? undefined : routes.find((r) => r.bothWays && r.from === to && r.to === from)
   const via = chosen?.via ?? back?.via.toReversed()

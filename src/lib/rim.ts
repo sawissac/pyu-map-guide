@@ -1,4 +1,4 @@
-import { mapOutline, toWorld } from './space'
+import { WORLD_D, WORLD_W, mapOutline, toWorld } from './space'
 
 /*
  * The rim of the slab the campus is modelled on, which is rounded off at the top. What runs off the map, such as a
@@ -23,6 +23,11 @@ const SIDES = mapOutline().map((corner, i, outline) => {
 /** The turns of the round where two of its pieces meet, from flat to upright, and how far in from the edge each is. */
 const TURNS = Array.from({ length: RIM_PIECES + 1 }, (_, i) => (Math.PI / 2) * (i / RIM_PIECES))
 const INSETS = TURNS.map((turn) => RIM * (1 - Math.sin(turn)))
+
+/** How far in from the edge nothing is near the rim any more, not even at a rounded corner. */
+const WELL_IN = 13
+/** Whether a spot is so far in that the rim is of no matter. Nearly all are, so this is asked first. */
+const wellIn = ([x, z]: Spot) => Math.abs(x) < WORLD_W / 2 - WELL_IN && Math.abs(z) < WORLD_D / 2 - WELL_IN
 
 /** How far in from one side a spot is. */
 const from = (side: (typeof SIDES)[number], [x, z]: Spot) => side.far - side.x * x - side.z * z
@@ -65,7 +70,7 @@ function cut(polygon: Spot[], value: (spot: Spot) => number): [inner: Spot[], ou
  * left out.
  */
 export function cutAlongRim(shape: Spot[]): Spot[][] {
-  if (shape.every((spot) => nearestSide(spot).inside >= RIM)) return [shape]
+  if (shape.every((spot) => wellIn(spot) || nearestSide(spot).inside >= RIM)) return [shape]
   const least = Math.min(shape.length, 3)
   const found: Spot[][] = []
   const keep = (piece: Spot[]) => {
@@ -103,7 +108,7 @@ export function cutAlongRim(shape: Spot[]): Spot[][] {
  * bends down with the slab, and closes against its side.
  */
 export function overRim(spot: Spot, lift: number): { at: [x: number, y: number, z: number]; up: [x: number, y: number, z: number] } {
-  const { inside, side } = nearestSide(spot)
+  const { inside, side } = wellIn(spot) ? { inside: WELL_IN, side: SIDES[0] } : nearestSide(spot)
   if (inside >= RIM - 1e-6) return { at: [spot[0], lift, spot[1]], up: [0, 1, 0] }
   const out = Math.min(1, 1 - inside / RIM)
   const turn = Math.asin(out)

@@ -67,6 +67,7 @@ export function MoreMenu({
 }: MoreMenuProps) {
   const fullScreen = useFullScreen()
   const season = useSeason()
+  const at = SEASONS.findIndex(({ id }) => id === season)
   /** Two of these make a row, or a wide one alone. */
   const action = (label: string, Icon: TablerIcon, testId: string, act: () => void, wide = false) => (
     <button
@@ -113,13 +114,13 @@ export function MoreMenu({
             </span>
             <span
               className="more-menu__options more-menu__options--seasons"
-              style={{ '--at': SEASONS.findIndex(({ id }) => id === season) } as CSSProperties}
+              style={{ '--across': at % 2, '--down': Math.floor(at / 2) } as CSSProperties}
             >
               {SEASONS.map(({ id, label }) => (
                 <button
                   key={id}
                   type="button"
-                  className={['more-menu__option more-menu__option--compact', id === season && 'more-menu__option--selected'].filter(Boolean).join(' ')}
+                  className={id === season ? 'more-menu__option more-menu__option--selected' : 'more-menu__option'}
                   aria-pressed={id === season}
                   data-testid={`more-menu-weather-${id}-button`}
                   onClick={() => setSeason(id)}

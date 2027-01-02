@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react'
+import { opened } from './viewLink'
 
 export type Theme = 'light' | 'dark'
 
@@ -19,7 +20,8 @@ function readSaved(): Theme | null {
   }
 }
 
-let chosen = readSaved()
+// A link can ask for one. It is not saved, as it was not the visitor who picked it.
+let chosen = opened.theme ?? readSaved()
 
 const current = (): Theme => chosen ?? DEFAULT
 

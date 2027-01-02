@@ -51,7 +51,9 @@
     <script>
       // Picks the theme before anything is painted, so the page does not flash the other one. Matches src/lib/theme.ts.
       try {
-        var theme = localStorage.getItem('campus-map-theme') === 'light' ? 'light' : 'dark'
+        // A link can ask for one of them.
+        var asked = new URLSearchParams(location.search).get('theme')
+        var theme = asked === 'light' || asked === 'dark' ? asked : localStorage.getItem('campus-map-theme') === 'light' ? 'light' : 'dark'
         document.documentElement.dataset.theme = theme
         document.querySelector('meta[name="color-scheme"]').content = theme
       } catch (error) {
