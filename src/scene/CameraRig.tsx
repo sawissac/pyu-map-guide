@@ -178,16 +178,11 @@ const KEY_GRIP = 9
 /** How quickly the sharp zone comes and goes. */
 const ZONE_SPEED = 6
 
-/** How the camera starts behind the ball: degrees above it, and world units back. */
-const BEHIND = { pitch: 22, distance: 10 }
+/** How the camera starts behind the boy or the girl: degrees above them, and world units back. Then how far either goes. */
+const BEHIND = { pitch: 16, distance: 5 }
 const PITCH: [number, number] = [8, 70]
-const REACH: [number, number] = [6, 34]
-/**
- * The same for the boy and the girl, who are smaller and have a face: how the camera starts, and how near it comes. From
- * `low` units off, it no longer looks at a point over their head, but lower the nearer it is, down to their face.
- */
-const FOOT_BEHIND = { pitch: 16, distance: 5 }
-const FOOT_REACH: [number, number] = [1.6, 34]
+const REACH: [number, number] = [1.6, 34]
+/** From `low` units off, it no longer looks at a point over their head, but lower the nearer it is, down to their face. */
 const FACE = { low: 7, down: 0.44 }
 /** Degrees the view turns and tips for each pixel dragged. */
 const DRAG = { turn: 0.2, pitch: 0.12 }
@@ -226,10 +221,8 @@ type CameraRigProps = {
   take: number
   /** Cut between shots instead of travelling. */
   still: boolean
-  /** Whether the camera follows the ball. */
+  /** Whether the camera follows the boy or the girl. */
   roaming: boolean
-  /** Whether that is on foot, as the boy or the girl. */
-  walking: boolean
   /** Whether photo mode has the camera. It comes back here afterwards, to where it was. */
   lent: boolean
   /** Whether the set can be seen yet. The opening move waits for it. */
@@ -237,7 +230,7 @@ type CameraRigProps = {
   onReframe: () => void
 }
 
-export function CameraRig({ ref, view, shotId, buildingId, area, dragMode, take, still, roaming, walking, lent, revealed, onReframe }: CameraRigProps) {
+export function CameraRig({ ref, view, shotId, buildingId, area, dragMode, take, still, roaming, lent, revealed, onReframe }: CameraRigProps) {
   const camera = useThree((state) => state.camera) as THREE.PerspectiveCamera
   const size = useThree((state) => state.size)
   const invalidate = useThree((state) => state.invalidate)
@@ -256,11 +249,11 @@ export function CameraRig({ ref, view, shotId, buildingId, area, dragMode, take,
   const zoneSpan = useRef(0)
   const opened = useRef(false)
   const before = useRef<Before | null>(null)
-  /** How the viewer looks around the ball. */
+  /** How the viewer looks around the character. */
   const look = useRef({ ...BEHIND })
-  /** What the buildings around the ball do to that. */
+  /** What the buildings around the character do to that. */
   const room = useRef(openRoom())
-  /** The camera on its way to its place behind the ball. */
+  /** The camera on its way to its place behind the character. */
   const follow = useRef<(Pose & { age: number }) | null>(null)
   /** Where the camera was before it was lent, and whether it is on its way back there. */
   const home = useRef<Pose | null>(null)
@@ -359,7 +352,7 @@ export function CameraRig({ ref, view, shotId, buildingId, area, dragMode, take,
     invalidate()
   }, [apply, area, aspect, buildingId, camera, invalidate, revealed, roaming, shotId, size.height, size.width, still, take, view])
 
-  // Behind the ball, a drag with the button held, or with a finger, turns and tips the view. So does a swipe on a
+  // Behind the character, a drag with the button held, or with a finger, turns and tips the view. So does a swipe on a
   // trackpad. The wheel or a pinch goes nearer and further. A mouse that only moves does nothing.
   useEffect(() => {
     if (!roaming) return
@@ -378,9 +371,9 @@ export function CameraRig({ ref, view, shotId, buildingId, area, dragMode, take,
 
   useEffect(() => {
     if (!roaming) return
-    look.current = { ...(walking ? FOOT_BEHIND : BEHIND) }
+    look.current = { ...BEHIND }
     invalidate()
-  }, [invalidate, roaming, walking])
+  }, [invalidate, roaming])
 
   useEffect(() => {
     if (!roaming || lent) return
@@ -390,11 +383,11 @@ export function CameraRig({ ref, view, shotId, buildingId, area, dragMode, take,
       return Math.hypot(b.x - a.x, b.y - a.y)
     }
     const further = (by: number) => {
-      look.current.distance = THREE.MathUtils.clamp(look.current.distance * by, ...(walking ? FOOT_REACH : REACH))
+      look.current.distance = THREE.MathUtils.clamp(look.current.distance * by, ...REACH)
       invalidate()
     }
     const lookBy = (dx: number, dy: number) => {
-      // Ahead stays ahead in the picture. On foot they do not turn with it, so they can be seen from all sides.
+      // Ahead stays ahead in the picture. They do not turn with it, so they can be seen from all sides.
       character.heading -= THREE.MathUtils.degToRad(dx * DRAG.turn)
       look.current.pitch = THREE.MathUtils.clamp(look.current.pitch + dy * DRAG.pitch, ...PITCH)
       invalidate()
@@ -439,7 +432,7 @@ export function CameraRig({ ref, view, shotId, buildingId, area, dragMode, take,
       window.removeEventListener('pointerup', lift)
       window.removeEventListener('pointercancel', lift)
     }
-  }, [canvas, invalidate, lent, roaming, walking])
+  }, [canvas, invalidate, lent, roaming])
 
   // Before the next frame, in which the photo camera has it already.
   useLayoutEffect(() => {
@@ -450,7 +443,7 @@ export function CameraRig({ ref, view, shotId, buildingId, area, dragMode, take,
       const from = readPose(camera, view.focus, view.lens)
       const to = home.current
       home.current = null
-      // The ball takes it back by itself, gently.
+      // Exploring takes it back by itself, gently.
       if (follow.current) {
         follow.current = { ...from, age: 0 }
         setNear(camera, NEAR.roam)
@@ -464,7 +457,7 @@ export function CameraRig({ ref, view, shotId, buildingId, area, dragMode, take,
   }, [camera, invalidate, lent, view])
 
   useEffect(() => {
-    // Behind the ball, the keys roll it instead.
+    // Out exploring, the keys move the character instead.
     if (!revealed || roaming || lent) return
     keys.current.clear()
     glide.current.set(0, 0)
@@ -609,7 +602,7 @@ export function CameraRig({ ref, view, shotId, buildingId, area, dragMode, take,
     }
   }, [camera, canvas, invalidate, lent, revealed, roaming, view])
 
-  /** Keeps the camera behind the ball and a little above it. */
+  /** Keeps the camera behind the character and a little above them. */
   const chase = (delta: number) => {
     const step = Math.min(delta, 1 / 24)
     const { pitch, distance } = look.current
@@ -620,12 +613,12 @@ export function CameraRig({ ref, view, shotId, buildingId, area, dragMode, take,
 
     follow.current ??= { ...readPose(camera, controls.current?.target ?? view.focus, view.lens), age: 0 }
     const now = follow.current
-    const down = walking ? FACE.down * (1 - THREE.MathUtils.smoothstep(now.distance, FOOT_REACH[0], FACE.low)) : 0
+    const down = FACE.down * (1 - THREE.MathUtils.smoothstep(now.distance, REACH[0], FACE.low))
     const target = new THREE.Vector3(character.x + room.current.x, character.eye - down, character.z + room.current.z)
     now.age += step
     // Gently at first, on the way down from the map, then close behind.
     const t = still ? 1 : 1 - Math.exp(-step * THREE.MathUtils.lerp(2.5, 7, Math.min(1, now.age / 1.5)))
-    // Once there, it holds the ball and the heading exactly. Trailing them by uneven frames would make the ball judder.
+    // Once there, it holds the character and the heading exactly. Trailing them by uneven frames would make the picture judder.
     const hold = now.age > 1.5 ? 1 : t
     const turn = THREE.MathUtils.euclideanModulo(azimuth - now.azimuth + 180, 360) - 180
     const unsettled = Math.abs(turn) + now.target.distanceTo(target) + Math.abs(distance - now.distance) + Math.abs(pitch - now.elevation)

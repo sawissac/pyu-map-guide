@@ -36,7 +36,7 @@ export const clayUniforms = {
   uGrassUp: { value: 0 },
   /** Where the grass grows around, as world x and z, and how far from there. */
   uGrassAround: { value: new THREE.Vector3() },
-  /** Where the ball sits in the grass, as world x and z, and how much the grass makes room for it, from 0 to 1. */
+  /** Where the character stands in the grass, as world x and z, and how much the grass makes room for it, from 0 to 1. */
   uGrassPress: { value: new THREE.Vector3() },
   /** Where the character is, and the radius of the opening in the buildings that hide it, or 0. Written by CameraRig. */
   uOpening: { value: new THREE.Vector4() },
@@ -54,11 +54,6 @@ type ClayOptions = {
   glow?: number
   /** Strength of thumb dents and fingerprints. */
   dent?: number
-  /**
-   * Lit like a portrait, whatever the set does: a soft key from 45 degrees up and to the side, teal in the shade,
-   * and a glowing rim. For the one thing that should stand out.
-   */
-  hero?: boolean
   /** Whether it opens up where it comes between the camera and the character. */
   opens?: boolean
 }
@@ -92,7 +87,7 @@ varying float vOpen;
 #endif
 `
 
-/** Stands a tuft on its spot, bends it in the wind, and makes room for the ball. */
+/** Stands a tuft on its spot, bends it in the wind, and makes room for the character. */
 const VERTEX_GRASS = /* glsl */ `
 #ifdef CLAY_GRASS
 {
@@ -109,10 +104,10 @@ const VERTEX_GRASS = /* glsl */ `
   float bend = uv.y * uv.y * size;
   float wind = sin(uStepTime * 1.1 + aSpot.x * 0.42 + aSpot.y * 0.27) + 0.4 * sin(uStepTime * 2.7 + aSpot.x * 1.3 - aSpot.y * 0.9);
   tuft.xz += vec2(0.055, 0.03) * wind * bend;
-  // A tuft ducks as a whole, so its leaves keep their round shape, and the ball sits in a soft hollow.
+  // A tuft ducks as a whole, so its leaves keep their round shape, and the character stands in a soft hollow.
   tuft *= mix(1.0, 0.3, (1.0 - smoothstep(0.2, 1.0, distance(aSpot.xy, uGrassPress.xy))) * uGrassPress.z);
   transformed = vec3(aSpot.x, 0.0, aSpot.y) + tuft;
-  // The ball's own shade, as the one on the ground is under the leaves.
+  // The character's own shade, as the one on the ground is under the leaves.
   vOpen *= mix(1.0, 0.45, (1.0 - smoothstep(0.1, 0.85, distance(transformed.xz, uGrassPress.xy))) * uGrassPress.z);
 }
 #endif
@@ -376,8 +371,8 @@ if (uOpening.w > 0.0) {
   tip *= tip;
   diffuseColor.rgb = vLawn * mix(0.94, 1.12, tip);
   // Frost sits on the tips.
-  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.75, 0.74, 0.68), uCold * mix(0.05, 0.26, tip));
-  diffuseColor.rgb *= 1.0 - 0.20 * uWet;
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.75, 0.74, 0.68), uCold * mix(0.03, 0.14, tip));
+  diffuseColor.rgb *= 1.0 - 0.08 * uWet;
   clayOcclusion *= clamp(vOpen, 0.0, 1.0);
   #endif
 
@@ -446,7 +441,7 @@ if (uOpening.w > 0.0) {
     float stain = clayValue(vClayPos * vec3(0.42, 0.42, 0.42) + 60.0);
     diffuseColor.rgb *= mix(1.03, 0.94, smoothstep(0.45, 0.85, stain));
     // Wet tiles are deeper in colour, and shine.
-    diffuseColor.rgb *= 1.0 - 0.24 * uWet;
+    diffuseColor.rgb *= 1.0 - 0.14 * uWet;
     clayGloss = 0.42 * uWet;
     // Shade under each overlap and in the gutter beside each roll.
     float lap = smoothstep(0.0, 0.2, fract(row));
@@ -498,10 +493,6 @@ if (uOpening.w > 0.0) {
   #ifndef CLAY_ROOM
   diffuseColor.rgb *= mix(0.86, 1.12, grainy);
   #endif
-  #ifdef CLAY_HERO
-  // Richer than the paint as mixed, or so small a thing washes out against the ground.
-  diffuseColor.rgb *= 0.72;
-  #endif
 }
 `
 
@@ -538,9 +529,9 @@ const FRAGMENT_NORMAL = /* glsl */ `
   vec3 tangentPart = g - dot(g, worldNormal) * worldNormal;
   // A thin frost on whatever faces the sky, in patches. The model is out in the cold, the desk is not.
   if (uCold > 0.0 && vClayPos.y > -0.6 && all(lessThan(abs(vClayPos.xz), uWorldSize * 0.5))) {
-    #if !defined(CLAY_WOOD) && !defined(CLAY_HERO)
+    #ifndef CLAY_WOOD
     float rime = smoothstep(0.25, 0.75, clayValue(vClayPos * 0.32 + 80.0) * 0.6 + clayValue(vClayPos * 1.9 + 9.0) * 0.4);
-    float frost = uCold * smoothstep(0.35, 0.85, worldNormal.y) * mix(0.05, 0.30, rime) * (1.0 - clayWater);
+    float frost = uCold * smoothstep(0.35, 0.85, worldNormal.y) * mix(0.03, 0.18, rime) * (1.0 - clayWater);
     diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.75, 0.74, 0.68), frost);
     #endif
   }
@@ -569,7 +560,7 @@ totalEmissiveRadiance += clayGlow;
   vec3 way = inverseTransformDirection(normal, viewMatrix);
   #ifdef CLAY_ROOM
   // Daylight that walls and floor throw back at each other, or moonlight, which is hardly any.
-  totalEmissiveRadiance += diffuseColor.rgb * clayOcclusion * mix(mix(vec3(0.150, 0.132, 0.108), vec3(0.092, 0.102, 0.110), uGloom), vec3(0.010, 0.014, 0.022), uNight);
+  totalEmissiveRadiance += diffuseColor.rgb * clayOcclusion * mix(mix(vec3(0.215, 0.215, 0.205), vec3(0.150, 0.162, 0.172), uGloom), vec3(0.014, 0.022, 0.044), uNight);
   float share = 1.0;
   #else
   // Little of it on the desk, whose light is set for the model. Its sides and drawers get the daylight of the room.
@@ -577,18 +568,6 @@ totalEmissiveRadiance += clayGlow;
   totalEmissiveRadiance += diffuseColor.rgb * clayOcclusion * (1.0 - smoothstep(0.3, 0.6, way.y)) * mix(mix(vec3(0.230, 0.200, 0.165), vec3(0.150, 0.160, 0.165), uGloom), vec3(0.012, 0.016, 0.024), uNight);
   #endif
   totalEmissiveRadiance += diffuseColor.rgb * clayOcclusion * lampLight(vClayPos, way) * 1.05 * share * max(uNight, uGloom * 0.22);
-}
-#endif
-#ifdef CLAY_HERO
-{
-  vec3 toEye = normalize(vViewPosition);
-  // Directions as the camera sees them, so the light holds from every side.
-  float key = smoothstep(0.1, 0.85, dot(normal, normalize(vec3(-0.6, 0.6, 0.55))));
-  // Deeper on the shaded side, so the light has a shape to show, and less of all of it by night.
-  float dim = 1.0 - 0.6 * uNight;
-  totalEmissiveRadiance += diffuseColor.rgb * mix(vec3(0.0, 0.012, 0.025), vec3(0.055, 0.06, 0.062), key) * dim;
-  float rim = pow(1.0 - clamp(dot(normal, toEye), 0.0, 1.0), 4.0);
-  totalEmissiveRadiance += vec3(0.055, 0.1, 0.125) * rim * dim;
 }
 #endif
 `
@@ -643,14 +622,12 @@ export function createClayMaterial({
   vertexColors = false,
   dent = 1,
   glow = 0,
-  hero = false,
   opens = false,
 }: ClayOptions = {}): THREE.MeshStandardMaterial {
   const material = new THREE.MeshStandardMaterial({ color, roughness, metalness: 0, vertexColors })
   material.emissive.set(color).multiplyScalar(glow)
   // Reading its noise from a texture is faster on phones and tablets, whose graphics cards have little power to spare.
   if (HANDHELD) material.defines = { ...material.defines, CLAY_BAKED: '' }
-  if (hero) material.defines = { ...material.defines, CLAY_HERO: '' }
 
   if (opens) material.defines = { ...material.defines, CLAY_OPENS: '' }
   if (variant === 'ground') material.defines = { ...material.defines, CLAY_GROUND: '' }
@@ -707,6 +684,6 @@ export function createClayMaterial({
       .replace('#include <lights_fragment_begin>', `${FRAGMENT_GRAIN}\n${LIGHTS_WITH_SHAFTS}`)
       .replace('#include <aomap_fragment>', `#include <aomap_fragment>\n${FRAGMENT_OCCLUSION}`)
   }
-  material.customProgramCacheKey = () => `clay-${variant}${hero ? '-hero' : ''}${opens ? '-opens' : ''}`
+  material.customProgramCacheKey = () => `clay-${variant}${opens ? '-opens' : ''}`
   return material
 }

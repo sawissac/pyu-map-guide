@@ -22,6 +22,7 @@ export function RoamControls({ rider, onRider }: RoamControlsProps) {
   const push = (right: number, ahead: number) => {
     character.stick.right = right
     character.stick.ahead = ahead
+    character.wake()
     if (knob.current) knob.current.style.transform = `translate(${right * TRAVEL}px, ${-ahead * TRAVEL}px)`
   }
 
@@ -48,6 +49,7 @@ export function RoamControls({ rider, onRider }: RoamControlsProps) {
       data-testid={`roam-controls-${what}-button`}
       onClick={(event) => {
         character.ask = what
+        character.wake()
         // Space would press it again, and is there to jump.
         event.currentTarget.blur()
       }}
@@ -68,7 +70,6 @@ export function RoamControls({ rider, onRider }: RoamControlsProps) {
     () => () => {
       Object.assign(character.stick, { right: 0, ahead: 0 })
       character.boost.button = false
-      character.climb.button = false
     },
     [],
   )
@@ -106,16 +107,13 @@ export function RoamControls({ rider, onRider }: RoamControlsProps) {
           <button
             type="button"
             className="roam-controls__button"
-            aria-label={rider === 'bird' ? 'Hold to fly up' : 'Jump'}
+            aria-label="Jump"
             data-testid="roam-controls-jump-button"
             onPointerDown={(event) => {
               event.currentTarget.setPointerCapture(event.pointerId)
               character.jump = true
-              character.climb.button = true
+              character.wake()
             }}
-            onPointerUp={() => (character.climb.button = false)}
-            onPointerCancel={() => (character.climb.button = false)}
-            onLostPointerCapture={() => (character.climb.button = false)}
             onContextMenu={(event) => event.preventDefault()}
           >
             <IconArrowBigUp aria-hidden />

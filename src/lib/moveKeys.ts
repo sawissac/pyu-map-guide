@@ -67,8 +67,8 @@ export function watchDoingKeys(onPress: (doing: Doing) => void) {
   return () => window.removeEventListener('keydown', press)
 }
 
-/** Keys for the character: Shift to go faster, Space to jump or fly up. Returns a function that stops listening. */
-export function watchActionKeys(onBoost: (held: boolean) => void, onSpace: (held: boolean) => void) {
+/** Keys for the character: Shift to go faster, Space to jump. Returns a function that stops listening. */
+export function watchActionKeys(onBoost: (held: boolean) => void, onJump: () => void) {
   const typing = (event: KeyboardEvent) => event.target instanceof Element && !!event.target.closest(TYPING)
   // Space in a dialog presses its buttons.
   const asking = (event: KeyboardEvent) => event.target instanceof Element && !!event.target.closest('dialog')
@@ -76,20 +76,16 @@ export function watchActionKeys(onBoost: (held: boolean) => void, onSpace: (held
     if (event.ctrlKey || event.metaKey || event.altKey || typing(event) || asking(event)) return
     if (event.key === 'Shift') return onBoost(true)
     if (event.code !== 'Space') return
-    // Space would press the button that has focus, such as the one that put the ball down.
+    // Space would press the button that has focus, such as the one that set out.
     event.preventDefault()
-    if (!event.repeat) onSpace(true)
+    if (!event.repeat) onJump()
   }
   const lift = (event: KeyboardEvent) => {
     if (event.key === 'Shift') onBoost(false)
     if (event.code !== 'Space' || typing(event) || asking(event)) return
     event.preventDefault()
-    onSpace(false)
   }
-  const leave = () => {
-    onBoost(false)
-    onSpace(false)
-  }
+  const leave = () => onBoost(false)
   window.addEventListener('keydown', press)
   window.addEventListener('keyup', lift)
   window.addEventListener('blur', leave)

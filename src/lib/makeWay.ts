@@ -1,4 +1,4 @@
-import { BALL, character, onFoot, type Rider } from './character'
+import { character, type Rider } from './character'
 import type { ChibiFigure } from './chibiTroupe'
 import { partyInTheWay } from './parties'
 import type { Guest } from './partyPeople'
@@ -43,7 +43,7 @@ export class WayMaker {
       last.x = character.x
       last.z = character.z
     }
-    const room = BODY + (rider && onFoot(rider) ? BODY : BALL)
+    const room = BODY * 2
     const take = 1 - Math.exp(-QUICK * step)
     let busy = false
     for (const [i, guest] of this.guests.entries()) {

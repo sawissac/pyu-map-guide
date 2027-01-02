@@ -62,7 +62,7 @@ export function Cars({ culler }: { culler: Culler }) {
       const [x, z] = [at.x + tangent.z * LANE_OFFSET, at.z - tangent.x * LANE_OFFSET]
       carSpots[i * 2] = x
       carSpots[i * 2 + 1] = z
-      // It drives on unseen, which the ball needs to know, but is only posed and drawn in view.
+      // It drives on unseen, which the character needs to know, but is only posed and drawn in view.
       if (!seen(at.set(x, 0.4, z), 3)) return
       // Up and over the bridges, nose first.
       const climb = bridgeHeight(x + tangent.x * 0.3, z + tangent.z * 0.3) - bridgeHeight(x - tangent.x * 0.3, z - tangent.z * 0.3)

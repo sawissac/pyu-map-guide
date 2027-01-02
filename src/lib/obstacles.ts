@@ -5,7 +5,7 @@ import { onAddedPlot } from './addedPlots'
 import { bridgeHeight } from './bridges'
 import { roofTop } from './buildingGeometry'
 import { addedPlots } from './campusData'
-import { BALL, carSpots } from './character'
+import { BODY, carSpots } from './character'
 import { roadFences } from './fences'
 import { sampleGround } from './groundField'
 import { parkedCars } from './groundPaint'
@@ -26,7 +26,7 @@ type Solid = { ax: number; az: number; bx: number; bz: number; radius: number }
 /** Side of the squares the solids are sorted by. */
 const CELL = 4
 const PROP_RADIUS = { bench: 0.45, lamp: 0.16, signpost: 0.2, rock: 0.45, flowerbed: 0.55, fountain: 0.95, statue: 0.4 }
-/** How close a moving car lets the ball come. */
+/** How close a moving car lets the character come. */
 const CAR_ROOM = 0.55
 
 let solids: Map<string, Solid[]> | null = null
@@ -34,7 +34,7 @@ let solids: Map<string, Solid[]> | null = null
 function layOut() {
   const cells = new Map<string, Solid[]>()
   const add = (solid: Solid) => {
-    const reach = solid.radius + BALL
+    const reach = solid.radius + BODY
     for (let i = Math.floor((Math.min(solid.ax, solid.bx) - reach) / CELL); i <= Math.floor((Math.max(solid.ax, solid.bx) + reach) / CELL); i++) {
       for (let j = Math.floor((Math.min(solid.az, solid.bz) - reach) / CELL); j <= Math.floor((Math.max(solid.az, solid.bz) + reach) / CELL); j++) {
         const key = `${i},${j}`
@@ -75,22 +75,22 @@ function segmentDistance(x: number, z: number, { ax, az, bx, bz }: Solid) {
 
 /** Whether a character there would hang over the edge of the map. */
 export function offMap(x: number, z: number) {
-  return [[BALL, 0], [-BALL, 0], [0, BALL], [0, -BALL]].some(([dx, dz]) => !pointInPolygon(...toMap(x + dx, z + dz), EDGE))
+  return [[BODY, 0], [-BODY, 0], [0, BODY], [0, -BODY]].some(([dx, dz]) => !pointInPolygon(...toMap(x + dx, z + dz), EDGE))
 }
 
-/** Whether the ball cannot stand at a point. */
+/** Whether the character cannot stand at a point. */
 export function blocked(x: number, z: number) {
   if (offMap(x, z)) return true
   const ground = sampleGround(...toMap(x, z))
-  if (ground.building < BALL * 0.85) return true
-  if (ground.water < BALL * 0.5 && bridgeHeight(x, z) === 0) return true
-  if (addedPlots().some((plot) => onAddedPlot(plot, toMap(x, z), (BALL * 0.85) / SCALE, false))) return true
-  if (partyInTheWay(x, z, BALL * 0.8)) return true
+  if (ground.building < BODY * 0.85) return true
+  if (ground.water < BODY * 0.5 && bridgeHeight(x, z) === 0) return true
+  if (addedPlots().some((plot) => onAddedPlot(plot, toMap(x, z), (BODY * 0.85) / SCALE, false))) return true
+  if (partyInTheWay(x, z, BODY * 0.8)) return true
   solids ??= layOut()
-  return !!solids.get(`${Math.floor(x / CELL)},${Math.floor(z / CELL)}`)?.some((solid) => segmentDistance(x, z, solid) < solid.radius + BALL * 0.8)
+  return !!solids.get(`${Math.floor(x / CELL)},${Math.floor(z / CELL)}`)?.some((solid) => segmentDistance(x, z, solid) < solid.radius + BODY * 0.8)
 }
 
-/** Ways to try when the way ahead is shut, in radians off it. This is what lets the ball slide along a wall. */
+/** Ways to try when the way ahead is shut, in radians off it. This is what lets them slide along a wall. */
 const WAYS = [0, 0.45, -0.45, 0.9, -0.9, 1.3, -1.3]
 
 /** Which way the thing at a blocked spot faces, as seen by something that came at it going `dx`, `dz`. */
@@ -120,7 +120,7 @@ export function meets(x: number, z: number, dx: number, dz: number): [x: number,
   return null
 }
 
-/** Moves the ball from a point by up to `dx`, `dz`, stopping or sliding where something is in the way. */
+/** Moves the character from a point by up to `dx`, `dz`, stopping or sliding where something is in the way. */
 export function travel(x: number, z: number, dx: number, dz: number): [x: number, z: number] {
   const steps = Math.ceil(Math.hypot(dx, dz) / 0.15)
   for (let i = 0; i < steps; i++) {
@@ -139,9 +139,9 @@ export function travel(x: number, z: number, dx: number, dz: number): [x: number
   return [x, z]
 }
 
-/** Shoves the ball out of the way of the cars on the road. */
+/** Shoves the character out of the way of the cars on the road. */
 export function dodgeCars(x: number, z: number): [x: number, z: number] {
-  const room = BALL + CAR_ROOM
+  const room = BODY + CAR_ROOM
   for (let i = 0; i < carSpots.length; i += 2) {
     const [dx, dz] = [x - carSpots[i], z - carSpots[i + 1]]
     const away = Math.hypot(dx, dz)
@@ -152,7 +152,7 @@ export function dodgeCars(x: number, z: number): [x: number, z: number] {
   return [x, z]
 }
 
-/** The free point nearest to one, to put the ball down on. */
+/** The free point nearest to one, to put the character down on. */
 export function freeSpot(x: number, z: number): [x: number, z: number] {
   for (let radius = 0; radius < 80; radius += 0.6) {
     const ways = Math.max(1, Math.round(radius * 5))
@@ -166,7 +166,7 @@ export function freeSpot(x: number, z: number): [x: number, z: number] {
 }
 
 /**
- * Where to put the ball down for someone looking at a point: on the nearest road, heading along it, whichever way is
+ * Where to put the character down for someone looking at a point: on the nearest road, heading along it, whichever way is
  * closer to the way they look. A road gives room to set off, where the point itself may be a roof.
  */
 export function startAt(x: number, z: number, looking: number): { x: number; z: number; heading: number } {
@@ -179,7 +179,7 @@ export function startAt(x: number, z: number, looking: number): { x: number; z: 
       const [px, pz] = [ax + dx * t, az + dz * t]
       const away = Math.hypot(px - x, pz - z)
       if (away >= best.away || blocked(px, pz)) continue
-      // The ball faces -z when its heading is 0.
+      // The character faces -z when its heading is 0.
       const along = Math.atan2(-dx, -dz)
       best = { x: px, z: pz, heading: Math.cos(along - looking) < 0 ? along + Math.PI : along, away }
     }

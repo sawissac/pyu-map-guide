@@ -7,8 +7,8 @@ import './RoamHelp.css'
 
 type Help = { keys: [string[], string][]; touch: [string, string][] }
 
-/** On foot it is the same for everybody. */
-const FOOT_HELP: Help = {
+/** What does what, by keyboard and by touch: the thing to press, and what it does. */
+const ROAM_HELP: Help = {
   keys: [
     [['W', '↑'], 'Run forward'],
     [['S', '↓'], 'Run towards you'],
@@ -31,49 +31,6 @@ const FOOT_HELP: Help = {
   ],
 }
 
-/** What does what, by keyboard and by touch: the thing to press, and what it does. */
-const HELP: Record<Rider, Help> = {
-  ball: {
-    keys: [
-      [['W', '↑'], 'Roll forward'],
-      [['S', '↓'], 'Roll back'],
-      [['A', 'D', '←', '→'], 'Turn'],
-      [['Shift'], 'Hold to go faster'],
-      [['Space'], 'Jump'],
-      [['Drag', 'Two fingers'], 'Look around'],
-      [['Wheel', 'Pinch'], 'Nearer or further'],
-      [['Esc'], 'Leave'],
-    ],
-    touch: [
-      ['Joystick', 'Roll and turn'],
-      ['Arrow button', 'Jump'],
-      ['Bolt button', 'Hold to go faster'],
-      ['Drag', 'Look around'],
-      ['Pinch', 'Nearer or further'],
-    ],
-  },
-  bird: {
-    keys: [
-      [['W', '↑'], 'Fly forward'],
-      [['A', 'D', '←', '→'], 'Turn'],
-      [['Space'], 'Hold to fly up, let go to glide down'],
-      [['Shift'], 'Hold to go faster'],
-      [['Drag', 'Two fingers'], 'Look around'],
-      [['Wheel', 'Pinch'], 'Nearer or further'],
-      [['Esc'], 'Leave'],
-    ],
-    touch: [
-      ['Joystick', 'Fly and turn'],
-      ['Arrow button', 'Hold to fly up, let go to glide down'],
-      ['Bolt button', 'Hold to go faster'],
-      ['Drag', 'Look around'],
-      ['Pinch', 'Nearer or further'],
-    ],
-  },
-  boy: FOOT_HELP,
-  girl: FOOT_HELP,
-}
-
 /** The same for the map, before anyone sets out. */
 const MAP_HELP: Help = {
   keys: [
@@ -89,7 +46,7 @@ const MAP_HELP: Help = {
     ['Drag', 'Move or turn the map, as picked under More'],
     ['Two fingers', 'Nearer, further and turn'],
     ['Tap', 'Look closer at a building'],
-    ['More', 'Explore as a person, ball or bird, settings'],
+    ['More', 'Explore as the boy or the girl, settings'],
   ],
 }
 
@@ -106,7 +63,7 @@ const FLAT_HELP: Help = {
     ['Drag', 'Move the map'],
     ['Pinch', 'Nearer or further'],
     ['Tap', 'Look closer at a building'],
-    ['More', 'Explore as a person, ball or bird, settings'],
+    ['More', 'Explore as the boy or the girl, settings'],
   ],
 }
 
@@ -122,7 +79,7 @@ type RoamHelpProps = {
 
 /** How to move about, and who as when exploring. The character holds still while it is open. */
 export function RoamHelp({ roaming, flat, rider, onRider, onClose }: RoamHelpProps) {
-  const help = roaming ? HELP[rider] : flat ? FLAT_HELP : MAP_HELP
+  const help = roaming ? ROAM_HELP : flat ? FLAT_HELP : MAP_HELP
   const dialog = useRef<HTMLDialogElement>(null)
   const closing = useRef(false)
   const start = useRef<HTMLButtonElement>(null)

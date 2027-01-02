@@ -93,7 +93,7 @@ export default function App() {
   const [dragMode, setDragMode] = useState<DragMode>('move')
   /** Whether someone is out exploring. */
   const [roaming, setRoaming] = useState(false)
-  const [rider, setRider] = useState<Rider>('ball')
+  const [rider, setRider] = useState<Rider>('boy')
   /** Whether the instructions are open. They open by themselves each time someone sets out. */
   const [helping, setHelping] = useState(false)
   const weather = useWeather()
@@ -203,7 +203,7 @@ export default function App() {
   const activeIds = asking ? [answerId ?? route?.from, route?.to] : route || routing ? [ends.from, ends.to] : [buildingId]
 
   const frame = useCallback((id: ShotId) => {
-    // Any view of the map takes the camera back from the ball.
+    // Any view of the map takes the camera back from the character.
     setRoaming(false)
     setShotId(id)
     setTake((n) => n + 1)
@@ -291,7 +291,7 @@ export default function App() {
 
   /** Flies to where an activity is, with the list of activities beside it. */
   const pickActivity = (activity: Activity) => {
-    // As with a building, a tap while rolling would throw the camera off the ball.
+    // As with a building, a tap while exploring would throw the camera off the character.
     if (roaming) return
     rememberView()
     setActivityId(activity.id)
@@ -445,7 +445,7 @@ export default function App() {
     setPhotographing(true)
   }
 
-  /** Puts the ball on the map and follows it, or goes back to the view from before. */
+  /** Puts the boy or the girl on the map and follows them, or goes back to the view from before. */
   const toggleRoaming = () => {
     if (roaming) {
       frame(shotId === 'route' || shotId === 'closeup' ? 'campus' : shotId)
@@ -548,7 +548,7 @@ export default function App() {
 
   /** On the map, a press picks an end of the route while one is being chosen, and a building otherwise. */
   const press = (id: string) => {
-    // A tap while rolling would throw the camera off the ball. In photo mode it sets the focus.
+    // A tap while exploring would throw the camera off the character. In photo mode it sets the focus.
     if (roaming || photographing) return
     // A building that admins have hidden still stands on the model, but answers to nothing.
     if (!isShown(id)) return
@@ -624,6 +624,11 @@ export default function App() {
               lite={lite}
               roaming={roaming}
               rider={rider}
+              onNobody={() => {
+                setHelping(false)
+                toggleRoaming()
+                say('The boy and the girl could not be loaded. Please try again.')
+              }}
               markers={markers}
               markedIds={markedIds}
               pointIds={pointIds}

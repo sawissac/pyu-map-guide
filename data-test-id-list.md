@@ -186,12 +186,8 @@ Ids come from the caller.
 - `roam-controls-boost-button` — RoamControls / hold to go faster
 - `roam-controls-sit-button` — RoamControls / sit down or stand up, at a bench or the water
 - `roam-controls-fish-button` — RoamControls / start or stop fishing, at the water
-- `roam-controls-rider-ball-button` — RoamControls / explore as the ball
-- `roam-controls-rider-bird-button` — RoamControls / explore as the bird
 - `roam-controls-rider-<boy|girl>-button` — RoamControls / explore as the boy or the girl
 - `roam-help-dialog` — RoamHelp / how to move
-- `roam-help-rider-ball-button` — RoamHelp / explore as the ball
-- `roam-help-rider-bird-button` — RoamHelp / explore as the bird
 - `roam-help-rider-<boy|girl>-button` — RoamHelp / explore as the boy or the girl
 - `roam-help-start-button` — RoamHelp / start exploring
 

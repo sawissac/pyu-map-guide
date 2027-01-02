@@ -13,9 +13,9 @@ export type Pose = {
 
 /** The lens near the ground: wider, and sharp most of the way. No shutter, whose smear would shake what moves along. */
 export const ROAM_LENS: Lens = { focalLength: 35, tStop: 8, iso: 100, shutter: 0, diffusion: 0.12, exposure: 1.18, tilt: 0 }
-/** Share of that lens's blur that shows: enough to set the ball off from the distance, with the way ahead still clear. */
+/** Share of that lens's blur that shows: enough to set the character off from the distance, with the way ahead still clear. */
 export const ROAM_BLUR = 0.1
-/** The near plane, for the map and for close behind the ball. */
+/** The near plane, for the map and for close behind the character. */
 export const NEAR = { map: 5, roam: 0.5 }
 
 export function cameraRight(azimuth: number) {

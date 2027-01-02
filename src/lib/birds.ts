@@ -208,5 +208,5 @@ export function createPerched(): Perched[] {
   })
 }
 
-/** How large a bird is drawn on the wing, the flock's and the one that is flown alike. */
+/** How large a bird is drawn on the wing. */
 export const FLYING_SIZE = 0.45

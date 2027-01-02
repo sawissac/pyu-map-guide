@@ -28,7 +28,7 @@ const AWAY = 170
 /** How near a cloud may hang to where the camera looks, as a share of the picture's height, and in world units at least. */
 const CLEARS = { share: 0.1, least: 12 }
 const WHITE = new THREE.Color('#fafaf7')
-const RAINY = new THREE.Color('#7d8890')
+const RAINY = new THREE.Color('#a9bacb')
 /** Share of its own colour a cloud gives off. */
 const GLOW = 0.35
 

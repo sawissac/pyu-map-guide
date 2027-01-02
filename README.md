@@ -21,11 +21,11 @@ To publish on every push instead, connect the repository in the Cloudflare dashb
 
 ## Exploring
 
-Explore, under More in the menu, sets out on the map as a football, a macaw, a boy or a girl: W, A, S, D or the arrows to move, Shift to go faster, Space to jump or fly up, drag to look around. Tablets and phones get a joystick on the left and the buttons on the right. Help, under More, shows the controls. The camera stays behind the ball and the bird. The boy and the girl first face the viewer and go to any side of the picture, S brings them towards the viewer, and a drag takes the camera around them, so they can be seen from the front. It also comes nearer to them. A building that comes between opens up around whoever is exploring. The boy and the girl walk, run and jump, sit down when nothing happens for a while, and in the grass lie down after that. At a bench or by the water a Sit button shows up, and at a pond, a lake or a stream one to fish with (E and F on a keyboard). The same button, a step or a jump ends it.
+Explore, under More in the menu, sets out on the map as a boy or a girl: W, A, S, D or the arrows to move, Shift to go faster, Space to jump, drag to look around. Tablets and phones get a joystick on the left and the buttons on the right. Help, under More, shows the controls. They first face the viewer and go to any side of the picture, S brings them towards the viewer, and a drag takes the camera around them, so they can be seen from the front. A building that comes between opens up around them. They walk, run and jump, sit down when nothing happens for a while, and in the grass lie down after that. At a bench or by the water a Sit button shows up, and at a pond, a lake or a stream one to fish with (E and F on a keyboard). The same button, a step or a jump ends it.
 
-The character is drawn by `src/scene/Character.tsx` and moved by `src/lib/ballPhysics.ts` and `birdPhysics.ts`. What the boy and the girl do with their bodies as they are moved is in `src/lib/walker.ts`, and where they can sit and fish in `src/lib/perch.ts`.
+They are moved by `src/scene/Character.tsx` and `src/lib/footPhysics.ts`, and drawn by `src/scene/Walker.tsx`. What they do with their bodies as they are moved is in `src/lib/walker.ts`, and where they can sit and fish in `src/lib/perch.ts`.
 
-The model stands on a desk in a room at home (`src/lib/room.ts`), lit through its two windows (`src/lib/roomLight.ts`). The windows look out on open country (`src/lib/natureSky.ts`).
+The model stands on a desk in a room at home (`src/lib/room.ts`), lit through its two windows (`src/lib/roomLight.ts`). The windows look out on open country (`src/lib/natureSky.ts`). The walls are sky blue, as they are the sky behind the campus for whoever explores it on foot.
 
 On phones and tablets, the top menu makes way while the map is being moved, and comes back once the map is still (`src/lib/mapMotion.ts`). On a phone, the switch between the maps goes with it. Top menu, under More, hides it for good or shows it again.
 
@@ -41,7 +41,7 @@ The card beside the music shows the temperature at the campus now, blue below 18
 
 The weather comes from [Open-Meteo](https://open-meteo.com) every quarter of an hour (`src/lib/weather.ts`). It needs no key, but asks for a credit, which is under Credits, and is free for non-commercial use only. Without an answer the last weather stands for two hours. After that the map is sunny and the card is gone. Weather, under More, shows winter, summer or the rainy season instead, while the card still tells the real weather. `atmosphereOf` turns the weather into amounts from 0 to 1, `src/scene/Weather.tsx` eases them into the uniforms, and lights, clouds, rain (`src/scene/Rain.tsx`) and film grade follow those.
 
-Each weather has a film look of its own, in `weathered` in `src/lib/cinemaPipeline.ts`: silver under clouds, teal in rain, darker and bluer in a storm, pearl in fog and pale blue in the cold. A sunny day has none.
+Each weather has a film look of its own, in `weathered` in `src/lib/film.ts`: soft and bright under clouds, washed and lush in rain with turquoise in the shade, violet shade in a storm, pearl with a little peach in fog, and crisp in the cold. A sunny day has none. All of them are meant to be a pleasure to walk in, so none takes much light or colour away. The colours that every weather shares are in `printed` in the same file, and the lights are in `src/scene/LightRig.tsx`.
 
 While developing, `/?weather=rain` shows a sample instead. The others are `sunny`, `partly`, `cloudy`, `drizzle`, `storm`, `fog` and `cold`.
 

@@ -139,10 +139,10 @@ vec3 nature() {
   float scale = uWide * mix(0.55, 1.0, smoothstep(0.45, 0.95, uWide));
   float up = (slope + cameraPosition.y / AWAY) / scale;
 
-  vec3 color = mix(vec3(0.33, 0.54, 0.62), vec3(0.12, 0.36, 0.60), smoothstep(0.05, 0.22, up));
-  color = mix(color, vec3(0.07, 0.25, 0.50), smoothstep(0.18, 0.6, up));
+  vec3 color = mix(vec3(0.44, 0.68, 0.78), vec3(0.14, 0.45, 0.76), smoothstep(0.05, 0.22, up));
+  color = mix(color, vec3(0.07, 0.31, 0.66), smoothstep(0.18, 0.6, up));
   if (uNight > 0.0) {
-    vec3 dark = mix(vec3(0.030, 0.056, 0.086), vec3(0.010, 0.021, 0.044), smoothstep(0.05, 0.45, up));
+    vec3 dark = mix(vec3(0.048, 0.066, 0.135), vec3(0.015, 0.024, 0.066), smoothstep(0.05, 0.45, up));
     color = mix(color, dark + heavens(way, around, up, scale), uNight);
   }
 
@@ -157,7 +157,7 @@ vec3 nature() {
 
   // One grey blanket on a gloomy day, a little uneven.
   float cover = clayNoise(vec3(blown * 3.1, up * 7.0 + 11.0)).x;
-  color = mix(color, lit(mix(vec3(0.46, 0.49, 0.50), vec3(0.28, 0.31, 0.33), uRain) * mix(0.82, 1.18, cover)), uGloom * 0.96);
+  color = mix(color, lit(mix(vec3(0.58, 0.65, 0.71), vec3(0.39, 0.48, 0.57), uRain) * mix(0.82, 1.18, cover)), uGloom * 0.96);
 
   float patches = clayNoise(vec3(way * 26.0, up * 60.0)).x;
   hills(color, up, 0.045 + 0.105 * ridge(way, 2.6, 31.0), vec3(0.110, 0.275, 0.360), vec3(0.150, 0.330, 0.400), 0.5, 0.8);
@@ -168,7 +168,7 @@ vec3 nature() {
   hills(color, up, trees + 0.012 + crowns(around, 113.0, 5.0) * 0.016, vec3(0.035, 0.125, 0.045), vec3(0.075, 0.205, 0.055), patches, 0.3);
   hills(color, up, trees - 0.004 + crowns(around, 83.0, 9.0) * 0.020, vec3(0.055, 0.165, 0.045), vec3(0.125, 0.285, 0.065), patches, 0.2);
   // Duller hills under clouds, lost in the mist, and rain in front of them.
-  vec3 veil = lit(mix(vec3(0.46, 0.50, 0.51), vec3(0.31, 0.34, 0.36), uRain));
+  vec3 veil = lit(mix(vec3(0.58, 0.62, 0.64), vec3(0.40, 0.48, 0.55), uRain));
   color = mix(color, veil, clamp(uGloom * 0.34 + uMist * 0.55 + uCold * 0.12, 0.0, 0.85) * (1.0 - smoothstep(0.10, 0.45, up)));
   if (uRain > 0.0) {
     vec2 sheet = vec2(around * 95.0 + up * 5.0, up * 3.2 + uStepTime * 2.6);

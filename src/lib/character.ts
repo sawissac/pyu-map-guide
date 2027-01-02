@@ -1,18 +1,15 @@
 import type { Doing, Perch } from './perch'
 
-/** Radius of the ball, in world units. */
-export const BALL = 0.32
+/** Radius of the room the character takes up, in world units. Nothing solid comes nearer. */
+export const BODY = 0.32
 
 /** Who is out exploring. */
-export type Rider = 'ball' | 'bird' | 'boy' | 'girl'
-
-/** Whether they go on their own two feet. */
-export const onFoot = (rider: Rider): rider is 'boy' | 'girl' => rider === 'boy' || rider === 'girl'
+export type Rider = 'boy' | 'girl'
 
 /**
  * The character people take around the campus. It is written every frame, so it is kept out of React's state.
  * `heading` is in radians: 0 faces north, and it grows turning left, as the camera's azimuth does. It is what is ahead
- * in the picture. The ball and the bird go that way, and on foot they turn to wherever they are sent from there.
+ * in the picture. They turn to wherever they are sent from there.
  */
 export const character = {
   /** Who is out exploring now, or null while nobody is. */
@@ -40,8 +37,8 @@ export const character = {
   perch: null as Perch | null,
   /** How high they sit over the ground, in world units. */
   seat: 0,
-  /** Whether the bird is asked to fly up, by the Space key and by the button. */
-  climb: { key: false, button: false },
+  /** Has the next frame drawn. The buttons and the joystick call it, as nothing may be moving when they are pressed. */
+  wake: () => {},
   /** The height the camera looks at. */
   eye: 0,
   /** Whether it holds still, while its instructions are being read. */

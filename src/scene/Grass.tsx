@@ -34,7 +34,7 @@ const PARTY_ROOM = 0.1
 /** Squares sown in one frame at least, and more for as long as this many milliseconds are not up, so that no frame takes long. */
 const SOWN_AT_ONCE = 4
 const SOWING_TIME = 8
-/** Height the camera looks at while the ball is on the ground, and once it is clear of the grass. */
+/** Height the camera looks at while the character is on the ground, and once it is clear of the grass. */
 const ON_GROUND = 1
 const OFF_GROUND = 1.5
 
@@ -151,7 +151,7 @@ export function Grass({ view, culler, roaming, still }: GrassProps) {
     const pressed = roaming ? 1 - THREE.MathUtils.smoothstep(character.eye, ON_GROUND, OFF_GROUND) : 0
     clayUniforms.uGrassPress.value.set(character.x, character.z, pressed)
 
-    // The wind and the ball are the shader's work. Nothing needs sorting until the camera moves.
+    // The wind and the character are the shader's work. Nothing needs sorting until the camera moves.
     const inSight = sightOf(camera)
     const sees = new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
     // Chibis are only there in photo mode.

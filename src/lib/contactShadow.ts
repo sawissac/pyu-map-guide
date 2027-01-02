@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 
 /**
- * The soft dark patch right under something, which the low sun's long shadow does not give. Without it a ball seems to
+ * The soft dark patch right under something, which the low sun's long shadow does not give. Without it they seem to
  * hang in the air. A disc one unit across, lying flat.
  */
 export function createContactShadow() {

@@ -137,19 +137,19 @@ void main() {
   // Low, so rays show from above too and do not flare when looking into the sun.
   float g = 0.22;
   float phase = (1.0 - g * g) / pow(1.0 + g * g - 2.0 * g * toSun, 1.5);
-  vec3 rays = mix(vec3(3.00, 1.75, 0.74), vec3(1.15, 1.55, 2.15), uNight) * lit * 0.00034 * phase;
+  vec3 rays = mix(vec3(1.75, 1.34, 0.84), vec3(1.00, 1.30, 2.10), uNight) * lit * 0.00034 * phase;
   // Sunbeams in the air of the room, from the windows down to the floor.
   float beam = 0.0;
   float stride = min(hit, 2300.0) / float(BEAM_STEPS);
   for (int i = 0; i < BEAM_STEPS; i++) beam += windowLight(uCamPos + dir * (float(i) + jitter) * stride, uSunDir) * stride;
   rays += mix(vec3(1.0, 0.66, 0.34), vec3(0.16, 0.24, 0.38), uNight) * beam * 0.000060 * phase;
   // The low sun of a cold morning is pale.
-  rays *= mix(vec3(1.0), vec3(0.42, 0.72, 1.35), uCold * (1.0 - uNight));
+  rays *= mix(vec3(1.0), vec3(0.62, 0.80, 1.20), uCold * (1.0 - uNight));
   // No sun, no rays.
   rays *= 1.0 - 0.94 * uGloom;
   // What the haze takes from the set it gives back as the light of the sky.
-  float clear = exp(-veil * 0.00026 * (1.0 + 7.0 * uMist));
-  vec3 daylight = mix(mix(vec3(0.24, 0.27, 0.27), vec3(0.33, 0.38, 0.41), uMist), vec3(0.030, 0.052, 0.080), uNight) * (1.0 - clear);
+  float clear = exp(-veil * 0.00026 * (1.0 + 8.5 * uMist * uMist));
+  vec3 daylight = mix(mix(vec3(0.25, 0.31, 0.36), vec3(0.56, 0.50, 0.49), uMist), vec3(0.030, 0.050, 0.088), uNight) * (1.0 - clear);
   gl_FragColor = vec4(rays + daylight, clear);
 }
 `

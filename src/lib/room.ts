@@ -10,14 +10,15 @@ import { mulberry32 } from './space'
  */
 
 const PAINT = {
-  wall: '#e6d6b8',
-  ceiling: '#f3ecdd',
+  // The sky behind the campus, for whoever walks around in it.
+  wall: '#98d3f6',
+  ceiling: '#f5f3ec',
   trim: '#f7f1e4',
   oak: '#a8713f',
   walnut: '#6f4527',
   brass: '#c79a4a',
   linen: '#efe3cc',
-  curtain: '#d9b48a',
+  curtain: '#f2dcae',
   sofa: '#5f8580',
   rugEdge: '#a5563c',
   rugField: '#dccaa8',

@@ -1,4 +1,4 @@
-import { IconBallFootball, IconCamera, IconCopyright, IconHelp, IconLayoutNavbar, IconMaximize, IconMoon, IconPolygon, IconStackFront, IconTag, type TablerIcon } from '@tabler/icons-react'
+import { IconCamera, IconCopyright, IconHelp, IconLayoutNavbar, IconMaximize, IconMoon, IconPolygon, IconStackFront, IconTag, IconWalk, type TablerIcon } from '@tabler/icons-react'
 import { CAN_FILL_SCREEN, setFullScreen, useFullScreen } from '../lib/fullScreen'
 import type { DragMode } from '../lib/shots'
 import { setSeason, useSeason, type Season } from '../lib/weather'
@@ -94,7 +94,7 @@ export function MoreMenu({
   return (
     <div className="more-menu">
       <div className="more-menu__group more-menu__group--tiles">
-        {!roaming && action('Explore as a person, ball or bird', IconBallFootball, 'app-character-button', onExplore, true)}
+        {!roaming && action('Explore as the boy or the girl', IconWalk, 'app-character-button', onExplore, true)}
         {!roaming && !flat && action('Look from above', IconStackFront, 'shot-picker-above-button', onAbove)}
         {action('Take a photo', IconCamera, 'app-photo-button', onPhoto, roaming || flat)}
       </div>

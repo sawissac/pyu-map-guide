@@ -409,7 +409,7 @@ export function PhotoCamera({ view, flat, still }: PhotoCameraProps) {
     view.lens = own.lens
     view.zoneStrength = start.zoneStrength * (1 - near)
     view.lensBlur = lerp(start.lensBlur, ROAM_BLUR, near)
-    // The hole in the houses is for the ball, seen from behind it.
+    // The hole in the houses is for the character, seen from behind.
     if (own.touched) clayUniforms.uOpening.value.w = 0
 
     setFov(camera, verticalFov(own.lens.focalLength * view.zoom, size.width / size.height))

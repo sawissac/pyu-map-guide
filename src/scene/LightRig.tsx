@@ -46,19 +46,19 @@ const MOON_LIFT = 16
 /** Seconds the light takes to change with the theme. */
 const DUSK = 1.4
 
-const KEY_DAY = new THREE.Color('#ffe2c0')
+const KEY_DAY = new THREE.Color('#fff0da')
 /** Moonlight through the same window. The lit windows are the warm colour against it. */
-const KEY_NIGHT = new THREE.Color('#dbe4f2')
-const SUN_WARM = new THREE.Color('#ff9440')
-const SUN_HIGH = new THREE.Color('#ffb066')
-const MOON = new THREE.Color('#aec6ea')
-const SKY_DAY = new THREE.Color('#93bfc8')
-const SKY_NIGHT = new THREE.Color('#5f7f96')
-const FLOOR_DAY = new THREE.Color('#7d6f55')
-const FLOOR_NIGHT = new THREE.Color('#2f3a44')
-/** Under clouds the light comes from the whole sky, grey and without a direction. In the cold it is pale. */
-const OVERCAST = new THREE.Color('#c3d0d8')
-const WINTER = new THREE.Color('#dcebff')
+const KEY_NIGHT = new THREE.Color('#d6e0f6')
+const SUN_WARM = new THREE.Color('#ffb673')
+const SUN_HIGH = new THREE.Color('#ffcf94')
+const MOON = new THREE.Color('#aec5f0')
+const SKY_DAY = new THREE.Color('#a3d2ee')
+const SKY_NIGHT = new THREE.Color('#6589b2')
+const FLOOR_DAY = new THREE.Color('#94886a')
+const FLOOR_NIGHT = new THREE.Color('#384556')
+/** Under clouds the light comes from the whole sky, nearly white and without a direction. In the cold it is pale. */
+const OVERCAST = new THREE.Color('#dbe6ee')
+const WINTER = new THREE.Color('#f1f4ff')
 
 /** The shadows' pattern of light and shade stays where it was built, however the sun moves. */
 onDome(SUN_MIDDLE, SUN_LOW, 1, clayUniforms.uShaftDir.value)
@@ -72,7 +72,7 @@ type LightRigProps = { view: View; theme: Theme; /** No moving sun, and themes t
  * - key: 45 degrees to the side and 45 up, as in a Rembrandt portrait. Window light by day, moonlight by night
  * - sun: low and behind the set, so it draws a warm rim and shadows fall towards the lens. It moves, and turns
  *   into a second, colder side of the moon at night, higher up so it lands on the roofs
- * - fill: a weak teal sky, so shadows are cool against the amber sun but never black
+ * - fill: a blue sky, so shadows are cool against the golden sun but never dark
  */
 export function LightRig({ view, theme, still }: LightRigProps) {
   const key = useRef<THREE.DirectionalLight>(null)
@@ -125,12 +125,12 @@ export function LightRig({ view, theme, still }: LightRigProps) {
     }
     if (key.current) {
       key.current.color.copy(KEY_DAY).lerp(WINTER, cold * 0.8).lerp(KEY_NIGHT, n).lerp(OVERCAST, gloom * (1 - n))
-      key.current.intensity = lerp(1.25, 0.7, n) * (1 - 0.3 * gloom)
+      key.current.intensity = lerp(1.7, 0.95, n) * (1 - 0.25 * gloom)
     }
     if (fill.current) {
       fill.current.color.copy(SKY_DAY).lerp(SKY_NIGHT, n).lerp(OVERCAST, gloom * 0.8 * (1 - n))
       fill.current.groundColor.copy(FLOOR_DAY).lerp(FLOOR_NIGHT, n)
-      fill.current.intensity = lerp(0.85, 0.32, n) * (1 + 0.45 * gloom)
+      fill.current.intensity = lerp(1.1, 0.5, n) * (1 + 0.45 * gloom)
     }
   }, -1)
 

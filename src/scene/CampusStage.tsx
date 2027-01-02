@@ -3,7 +3,7 @@ import { useMemo, useState, type Ref, type RefObject } from 'react'
 import * as THREE from 'three'
 import { LANDMARKS } from '../data/campus'
 import type { MapPoint } from '../data/types'
-import { onFoot, type Rider } from '../lib/character'
+import type { Rider } from '../lib/character'
 import { useCampusData } from '../lib/campusData'
 import { Culler } from '../lib/culling'
 import { markerAnchors } from '../lib/markerLayout'
@@ -99,6 +99,8 @@ type CampusStageProps = {
   /** Whether someone is out exploring, with the camera behind them. */
   roaming: boolean
   rider: Rider
+  /** Called when neither the boy nor the girl could be loaded to explore as. */
+  onNobody: () => void
   markers: RefObject<MarkerNodes>
   /** Landmarks with a marker on screen. */
   markedIds: string[]
@@ -140,6 +142,7 @@ export default function CampusStage({
   lite,
   roaming,
   rider,
+  onNobody,
   markers,
   markedIds,
   pointIds,
@@ -252,7 +255,7 @@ export default function CampusStage({
         <Rain view={view} />
         <Birds culler={culler} />
       </Scenery>
-      <Character rider={rider} roaming={roaming} view={view} />
+      <Character rider={rider} roaming={roaming} view={view} onMissing={onNobody} />
       <AnimationClock view={view} still={still} routed={route !== null} />
       {photo && <Chibis view={view} still={still} />}
       {photo && <PhotoCamera view={view} flat={shotId === 'flat' && !roaming} still={still} />}
@@ -267,7 +270,6 @@ export default function CampusStage({
         take={take}
         still={still}
         roaming={roaming}
-        walking={onFoot(rider)}
         lent={photo !== null}
         revealed={revealed}
         onReframe={onReframe}

@@ -312,6 +312,8 @@ async function load(who: ChibiWho, url: string): Promise<ChibiModel> {
 let models: ChibiModels | null = null
 let asked = false
 const listeners = new Set<() => void>()
+/** Told when they could not be fetched. */
+const losses = new Set<() => void>()
 
 /** Fetches them, unless that was done. Without them the map goes on as it is, and the next one to ask tries again. */
 function ask() {
@@ -325,6 +327,7 @@ function ask() {
     (error: unknown) => {
       asked = false
       console.warn('The boys and girls are not on the map.', error)
+      for (const loss of losses) loss()
     },
   )
 }
@@ -340,3 +343,12 @@ const subscribe = (listener: () => void) => {
 
 /** The models, or null until they are there. Nothing is fetched as long as they are not `wanted`. */
 export const useChibiModels = (wanted: boolean) => useSyncExternalStore(wanted ? subscribe : never, () => models)
+
+/** Fetches them, and calls back if that does not work. Returns a function that stops waiting for it. */
+export function watchChibis(onMissing: () => void) {
+  losses.add(onMissing)
+  ask()
+  return () => {
+    losses.delete(onMissing)
+  }
+}
